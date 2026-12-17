@@ -1,6 +1,6 @@
 # FlagAKA：面向国产多卡的 FlagGems Triton 算子生成与持续知识沉淀底座
 
-> **配套独立算子产物仓（仿 `alibaba-atrex-kernels`）**：[**Fighter141/flag-aka-kernels**](https://github.com/Fighter141/flag-aka-kernels)
+> **配套独立算子产物与真机评测结果仓（仿 `alibaba-atrex-kernels`）**：[**Fighter141/flag-aka-kernels**](https://github.com/Fighter141/flag-aka-kernels)（首批验证算子及其昇腾 910C 14 卡对比评测数据统一沉淀于该产物仓）
 
 `FlagAKA` 基于开源 **Atrex Kernel Agent (`alibaba-atrex-kernel-agent` v0.4.1)** 的多分支探索、硬件卡槽隔离调度与 `Supervisor` 独立审计治理机制，解耦底层 `torch.cuda` 默认假设并直连 **FlagGems `runtime` 跨芯片设备抽象层**；同时离线抽取融合 **FlagGems / flagos-skills / FlagOS-OP / CANNBot 三仓 / MindSpore AKG** 交付红线与异构硬件经验，面向 **华为昇腾 (`ascend`)、昆仑芯 (`kunlunxin`)、寒武纪 (`cambricon`)、平头哥 (`thead` / PPU)** 四类国产加速卡提供统一、可持续自建经验的 Triton 算子生成与沉淀底座。
 
@@ -24,10 +24,6 @@ FlagAKA/
 │   ├── gpu_wiki/                    # 通过 AKA 原生 9 道门禁校验的本地国产卡 hardware_wiki + kernel_wiki (866 条记录)
 │   ├── reference_samples/           # 从 FlagGems 四卡后端提取的黄金参考样本
 │   └── extracted_manifests/         # 四卡 1,660 个定制算子与调优参数分布清单
-├── benchmarks/
-│   ├── aten5_npu_evaluator.py       # 5 个 PyTorch ATen 算子四模态派发拦截、零拷贝视图/微分与 ABBA 冷缓存评测器
-│   ├── run_aten5_benchmark.py       # 多 NPU 并行盲盒公平对比调度器 (Vanilla Codex vs FlagAKA)
-│   └── results/                     # 昇腾 910C 14 卡真机实测结果摘要 (summary.json) 与胜出算子快照
 ├── tools/
 │   ├── clone_sources.sh             # 一键拉取 9 个上游开源参考仓至 third_party/
 │   ├── extract_delivery_standards.py
@@ -47,23 +43,6 @@ FlagAKA/
 | **昆仑芯 (`kunlunxin`)** | `_kunlunxin` | `torch_xmlir` (`cuda` / `xpu`) | `XPU_VISIBLE_DEVICES` | Kunlunxin P800 |
 | **寒武纪 (`cambricon`)** | `_cambricon` | `torch.mlu` (`PrivateUse1` + `AutogradPrivateUse1`) | `MLU_VISIBLE_DEVICES` | Cambricon MLU590 |
 | **平头哥真武 (`thead`)** | `_thead` | PPU HGCC / SDK (`cuda`) | `CUDA_VISIBLE_DEVICES` + `PPU_SDK=1` | Zhenwu ZW810E / ZW-M890P |
-
----
-
-## 昇腾 910C 多卡公平对比评测结果（`Codex gpt-6.3-astra`，严格同预算 6 次 NPU 评测）
-
-在 14 张空闲昇腾 910C NPU（13 张并行探索卡 + 1 张独立裁判卡 Slot 13，CANN 9.0.0 + PyTorch 2.10 + FlagTree Triton 3.5.1）上，锁定同一模型 `gpt-6.3-astra` 与同等 **6 次 NPU 评测预算**，对 5 个零起点 ATen 算子进行盲盒对比：
-
-| 目标算子 | Vanilla Codex (`1×6` evals) | FlagAKA Gen-1 (`2×3` evals, 静态开源知识) | FlagAKA Gen-2 (`2×3` evals, 自动沉淀首轮真机踩坑后) |
-| :--- | :---: | :---: | :---: |
-| `aten.broadcast_to` | ⚠️ 仅 Python `expand` (`triton=False`) | ❌ 触发 FlagTree 3.5 `shmem` 循环编译缺陷 | ✅ **Holdout + Triton + 31 红线全通** |
-| `aten.split_with_sizes` | ❌ 未完成 `_FULL_CONFIG` 注册 | ❌ 触发 FlagTree 3.5 `shmem` 循环编译缺陷 | ✅ **Holdout + Triton + 31 红线全通**（双分支全通，择优提速 **35.8x**） |
-| `aten.narrow` (`.default` + `.Tensor`) | ❌ 微分视图报错 | ⚠️ Dev 全通，Holdout 负 Tensor 索引偏移 | ✅ **Holdout + Triton + 31 红线全通**（双分支全通） |
-| `aten.broadcast_tensors` | ⚠️ 仅 Python `expand` (`triton=False`) | ❌ 触发 FlagTree 3.5 `shmem` 循环编译缺陷 | ✅ **Holdout + Triton + 31 红线全通**（双分支全通） |
-| `aten.__and__` (`.Tensor` + `.Scalar`) | ❌ Triton 指针编译失败 | ✅ **Holdout + Triton + 31 红线全通** | ✅ **Holdout + Triton + 31 红线全通**（含 `uint8 -> view(int8)`） |
-| **真实 Triton 核 + Holdout + 红线总通过率** | **0 / 5 (0%)** | **1 / 5 (20%)** | **5 / 5 (100%)** |
-
-> 全部 5 个胜出昇腾 910C 算子已通过 `tools/export_aten5_to_kernel_repo.py` 导出至独立产物仓 [`Fighter141/flag-aka-kernels`](https://github.com/Fighter141/flag-aka-kernels)，并在真机通过 Wheel 安装门禁测试（`47 passed, 0 failed`）。
 
 ---
 
@@ -93,6 +72,8 @@ python3 -m flag_aka.cli distill --campaign-dir campaigns/demo_ascend_rmsnorm
 python3 -m unittest discover -s tests -v
 python3 assets/gpu_wiki/tools/check_kernel_wiki.py --full
 ```
+
+> 算子产物交付、Wheel 门禁测试及昇腾 910C 多卡公平对比评测报告请参见配套产物仓：[`Fighter141/flag-aka-kernels`](https://github.com/Fighter141/flag-aka-kernels)。
 
 ## License
 

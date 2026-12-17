@@ -7,10 +7,8 @@ flag-aka-kernels/
 # Runtime campaign workspaces
 campaigns/
 
-# Heavy raw FlagGems working-tree snapshots & raw CLI streams inside benchmark results
-benchmarks/results/*/campaigns_for_flywheel/
-benchmarks/results/*/workers/*/codex_stream.jsonl
-benchmarks/results/*/workers/*/codex_stderr.log
+# Local benchmark output snapshots (published in companion repo flag-aka-kernels)
+benchmarks/results/
 
 # Python / build / cache artifacts
 __pycache__/
