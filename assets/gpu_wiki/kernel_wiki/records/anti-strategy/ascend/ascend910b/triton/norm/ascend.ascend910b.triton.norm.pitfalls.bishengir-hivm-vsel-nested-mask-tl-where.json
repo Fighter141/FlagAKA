@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910b.triton.norm.pitfalls.bishengir-hivm-vsel-nested-mask-tl-where",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910b|triton|norm|bishengir-hivm-vsel-nested-mask-tl-where|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910b",
+   "architectures": [
+    "ascend910b"
+   ],
+   "product": "ascend910b",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "layernorm",
+    "rms_norm",
+    "softmax",
+    "masked_fill"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910b",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "bishengir",
+   "compile-error",
+   "mask",
+   "tl-where"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (triton-ascend / BiShengIR) risks the 'Nested boolean masks in tl.where trigger HiVM vsel root-alloc compile failure' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (triton-ascend / BiShengIR): Nested boolean masks in tl.where trigger HiVM vsel root-alloc compile failure",
+  "problem": {
+   "target": "Huawei Ascend 910B (triton-ascend / BiShengIR)",
+   "statement": "Passing compound nested boolean masks into tl.where or mixing runtime and constexpr bounds in range() aborts BiShengIR compilation."
+  },
+  "attempted": "Writing `a = tl.where(tri_mask & bounds_mask, a, 0.0)` or `for k in range(start_n, start_m + BLOCK, BLOCK_K)` directly ported from CUDA Triton.",
+  "verdict": "api-limitation",
+  "lesson": "Replace compound boolean tl.where masks with cast floating-point multiplication (`a = a * mask1.to(a.dtype) * mask2.to(a.dtype)`), hoist complex pointer offsets into an explicit variable before tl.store, and keep range() loop bounds strictly uniform in constexpr vs runtime types.",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend"
+   },
+   "mechanism": "BiShengIR HiVM lowering (`hivm.hir.vsel`) cannot resolve root buffer allocations through compound boolean mask trees, and mixed runtime/constexpr loop bounds violate the static loop canonicalizer."
+  },
+  "observed": "Compiler aborts with `hivm.hir.vsel: Unsupported op for finding the root alloc` or `Failed to run BiShengHIR pipeline`.",
+  "root_cause": "BiShengIR HiVM lowering (`hivm.hir.vsel`) cannot resolve root buffer allocations through compound boolean mask trees, and mixed runtime/constexpr loop bounds violate the static loop canonicalizer.",
+  "implementation": {
+   "snippet": "```python\n# Fails BiShengIR HiVM lowering:\n# out = tl.where(tri_mask & valid_mask, x, 0.0)\n\n# Portable Ascend Triton rewrite:\nw_tri = tri_mask.to(x.dtype)\nw_valid = valid_mask.to(x.dtype)\nout = x * w_tri * w_valid\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "akg/triton-ascend-error-fix",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.5,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.5,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-16T00:00:00",
+   "builder_version": "1.1"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

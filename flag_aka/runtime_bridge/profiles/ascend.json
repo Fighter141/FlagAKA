@@ -1,0 +1,10 @@
+{
+  "api_version": 1,
+  "bundles": ["flaggems"],
+  "patches": [
+    {
+      "id": "flaggems-bridge",
+      "config": {"vendor": "ascend", "slots": [0], "timeout_s": 600.0}
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend950.spec-sheet.ascend950",
+ "type": "spec-sheet",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend950",
+  "product": "ascend950",
+  "sm_arch": null,
+  "compute_capability": null
+ },
+ "facts": {
+  "summary": "Huawei Ascend 950 (Atlas A5, DAV_3510) NPU architecture supported via FlagGems _ascend/a5 specialization.",
+  "peak_compute": [],
+  "memory": {
+   "provenance": "architecture-analysis"
+  },
+  "compute_units": {
+   "provenance": "architecture-analysis"
+  },
+  "unavailable": {
+   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+  },
+  "usage_notes": [
+   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+  ]
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "ascend950 backend specification",
+    "kind": "third-party-analysis",
+    "ref": "FlagGems/src/flag_gems/runtime/backend/_ascend/__init__.py"
+   }
+  ]
+ }
+}

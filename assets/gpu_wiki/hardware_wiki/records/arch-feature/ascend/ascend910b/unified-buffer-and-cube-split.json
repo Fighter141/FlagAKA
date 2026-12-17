@@ -1,0 +1,34 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910b.arch-feature.unified-buffer-and-cube-split",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910b",
+  "product": null,
+  "feature": "unified-buffer-and-cube-split",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [],
+   "products": [
+    "ascend910b"
+   ]
+  }
+ },
+ "facts": {
+  "what": "Ascend AI Cores separate matrix multiplication hardware (Cube unit with dedicated L0A, L0B, L0C buffers) from vector arithmetic hardware (Vector unit operating exclusively out of Unified Buffer UB). Compiler auto-multi-buffering multiplies live UB allocations by 2x to 3x.",
+  "why_it_matters": "Defines hard physical memory capacity limits: exceeding UB capacity raises cbuf/ub overflow at compile time, while Cube tl.dot tiles are bounded by L0A, L0B, and L0C capacities.",
+  "related_instructions": []
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "unified-buffer-and-cube-split",
+    "kind": "third-party-analysis",
+    "ref": "akg_agents/triton-ascend-hardware-constraints"
+   }
+  ]
+ }
+}

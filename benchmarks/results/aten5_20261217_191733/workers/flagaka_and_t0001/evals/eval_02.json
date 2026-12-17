@@ -1,0 +1,42 @@
+{
+  "eval_index": 2,
+  "eval_budget": 3,
+  "evals_remaining": 1,
+  "npu_slot": 1,
+  "commit_sha": "4ff74f2090add5d170c4c46f22c89b1905d56acd",
+  "changed_src_files": [
+    "src/flag_gems/__init__.py",
+    "src/flag_gems/ops/__and__.py",
+    "src/flag_gems/ops/__init__.py"
+  ],
+  "overall_passed": false,
+  "npu_eval": {
+    "op_id": "aten.__and__",
+    "split": "dev",
+    "passed": false,
+    "compile_ok": true,
+    "interception": {
+      "found_in_full_config": {
+        "__and__.Tensor": true,
+        "__and__.Scalar": true
+      },
+      "call_counts": {
+        "__and__.Tensor": 16,
+        "__and__.Scalar": 16
+      }
+    },
+    "has_triton_kernel": true,
+    "error_type": "AssertionError",
+    "error": "[bcast_3d_bool] exact mismatch at [0, 0, 4]: got True vs ref False",
+    "traceback": "Traceback (most recent call last):\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 930, in evaluate\n    suite_res = _test_bitwise_and(split, tracker)\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 686, in _test_bitwise_and\n    _assert_close_cpu(out_n, ref_c, name)\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 69, in _assert_close_cpu\n    raise AssertionError(\nAssertionError: [bcast_3d_bool] exact mismatch at [0, 0, 4]: got True vs ref False\n",
+    "elapsed_s": 8.09
+  },
+  "redline_audit": {
+    "vendor": "ascend",
+    "op_name": "__and__",
+    "passed": true,
+    "error_count": 0,
+    "warning_count": 0,
+    "findings": []
+  }
+}

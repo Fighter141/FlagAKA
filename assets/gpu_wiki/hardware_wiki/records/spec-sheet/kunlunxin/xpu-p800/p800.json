@@ -1,0 +1,39 @@
+{
+ "schema": "hw-1.0",
+ "id": "kunlunxin.xpu-p800.spec-sheet.p800",
+ "type": "spec-sheet",
+ "status": "current",
+ "identity": {
+  "vendor": "kunlunxin",
+  "arch": "xpu-p800",
+  "product": "p800",
+  "sm_arch": null,
+  "compute_capability": null
+ },
+ "facts": {
+  "summary": "Kunlunxin P800 XPU accelerator executing Triton kernels via XMLIR lowering and triton.language.extra.xpu.libdevice.",
+  "peak_compute": [],
+  "memory": {
+   "provenance": "architecture-analysis"
+  },
+  "compute_units": {
+   "provenance": "architecture-analysis"
+  },
+  "unavailable": {
+   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+  },
+  "usage_notes": [
+   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+  ]
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "p800 backend specification",
+    "kind": "third-party-analysis",
+    "ref": "FlagOS-OP/configs/devices/p800-kunlunxin.yaml & FlagGems/_kunlunxin"
+   }
+  ]
+ }
+}

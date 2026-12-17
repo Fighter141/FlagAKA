@@ -1,0 +1,1519 @@
+{
+  "run_id": "20261217_191733",
+  "model": "gpt-6.3-astra",
+  "reasoning_effort": "low",
+  "hardware": "14x Huawei Ascend 910C (Ascend910_9382/9391, CANN 9.0.0, PyTorch 2.10, Triton 3.5.1)",
+  "exploration_slots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "referee_slot": 13,
+  "budget_parity": {
+    "vanilla_codex": "1 lineage x 6 NPU evals = 6",
+    "flag_aka": "2 lineages x 3 NPU evals = 6"
+  },
+  "exploration_wall_time_s": 1954.25,
+  "operators": {
+    "aten.broadcast_to": {
+      "op_id": "aten.broadcast_to",
+      "vanilla_codex": null,
+      "flag_aka": {
+        "promoted_lineage": "t0001",
+        "promoted_commit_sha": "835ab742e2592b3abafbdabd50f5e411805d2ad1",
+        "any_compile_at_1": true,
+        "any_dev_pass_at_1": false,
+        "total_evals_used": 6,
+        "parallel_wall_time_s": 533.46,
+        "tokens": {
+          "input": 823529,
+          "cached_input": 723691,
+          "output": 7892,
+          "total": 831421
+        },
+        "sandbox_violations": [],
+        "lineages_referee": {
+          "t0000": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__init__.py",
+              "src/flag_gems/ops/broadcast_to.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "broadcast_to",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 0,
+              "findings": []
+            },
+            "dev": {
+              "op_id": "aten.broadcast_to",
+              "split": "dev",
+              "passed": false,
+              "compile_ok": true,
+              "interception": {
+                "found_in_full_config": {
+                  "broadcast_to": true
+                },
+                "call_counts": {
+                  "broadcast_to": 8
+                }
+              },
+              "has_triton_kernel": true,
+              "error_type": "TypeError",
+              "error": "object of type 'int' has no len()",
+              "traceback": "all last):\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 922, in evaluate\n    suite_res = _test_broadcast_to(split, tracker)\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 289, in _test_broadcast_to\n    y_npu.backward(g_npu)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/torch/_tensor.py\", line 630, in backward\n    torch.autograd.backward(\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/__init__.py\", line 364, in backward\n    _engine_run_backward(\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/graph.py\", line 865, in _engine_run_backward\n    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/function.py\", line 317, in apply\n    return user_fn(self, *args)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_referee_broadcast_to_1797508218082/src/flag_gems/ops/broadcast_to.py\", line 55, in backward\n    _broadcast_to_backward_marker[1](marker, 1, BLOCK_SIZE=1)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py\", line 420, in <lambda>\n    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_referee_broadcast_to_1797508218082/src/flag_gems/utils/libentry.py\", line 2001, in run\n    kernel = self._first_run(*args, **kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_referee_broadcast_to_1797508218082/src/flag_gems/utils/libentry.py\", line 1866, in _first_run\n    return self._first_run_once(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_referee_broadcast_to_1797508218082/src/flag_gems/utils/libentry.py\", line 1896, in _first_run_once\n    return self.fn.run(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py\", line 752, in run\n    grid_size = len(grid)\n                ^^^^^^^^^\nTypeError: object of type 'int' has no len()\n",
+              "elapsed_s": 2.17
+            },
+            "holdout": {
+              "op_id": "aten.broadcast_to",
+              "split": "holdout",
+              "passed": false,
+              "compile_ok": true,
+              "interception": {
+                "found_in_full_config": {
+                  "broadcast_to": true
+                },
+                "call_counts": {
+                  "broadcast_to": 8
+                }
+              },
+              "has_triton_kernel": true,
+              "error_type": "TypeError",
+              "error": "object of type 'int' has no len()",
+              "traceback": "all last):\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 922, in evaluate\n    suite_res = _test_broadcast_to(split, tracker)\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 289, in _test_broadcast_to\n    y_npu.backward(g_npu)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/torch/_tensor.py\", line 630, in backward\n    torch.autograd.backward(\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/__init__.py\", line 364, in backward\n    _engine_run_backward(\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/graph.py\", line 865, in _engine_run_backward\n    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/function.py\", line 317, in apply\n    return user_fn(self, *args)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_referee_broadcast_to_1797508218082/src/flag_gems/ops/broadcast_to.py\", line 55, in backward\n    _broadcast_to_backward_marker[1](marker, 1, BLOCK_SIZE=1)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py\", line 420, in <lambda>\n    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_referee_broadcast_to_1797508218082/src/flag_gems/utils/libentry.py\", line 2001, in run\n    kernel = self._first_run(*args, **kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_referee_broadcast_to_1797508218082/src/flag_gems/utils/libentry.py\", line 1866, in _first_run\n    return self._first_run_once(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_referee_broadcast_to_1797508218082/src/flag_gems/utils/libentry.py\", line 1896, in _first_run_once\n    return self.fn.run(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py\", line 752, in run\n    grid_size = len(grid)\n                ^^^^^^^^^\nTypeError: object of type 'int' has no len()\n",
+              "elapsed_s": 0.8
+            }
+          },
+          "t0001": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__init__.py",
+              "src/flag_gems/ops/broadcast_to.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "broadcast_to",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 0,
+              "findings": []
+            },
+            "dev": {
+              "op_id": "aten.broadcast_to",
+              "split": "dev",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "broadcast_to": true
+                },
+                "call_counts": {
+                  "broadcast_to": 10
+                }
+              },
+              "suite": {
+                "cases_passed": 8,
+                "total_cases": 8,
+                "mode_hits": {
+                  "eager": 5,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 2
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {},
+              "elapsed_s": 0.17
+            },
+            "holdout": {
+              "op_id": "aten.broadcast_to",
+              "split": "holdout",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "broadcast_to": true
+                },
+                "call_counts": {
+                  "broadcast_to": 11
+                }
+              },
+              "suite": {
+                "cases_passed": 9,
+                "total_cases": 9,
+                "mode_hits": {
+                  "eager": 5,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 3
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {
+                "workloads": {
+                  "fwd_view_fp16": {
+                    "native_us": 30.76,
+                    "gems_us": 46.9,
+                    "speedup": 0.6558
+                  },
+                  "fwd_bwd_fp32_4M": {
+                    "native_us": 174.08,
+                    "gems_us": 268.36,
+                    "speedup": 0.6487
+                  }
+                },
+                "geomean_speedup": 0.6522,
+                "compute_speedup": 0.6487
+              },
+              "elapsed_s": 0.26
+            }
+          }
+        },
+        "promoted_referee": {
+          "changed_src_files": [
+            "src/flag_gems/__init__.py",
+            "src/flag_gems/ops/__init__.py",
+            "src/flag_gems/ops/broadcast_to.py"
+          ],
+          "redline_audit": {
+            "vendor": "ascend",
+            "op_name": "broadcast_to",
+            "passed": true,
+            "error_count": 0,
+            "warning_count": 0,
+            "findings": []
+          },
+          "dev": {
+            "op_id": "aten.broadcast_to",
+            "split": "dev",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "broadcast_to": true
+              },
+              "call_counts": {
+                "broadcast_to": 10
+              }
+            },
+            "suite": {
+              "cases_passed": 8,
+              "total_cases": 8,
+              "mode_hits": {
+                "eager": 5,
+                "no_grad": 1,
+                "inference_mode": 1,
+                "autograd": 2
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {},
+            "elapsed_s": 0.17
+          },
+          "holdout": {
+            "op_id": "aten.broadcast_to",
+            "split": "holdout",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "broadcast_to": true
+              },
+              "call_counts": {
+                "broadcast_to": 11
+              }
+            },
+            "suite": {
+              "cases_passed": 9,
+              "total_cases": 9,
+              "mode_hits": {
+                "eager": 5,
+                "no_grad": 1,
+                "inference_mode": 1,
+                "autograd": 3
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {
+              "workloads": {
+                "fwd_view_fp16": {
+                  "native_us": 30.76,
+                  "gems_us": 46.9,
+                  "speedup": 0.6558
+                },
+                "fwd_bwd_fp32_4M": {
+                  "native_us": 174.08,
+                  "gems_us": 268.36,
+                  "speedup": 0.6487
+                }
+              },
+              "geomean_speedup": 0.6522,
+              "compute_speedup": 0.6487
+            },
+            "elapsed_s": 0.26
+          }
+        },
+        "campaign_dir": "/home/daizijian/daizijian/benchmarks/results/aten5_20261217_191733/campaigns_for_flywheel/bench_ascend_broadcast_to"
+      }
+    },
+    "aten.split_with_sizes": {
+      "op_id": "aten.split_with_sizes",
+      "vanilla_codex": null,
+      "flag_aka": {
+        "promoted_lineage": "t0000",
+        "promoted_commit_sha": "3a065cd675afd6d613f3266a776c1877ec3ff179",
+        "any_compile_at_1": true,
+        "any_dev_pass_at_1": false,
+        "total_evals_used": 6,
+        "parallel_wall_time_s": 368.06,
+        "tokens": {
+          "input": 516425,
+          "cached_input": 435251,
+          "output": 7523,
+          "total": 523948
+        },
+        "sandbox_violations": [],
+        "lineages_referee": {
+          "t0000": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__init__.py",
+              "src/flag_gems/ops/split_with_sizes.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "split_with_sizes",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 0,
+              "findings": []
+            },
+            "dev": {
+              "op_id": "aten.split_with_sizes",
+              "split": "dev",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "split_with_sizes": true
+                },
+                "call_counts": {
+                  "split_with_sizes": 9
+                }
+              },
+              "suite": {
+                "cases_passed": 7,
+                "total_cases": 7,
+                "mode_hits": {
+                  "eager": 4,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 2
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {},
+              "elapsed_s": 6.68
+            },
+            "holdout": {
+              "op_id": "aten.split_with_sizes",
+              "split": "holdout",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "split_with_sizes": true
+                },
+                "call_counts": {
+                  "split_with_sizes": 8
+                }
+              },
+              "suite": {
+                "cases_passed": 6,
+                "total_cases": 6,
+                "mode_hits": {
+                  "eager": 3,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 2
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {
+                "workloads": {
+                  "fwd_view_4seg_fp16": {
+                    "native_us": 35.35,
+                    "gems_us": 64.34,
+                    "speedup": 0.5493
+                  },
+                  "fwd_bwd_4seg_fp16_4M": {
+                    "native_us": 167.98,
+                    "gems_us": 423.19,
+                    "speedup": 0.3969
+                  }
+                },
+                "geomean_speedup": 0.4669,
+                "compute_speedup": 0.3969
+              },
+              "elapsed_s": 5.48
+            }
+          },
+          "t0001": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__init__.py",
+              "src/flag_gems/ops/split_with_sizes.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "split_with_sizes",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 0,
+              "findings": []
+            },
+            "dev": {
+              "op_id": "aten.split_with_sizes",
+              "split": "dev",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "split_with_sizes": true
+                },
+                "call_counts": {
+                  "split_with_sizes": 9
+                }
+              },
+              "suite": {
+                "cases_passed": 7,
+                "total_cases": 7,
+                "mode_hits": {
+                  "eager": 4,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 2
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {},
+              "elapsed_s": 6.93
+            },
+            "holdout": {
+              "op_id": "aten.split_with_sizes",
+              "split": "holdout",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "split_with_sizes": true
+                },
+                "call_counts": {
+                  "split_with_sizes": 8
+                }
+              },
+              "suite": {
+                "cases_passed": 6,
+                "total_cases": 6,
+                "mode_hits": {
+                  "eager": 3,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 2
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {
+                "workloads": {
+                  "fwd_view_4seg_fp16": {
+                    "native_us": 38.38,
+                    "gems_us": 59.52,
+                    "speedup": 0.6448
+                  },
+                  "fwd_bwd_4seg_fp16_4M": {
+                    "native_us": 223.09,
+                    "gems_us": 15150.88,
+                    "speedup": 0.0147
+                  }
+                },
+                "geomean_speedup": 0.0974,
+                "compute_speedup": 0.0147
+              },
+              "elapsed_s": 14.35
+            }
+          }
+        },
+        "promoted_referee": {
+          "changed_src_files": [
+            "src/flag_gems/__init__.py",
+            "src/flag_gems/ops/__init__.py",
+            "src/flag_gems/ops/split_with_sizes.py"
+          ],
+          "redline_audit": {
+            "vendor": "ascend",
+            "op_name": "split_with_sizes",
+            "passed": true,
+            "error_count": 0,
+            "warning_count": 0,
+            "findings": []
+          },
+          "dev": {
+            "op_id": "aten.split_with_sizes",
+            "split": "dev",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "split_with_sizes": true
+              },
+              "call_counts": {
+                "split_with_sizes": 9
+              }
+            },
+            "suite": {
+              "cases_passed": 7,
+              "total_cases": 7,
+              "mode_hits": {
+                "eager": 4,
+                "no_grad": 1,
+                "inference_mode": 1,
+                "autograd": 2
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {},
+            "elapsed_s": 6.68
+          },
+          "holdout": {
+            "op_id": "aten.split_with_sizes",
+            "split": "holdout",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "split_with_sizes": true
+              },
+              "call_counts": {
+                "split_with_sizes": 8
+              }
+            },
+            "suite": {
+              "cases_passed": 6,
+              "total_cases": 6,
+              "mode_hits": {
+                "eager": 3,
+                "no_grad": 1,
+                "inference_mode": 1,
+                "autograd": 2
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {
+              "workloads": {
+                "fwd_view_4seg_fp16": {
+                  "native_us": 35.35,
+                  "gems_us": 64.34,
+                  "speedup": 0.5493
+                },
+                "fwd_bwd_4seg_fp16_4M": {
+                  "native_us": 167.98,
+                  "gems_us": 423.19,
+                  "speedup": 0.3969
+                }
+              },
+              "geomean_speedup": 0.4669,
+              "compute_speedup": 0.3969
+            },
+            "elapsed_s": 5.48
+          }
+        },
+        "campaign_dir": "/home/daizijian/daizijian/benchmarks/results/aten5_20261217_191733/campaigns_for_flywheel/bench_ascend_split_with_sizes"
+      }
+    },
+    "aten.narrow": {
+      "op_id": "aten.narrow",
+      "vanilla_codex": null,
+      "flag_aka": {
+        "promoted_lineage": "t0000",
+        "promoted_commit_sha": "84fde0830ab83b2255b8754de51683abb849f6c2",
+        "any_compile_at_1": true,
+        "any_dev_pass_at_1": true,
+        "total_evals_used": 5,
+        "parallel_wall_time_s": 426.7,
+        "tokens": {
+          "input": 469216,
+          "cached_input": 364097,
+          "output": 6475,
+          "total": 475691
+        },
+        "sandbox_violations": [],
+        "lineages_referee": {
+          "t0000": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__init__.py",
+              "src/flag_gems/ops/narrow.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "narrow",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 1,
+              "findings": [
+                {
+                  "rule_id": "NO_HOST_D2H_HOTPATH",
+                  "severity": "warning",
+                  "file": "src/flag_gems/ops/narrow.py",
+                  "line": 72,
+                  "message": "Host D2H sync `.item()` inside `narrow()` adds 500+ us stall on PPU/NPU.",
+                  "fix_hint": "Keep tensor scalars on device and pass pointers directly into the Triton kernel."
+                }
+              ]
+            },
+            "dev": {
+              "op_id": "aten.narrow",
+              "split": "dev",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "narrow": true,
+                  "narrow.Tensor": true
+                },
+                "call_counts": {
+                  "narrow": 8,
+                  "narrow.Tensor": 3
+                }
+              },
+              "suite": {
+                "cases_passed": 8,
+                "total_cases": 8,
+                "mode_hits": {
+                  "eager": 5,
+                  "no_grad": 1,
+                  "inference_mode": 2,
+                  "autograd": 2,
+                  "tensor_start": 1
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {},
+              "elapsed_s": 6.78
+            },
+            "holdout": {
+              "op_id": "aten.narrow",
+              "split": "holdout",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "narrow": true,
+                  "narrow.Tensor": true
+                },
+                "call_counts": {
+                  "narrow": 7,
+                  "narrow.Tensor": 3
+                }
+              },
+              "suite": {
+                "cases_passed": 7,
+                "total_cases": 7,
+                "mode_hits": {
+                  "eager": 3,
+                  "no_grad": 1,
+                  "inference_mode": 2,
+                  "autograd": 3,
+                  "tensor_start": 1
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {
+                "workloads": {
+                  "fwd_view_fp16": {
+                    "native_us": 37.44,
+                    "gems_us": 41.68,
+                    "speedup": 0.8982
+                  },
+                  "fwd_bwd_fp16_4M": {
+                    "native_us": 138.23,
+                    "gems_us": 327.87,
+                    "speedup": 0.4216
+                  }
+                },
+                "geomean_speedup": 0.6154,
+                "compute_speedup": 0.4216
+              },
+              "elapsed_s": 6.87
+            }
+          },
+          "t0001": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__init__.py",
+              "src/flag_gems/ops/narrow.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "narrow",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 1,
+              "findings": [
+                {
+                  "rule_id": "NO_HOST_D2H_HOTPATH",
+                  "severity": "warning",
+                  "file": "src/flag_gems/ops/narrow.py",
+                  "line": 107,
+                  "message": "Host D2H sync `.item()` inside `narrow()` adds 500+ us stall on PPU/NPU.",
+                  "fix_hint": "Keep tensor scalars on device and pass pointers directly into the Triton kernel."
+                }
+              ]
+            },
+            "dev": {
+              "op_id": "aten.narrow",
+              "split": "dev",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "narrow": true,
+                  "narrow.Tensor": true
+                },
+                "call_counts": {
+                  "narrow": 8,
+                  "narrow.Tensor": 3
+                }
+              },
+              "suite": {
+                "cases_passed": 8,
+                "total_cases": 8,
+                "mode_hits": {
+                  "eager": 5,
+                  "no_grad": 1,
+                  "inference_mode": 2,
+                  "autograd": 2,
+                  "tensor_start": 1
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {},
+              "elapsed_s": 7.55
+            },
+            "holdout": {
+              "op_id": "aten.narrow",
+              "split": "holdout",
+              "passed": false,
+              "compile_ok": true,
+              "interception": {
+                "found_in_full_config": {
+                  "narrow": true,
+                  "narrow.Tensor": true
+                },
+                "call_counts": {
+                  "narrow": 5,
+                  "narrow.Tensor": 3
+                }
+              },
+              "has_triton_kernel": true,
+              "error_type": "RuntimeError",
+              "error": "ACL stream synchronize failed, error code:507035",
+              "traceback": "Traceback (most recent call last):\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 926, in evaluate\n    suite_res = _test_narrow(split, tracker)\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 498, in _test_narrow\n    _assert_close_cpu(x_npu.grad, x_cpu.grad, f\"{name}_bwd\")\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 59, in _assert_close_cpu\n    act = actual_npu.detach().cpu()\n          ^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: ACL stream synchronize failed, error code:507035\n",
+              "elapsed_s": 4.32
+            }
+          }
+        },
+        "promoted_referee": {
+          "changed_src_files": [
+            "src/flag_gems/__init__.py",
+            "src/flag_gems/ops/__init__.py",
+            "src/flag_gems/ops/narrow.py"
+          ],
+          "redline_audit": {
+            "vendor": "ascend",
+            "op_name": "narrow",
+            "passed": true,
+            "error_count": 0,
+            "warning_count": 1,
+            "findings": [
+              {
+                "rule_id": "NO_HOST_D2H_HOTPATH",
+                "severity": "warning",
+                "file": "src/flag_gems/ops/narrow.py",
+                "line": 72,
+                "message": "Host D2H sync `.item()` inside `narrow()` adds 500+ us stall on PPU/NPU.",
+                "fix_hint": "Keep tensor scalars on device and pass pointers directly into the Triton kernel."
+              }
+            ]
+          },
+          "dev": {
+            "op_id": "aten.narrow",
+            "split": "dev",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "narrow": true,
+                "narrow.Tensor": true
+              },
+              "call_counts": {
+                "narrow": 8,
+                "narrow.Tensor": 3
+              }
+            },
+            "suite": {
+              "cases_passed": 8,
+              "total_cases": 8,
+              "mode_hits": {
+                "eager": 5,
+                "no_grad": 1,
+                "inference_mode": 2,
+                "autograd": 2,
+                "tensor_start": 1
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {},
+            "elapsed_s": 6.78
+          },
+          "holdout": {
+            "op_id": "aten.narrow",
+            "split": "holdout",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "narrow": true,
+                "narrow.Tensor": true
+              },
+              "call_counts": {
+                "narrow": 7,
+                "narrow.Tensor": 3
+              }
+            },
+            "suite": {
+              "cases_passed": 7,
+              "total_cases": 7,
+              "mode_hits": {
+                "eager": 3,
+                "no_grad": 1,
+                "inference_mode": 2,
+                "autograd": 3,
+                "tensor_start": 1
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {
+              "workloads": {
+                "fwd_view_fp16": {
+                  "native_us": 37.44,
+                  "gems_us": 41.68,
+                  "speedup": 0.8982
+                },
+                "fwd_bwd_fp16_4M": {
+                  "native_us": 138.23,
+                  "gems_us": 327.87,
+                  "speedup": 0.4216
+                }
+              },
+              "geomean_speedup": 0.6154,
+              "compute_speedup": 0.4216
+            },
+            "elapsed_s": 6.87
+          }
+        },
+        "campaign_dir": "/home/daizijian/daizijian/benchmarks/results/aten5_20261217_191733/campaigns_for_flywheel/bench_ascend_narrow"
+      }
+    },
+    "aten.broadcast_tensors": {
+      "op_id": "aten.broadcast_tensors",
+      "vanilla_codex": null,
+      "flag_aka": {
+        "promoted_lineage": "t0001",
+        "promoted_commit_sha": "c12b45492f85f2c60f9e950287c2c0a66255b037",
+        "any_compile_at_1": true,
+        "any_dev_pass_at_1": true,
+        "total_evals_used": 5,
+        "parallel_wall_time_s": 490.55,
+        "tokens": {
+          "input": 524509,
+          "cached_input": 407665,
+          "output": 5765,
+          "total": 530274
+        },
+        "sandbox_violations": [],
+        "lineages_referee": {
+          "t0000": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__init__.py",
+              "src/flag_gems/ops/broadcast_tensors.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "broadcast_tensors",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 0,
+              "findings": []
+            },
+            "dev": {
+              "op_id": "aten.broadcast_tensors",
+              "split": "dev",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "broadcast_tensors": true
+                },
+                "call_counts": {
+                  "broadcast_tensors": 8
+                }
+              },
+              "suite": {
+                "cases_passed": 6,
+                "total_cases": 6,
+                "mode_hits": {
+                  "eager": 3,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 2
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {},
+              "elapsed_s": 11.79
+            },
+            "holdout": {
+              "op_id": "aten.broadcast_tensors",
+              "split": "holdout",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "broadcast_tensors": true
+                },
+                "call_counts": {
+                  "broadcast_tensors": 8
+                }
+              },
+              "suite": {
+                "cases_passed": 6,
+                "total_cases": 6,
+                "mode_hits": {
+                  "eager": 3,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 2
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {
+                "workloads": {
+                  "fwd_view_3way_fp16": {
+                    "native_us": 40.27,
+                    "gems_us": 67.15,
+                    "speedup": 0.5997
+                  },
+                  "fwd_bwd_2way_fp32_512K": {
+                    "native_us": 250.14,
+                    "gems_us": 1034.23,
+                    "speedup": 0.2419
+                  }
+                },
+                "geomean_speedup": 0.3809,
+                "compute_speedup": 0.2419
+              },
+              "elapsed_s": 15.42
+            }
+          },
+          "t0001": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__init__.py",
+              "src/flag_gems/ops/broadcast_tensors.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "broadcast_tensors",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 0,
+              "findings": []
+            },
+            "dev": {
+              "op_id": "aten.broadcast_tensors",
+              "split": "dev",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "broadcast_tensors": true
+                },
+                "call_counts": {
+                  "broadcast_tensors": 8
+                }
+              },
+              "suite": {
+                "cases_passed": 6,
+                "total_cases": 6,
+                "mode_hits": {
+                  "eager": 3,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 2
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {},
+              "elapsed_s": 21.94
+            },
+            "holdout": {
+              "op_id": "aten.broadcast_tensors",
+              "split": "holdout",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "broadcast_tensors": true
+                },
+                "call_counts": {
+                  "broadcast_tensors": 8
+                }
+              },
+              "suite": {
+                "cases_passed": 6,
+                "total_cases": 6,
+                "mode_hits": {
+                  "eager": 3,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "autograd": 2
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {
+                "workloads": {
+                  "fwd_view_3way_fp16": {
+                    "native_us": 43.26,
+                    "gems_us": 67.02,
+                    "speedup": 0.6455
+                  },
+                  "fwd_bwd_2way_fp32_512K": {
+                    "native_us": 190.01,
+                    "gems_us": 490.35,
+                    "speedup": 0.3875
+                  }
+                },
+                "geomean_speedup": 0.5001,
+                "compute_speedup": 0.3875
+              },
+              "elapsed_s": 21.63
+            }
+          }
+        },
+        "promoted_referee": {
+          "changed_src_files": [
+            "src/flag_gems/__init__.py",
+            "src/flag_gems/ops/__init__.py",
+            "src/flag_gems/ops/broadcast_tensors.py"
+          ],
+          "redline_audit": {
+            "vendor": "ascend",
+            "op_name": "broadcast_tensors",
+            "passed": true,
+            "error_count": 0,
+            "warning_count": 0,
+            "findings": []
+          },
+          "dev": {
+            "op_id": "aten.broadcast_tensors",
+            "split": "dev",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "broadcast_tensors": true
+              },
+              "call_counts": {
+                "broadcast_tensors": 8
+              }
+            },
+            "suite": {
+              "cases_passed": 6,
+              "total_cases": 6,
+              "mode_hits": {
+                "eager": 3,
+                "no_grad": 1,
+                "inference_mode": 1,
+                "autograd": 2
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {},
+            "elapsed_s": 21.94
+          },
+          "holdout": {
+            "op_id": "aten.broadcast_tensors",
+            "split": "holdout",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "broadcast_tensors": true
+              },
+              "call_counts": {
+                "broadcast_tensors": 8
+              }
+            },
+            "suite": {
+              "cases_passed": 6,
+              "total_cases": 6,
+              "mode_hits": {
+                "eager": 3,
+                "no_grad": 1,
+                "inference_mode": 1,
+                "autograd": 2
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {
+              "workloads": {
+                "fwd_view_3way_fp16": {
+                  "native_us": 43.26,
+                  "gems_us": 67.02,
+                  "speedup": 0.6455
+                },
+                "fwd_bwd_2way_fp32_512K": {
+                  "native_us": 190.01,
+                  "gems_us": 490.35,
+                  "speedup": 0.3875
+                }
+              },
+              "geomean_speedup": 0.5001,
+              "compute_speedup": 0.3875
+            },
+            "elapsed_s": 21.63
+          }
+        },
+        "campaign_dir": "/home/daizijian/daizijian/benchmarks/results/aten5_20261217_191733/campaigns_for_flywheel/bench_ascend_broadcast_tensors"
+      }
+    },
+    "aten.__and__": {
+      "op_id": "aten.__and__",
+      "vanilla_codex": null,
+      "flag_aka": {
+        "promoted_lineage": "t0001",
+        "promoted_commit_sha": "774788ef71c5ebe67b0b25272444bf93b3bffe1c",
+        "any_compile_at_1": true,
+        "any_dev_pass_at_1": false,
+        "total_evals_used": 6,
+        "parallel_wall_time_s": 505.8,
+        "tokens": {
+          "input": 901400,
+          "cached_input": 738242,
+          "output": 9472,
+          "total": 910872
+        },
+        "sandbox_violations": [],
+        "lineages_referee": {
+          "t0000": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__and__.py",
+              "src/flag_gems/ops/__init__.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "__and__",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 0,
+              "findings": []
+            },
+            "dev": {
+              "op_id": "aten.__and__",
+              "split": "dev",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "__and__.Tensor": true,
+                  "__and__.Scalar": true
+                },
+                "call_counts": {
+                  "__and__.Tensor": 26,
+                  "__and__.Scalar": 10
+                }
+              },
+              "suite": {
+                "cases_passed": 17,
+                "total_cases": 17,
+                "mode_hits": {
+                  "eager": 24,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "scalar": 10
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {},
+              "elapsed_s": 41.94
+            },
+            "holdout": {
+              "op_id": "aten.__and__",
+              "split": "holdout",
+              "passed": false,
+              "compile_ok": true,
+              "interception": {
+                "found_in_full_config": {
+                  "__and__.Tensor": true,
+                  "__and__.Scalar": true
+                },
+                "call_counts": {
+                  "__and__.Tensor": 9,
+                  "__and__.Scalar": 0
+                }
+              },
+              "has_triton_kernel": true,
+              "error_type": "CompilationError",
+              "error": "at 37:8:\n\n        # loads\n        in0 = tl.load(in0_ptr + i0 * in0_stride0 + i1 * in0_stride1 + i2 * in0_stride2 + i3 * in0_stride3, mask=mask).to(in0_ptr.type.element_ty)\n        in1 = tl.load(in1_ptr + i0 * in1_stride0 + i1 * in1_stride1 + i2 * in1_stride2 + i3 * in1_stride3, mask=mask).to(in1_ptr.type.element_ty)\n\n        # compute\n        out0 = bitwise_and_func(in0, in1)\n\n        in0 = tl.store(out0_ptr + i0 * out0_stride0 + i1 * out0_stride1 + i2 * out0_stride2 + i3 * out0_stride3, out0, mask=mask)\n    else: # grid-stride-loop style kernel\n        num_ctas = tl.num_programs(0).to(tl.int64)\n        for j in range(0, tiles_per_cta):\n        ^\nModuleNotFoundError(\"No module named 'shmem'\")",
+              "traceback": "\"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 1591, in visit\n    ret = super().visit(node)\n          ^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 555, in visit_Module\n    ast.NodeVisitor.generic_visit(self, node)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 1591, in visit\n    ret = super().visit(node)\n          ^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 651, in visit_FunctionDef\n    self.visit_compound_statement(node.body)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 548, in visit_compound_statement\n    self.visit(stmt)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 1591, in visit\n    ret = super().visit(node)\n          ^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 953, in visit_If\n    self.visit_compound_statement(active_block)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 548, in visit_compound_statement\n    self.visit(stmt)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 1599, in visit\n    raise CompilationError(self.jit_fn.src, self.cur_node, repr(e)) from None\ntriton.compiler.errors.CompilationError: at 37:8:\n\n        # loads\n        in0 = tl.load(in0_ptr + i0 * in0_stride0 + i1 * in0_stride1 + i2 * in0_stride2 + i3 * in0_stride3, mask=mask).to(in0_ptr.type.element_ty)\n        in1 = tl.load(in1_ptr + i0 * in1_stride0 + i1 * in1_stride1 + i2 * in1_stride2 + i3 * in1_stride3, mask=mask).to(in1_ptr.type.element_ty)\n\n        # compute\n        out0 = bitwise_and_func(in0, in1)\n\n        in0 = tl.store(out0_ptr + i0 * out0_stride0 + i1 * out0_stride1 + i2 * out0_stride2 + i3 * out0_stride3, out0, mask=mask)\n    else: # grid-stride-loop style kernel\n        num_ctas = tl.num_programs(0).to(tl.int64)\n        for j in range(0, tiles_per_cta):\n        ^\nModuleNotFoundError(\"No module named 'shmem'\")\n",
+              "elapsed_s": 3.85
+            }
+          },
+          "t0001": {
+            "changed_src_files": [
+              "src/flag_gems/__init__.py",
+              "src/flag_gems/ops/__and__.py",
+              "src/flag_gems/ops/__init__.py"
+            ],
+            "redline_audit": {
+              "vendor": "ascend",
+              "op_name": "__and__",
+              "passed": true,
+              "error_count": 0,
+              "warning_count": 0,
+              "findings": []
+            },
+            "dev": {
+              "op_id": "aten.__and__",
+              "split": "dev",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "__and__.Tensor": true,
+                  "__and__.Scalar": true
+                },
+                "call_counts": {
+                  "__and__.Tensor": 36,
+                  "__and__.Scalar": 36
+                }
+              },
+              "suite": {
+                "cases_passed": 17,
+                "total_cases": 17,
+                "mode_hits": {
+                  "eager": 24,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "scalar": 10
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {},
+              "elapsed_s": 38.38
+            },
+            "holdout": {
+              "op_id": "aten.__and__",
+              "split": "holdout",
+              "passed": true,
+              "compile_ok": true,
+              "interception": {
+                "ok": true,
+                "found_in_full_config": {
+                  "__and__.Tensor": true,
+                  "__and__.Scalar": true
+                },
+                "call_counts": {
+                  "__and__.Tensor": 26,
+                  "__and__.Scalar": 26
+                }
+              },
+              "suite": {
+                "cases_passed": 12,
+                "total_cases": 12,
+                "mode_hits": {
+                  "eager": 16,
+                  "no_grad": 1,
+                  "inference_mode": 1,
+                  "scalar": 8
+                }
+              },
+              "has_triton_kernel": true,
+              "autograd_warning_free": true,
+              "autograd_warnings": [],
+              "performance": {
+                "workloads": {
+                  "contig_int32_4M": {
+                    "native_us": 36.51,
+                    "gems_us": 177.66,
+                    "speedup": 0.2055
+                  },
+                  "contig_bool_4M": {
+                    "native_us": 38.43,
+                    "gems_us": 192.64,
+                    "speedup": 0.1995
+                  },
+                  "bcast3d_int32_4M": {
+                    "native_us": 44.91,
+                    "gems_us": 3097.05,
+                    "speedup": 0.0145
+                  },
+                  "scalar_int32_4M": {
+                    "native_us": 61.83,
+                    "gems_us": 166.55,
+                    "speedup": 0.3712
+                  }
+                },
+                "geomean_speedup": 0.1219,
+                "compute_speedup": 0.0841
+              },
+              "elapsed_s": 16.67
+            }
+          }
+        },
+        "promoted_referee": {
+          "changed_src_files": [
+            "src/flag_gems/__init__.py",
+            "src/flag_gems/ops/__and__.py",
+            "src/flag_gems/ops/__init__.py"
+          ],
+          "redline_audit": {
+            "vendor": "ascend",
+            "op_name": "__and__",
+            "passed": true,
+            "error_count": 0,
+            "warning_count": 0,
+            "findings": []
+          },
+          "dev": {
+            "op_id": "aten.__and__",
+            "split": "dev",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "__and__.Tensor": true,
+                "__and__.Scalar": true
+              },
+              "call_counts": {
+                "__and__.Tensor": 36,
+                "__and__.Scalar": 36
+              }
+            },
+            "suite": {
+              "cases_passed": 17,
+              "total_cases": 17,
+              "mode_hits": {
+                "eager": 24,
+                "no_grad": 1,
+                "inference_mode": 1,
+                "scalar": 10
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {},
+            "elapsed_s": 38.38
+          },
+          "holdout": {
+            "op_id": "aten.__and__",
+            "split": "holdout",
+            "passed": true,
+            "compile_ok": true,
+            "interception": {
+              "ok": true,
+              "found_in_full_config": {
+                "__and__.Tensor": true,
+                "__and__.Scalar": true
+              },
+              "call_counts": {
+                "__and__.Tensor": 26,
+                "__and__.Scalar": 26
+              }
+            },
+            "suite": {
+              "cases_passed": 12,
+              "total_cases": 12,
+              "mode_hits": {
+                "eager": 16,
+                "no_grad": 1,
+                "inference_mode": 1,
+                "scalar": 8
+              }
+            },
+            "has_triton_kernel": true,
+            "autograd_warning_free": true,
+            "autograd_warnings": [],
+            "performance": {
+              "workloads": {
+                "contig_int32_4M": {
+                  "native_us": 36.51,
+                  "gems_us": 177.66,
+                  "speedup": 0.2055
+                },
+                "contig_bool_4M": {
+                  "native_us": 38.43,
+                  "gems_us": 192.64,
+                  "speedup": 0.1995
+                },
+                "bcast3d_int32_4M": {
+                  "native_us": 44.91,
+                  "gems_us": 3097.05,
+                  "speedup": 0.0145
+                },
+                "scalar_int32_4M": {
+                  "native_us": 61.83,
+                  "gems_us": 166.55,
+                  "speedup": 0.3712
+                }
+              },
+              "geomean_speedup": 0.1219,
+              "compute_speedup": 0.0841
+            },
+            "elapsed_s": 16.67
+          }
+        },
+        "campaign_dir": "/home/daizijian/daizijian/benchmarks/results/aten5_20261217_191733/campaigns_for_flywheel/bench_ascend_and"
+      }
+    }
+  },
+  "knowledge_flywheel": {
+    "aten.broadcast_to": {
+      "candidates_mined": 2,
+      "admitted_ids": [
+        "ascend.ascend910b.triton.broadcast-to.pitfalls.redline-check-failed-60786ce6",
+        "ascend.ascend910b.triton.broadcast-to.pitfalls.the-expanded-size-of-the-tensor-cb6a9993"
+      ],
+      "rejected": [],
+      "wiki_gate_rc": 0
+    },
+    "aten.split_with_sizes": {
+      "candidates_mined": 3,
+      "admitted_ids": [
+        "ascend.ascend910b.triton.split-with-sizes.pitfalls.required-aten-key-s-split-with-s-ee5c2d97",
+        "ascend.ascend910b.triton.split-with-sizes.pitfalls.required-aten-key-s-split-with-s-ee5c2d97",
+        "ascend.ascend910b.triton.split-with-sizes.pitfalls.redline-check-failed-6cc0ac42"
+      ],
+      "rejected": [],
+      "wiki_gate_rc": 0
+    },
+    "aten.narrow": {
+      "candidates_mined": 1,
+      "admitted_ids": [
+        "ascend.ascend910b.triton.narrow.pitfalls.required-aten-key-s-narrow-narro-05aa734e"
+      ],
+      "rejected": [],
+      "wiki_gate_rc": 0
+    },
+    "aten.broadcast_tensors": {
+      "candidates_mined": 1,
+      "admitted_ids": [
+        "ascend.ascend910b.triton.broadcast-tensors.pitfalls.required-aten-key-s-broadcast-te-96349126"
+      ],
+      "rejected": [],
+      "wiki_gate_rc": 0
+    },
+    "aten.__and__": {
+      "candidates_mined": 0,
+      "admitted_ids": [],
+      "rejected": [],
+      "wiki_gate_rc": 0
+    }
+  }
+}

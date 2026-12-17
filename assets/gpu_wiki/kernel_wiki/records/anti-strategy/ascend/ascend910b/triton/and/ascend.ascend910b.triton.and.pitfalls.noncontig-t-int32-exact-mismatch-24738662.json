@@ -1,0 +1,114 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910b.triton.and.pitfalls.noncontig-t-int32-exact-mismatch-24738662",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910b|triton|and|noncontig-t-int32-exact-mismatch-24738662|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910b",
+   "architectures": [
+    "ascend910b"
+   ],
+   "product": "ascend910b",
+   "dsl": "triton",
+   "operator_family": "and",
+   "operators": [
+    "and"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910b",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "and",
+   "api-limitation",
+   "ascend",
+   "empirical-pitfall"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend NPU (昇腾) risks the 'Empirical pitfall resolved during and bring-up: [noncontig_t_int32] exact mismatch at [0, 0]: got 0 vs ref 48' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend NPU (昇腾): Empirical pitfall resolved during and bring-up: [noncontig_t_int32] exact mismatch at [0, 0]: got 0 vs ref 48",
+  "problem": {
+   "target": "Huawei Ascend NPU (昇腾)",
+   "statement": "During and bring-up on Huawei Ascend NPU (昇腾), candidate failed verification with: [noncontig_t_int32] exact mismatch at [0, 0]: got 0 vs ref 48"
+  },
+  "attempted": "Initial implementation in lineage t0001 prior to verification fix.",
+  "verdict": "api-limitation",
+  "lesson": "Resolved on Huawei Ascend NPU (昇腾) by applying verified fix passing both public and hidden shape generalization checks.",
+  "established_fact": {
+   "condition": {
+    "toolchain": "flaggems-ascend-triton"
+   },
+   "mechanism": "Because Huawei Ascend NPU (昇腾) (`GEMS_VENDOR=ascend`) enforces strict cross-chip runtime context, compiler dialect, and on-chip buffer invariants, violating them triggers: [noncontig_t_int32] exact mismatch at [0, 0]: got 0 vs ref 48 (requires backend-compliant rewrite)."
+  },
+  "observed": "[noncontig_t_int32] exact mismatch at [0, 0]: got 0 vs ref 48",
+  "root_cause": "Because Huawei Ascend NPU (昇腾) (`GEMS_VENDOR=ascend`) enforces strict cross-chip runtime context, compiler dialect, and on-chip buffer invariants, violating them triggers: [noncontig_t_int32] exact mismatch at [0, 0]: got 0 vs ref 48 (requires backend-compliant rewrite).",
+  "implementation": {
+   "snippet": "```python\n\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "campaign:bench_ascend_and:t0001:e13c0d96->dab86871",
+   "seed": "flag-aka-flywheel-mined"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.5,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.5,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-16T00:00:00",
+   "builder_version": "1.1"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

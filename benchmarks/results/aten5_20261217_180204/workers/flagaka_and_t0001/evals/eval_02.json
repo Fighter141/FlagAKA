@@ -1,0 +1,78 @@
+{
+  "eval_index": 2,
+  "eval_budget": 3,
+  "evals_remaining": 1,
+  "npu_slot": 0,
+  "commit_sha": "dab86871d922baaf6c0b45a162c71a49920bd769",
+  "changed_src_files": [
+    "src/flag_gems/__init__.py",
+    "src/flag_gems/ops/__init__.py",
+    "src/flag_gems/ops/and_op.py"
+  ],
+  "overall_passed": true,
+  "npu_eval": {
+    "op_id": "aten.__and__",
+    "split": "dev",
+    "passed": true,
+    "compile_ok": true,
+    "interception": {
+      "ok": true,
+      "found_in_full_config": {
+        "__and__.Tensor": true,
+        "__and__.Scalar": true
+      },
+      "call_counts": {
+        "__and__.Tensor": 26,
+        "__and__.Scalar": 10
+      }
+    },
+    "suite": {
+      "cases_passed": 17,
+      "total_cases": 17,
+      "mode_hits": {
+        "eager": 24,
+        "no_grad": 1,
+        "inference_mode": 1,
+        "scalar": 10
+      }
+    },
+    "has_triton_kernel": true,
+    "autograd_warning_free": true,
+    "autograd_warnings": [],
+    "performance": {
+      "workloads": {
+        "contig_int32_4M": {
+          "native_us": 39.85,
+          "gems_us": 154.12,
+          "speedup": 0.2585
+        },
+        "contig_bool_4M": {
+          "native_us": 41.28,
+          "gems_us": 151.71,
+          "speedup": 0.2721
+        },
+        "bcast3d_int32_4M": {
+          "native_us": 39.9,
+          "gems_us": 2961.4,
+          "speedup": 0.0135
+        },
+        "scalar_int32_4M": {
+          "native_us": 45.87,
+          "gems_us": 152.51,
+          "speedup": 0.3008
+        }
+      },
+      "geomean_speedup": 0.13,
+      "compute_speedup": 0.0983
+    },
+    "elapsed_s": 43.74
+  },
+  "redline_audit": {
+    "vendor": "ascend",
+    "op_name": "__and__",
+    "passed": true,
+    "error_count": 0,
+    "warning_count": 0,
+    "findings": []
+  }
+}

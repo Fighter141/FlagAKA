@@ -1,0 +1,52 @@
+{
+  "eval_index": 1,
+  "eval_budget": 3,
+  "evals_remaining": 2,
+  "npu_slot": 0,
+  "commit_sha": "cd801de72061f437566d0853bf03ade2bce9c4be",
+  "changed_src_files": [],
+  "overall_passed": false,
+  "npu_eval": {
+    "op_id": "aten.narrow",
+    "split": "dev",
+    "passed": false,
+    "compile_ok": true,
+    "interception": {
+      "ok": false,
+      "found_in_full_config": {
+        "narrow": false,
+        "narrow.Tensor": false
+      },
+      "call_counts": {
+        "narrow": 0,
+        "narrow.Tensor": 0
+      },
+      "missing_registration": [
+        "narrow",
+        "narrow.Tensor"
+      ]
+    },
+    "has_triton_kernel": false,
+    "error_type": "DispatchRegistrationError",
+    "error": "Required ATen key(s) ['narrow', 'narrow.Tensor'] missing from flag_gems._FULL_CONFIG",
+    "elapsed_s": 0.0,
+    "triton_gate_hint": "FlagAKA requires a real `@libentry() @triton.jit` kernel (for view ops, implement a loop-free grid-tiled `@libentry() @triton.jit` backward kernel inside your `autograd.Function`)."
+  },
+  "redline_audit": {
+    "vendor": "ascend",
+    "op_name": "narrow",
+    "passed": false,
+    "error_count": 1,
+    "warning_count": 0,
+    "findings": [
+      {
+        "rule_id": "OP_FILE_EXISTS",
+        "severity": "error",
+        "file": "src/flag_gems/ops/narrow.py",
+        "line": 1,
+        "message": "Expected operator implementation for `narrow` not found in vendor backend or core ops.",
+        "fix_hint": "Implement operator under `src/flag_gems/ops/` or `src/flag_gems/runtime/backend/_ascend/ops/`."
+      }
+    ]
+  }
+}

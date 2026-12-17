@@ -1,0 +1,24 @@
+# Upstream cloned source repositories (re-creatable via ./tools/clone_sources.sh)
+third_party/
+
+# Companion standalone kernel repository (https://github.com/Fighter141/flag-aka-kernels)
+flag-aka-kernels/
+
+# Runtime campaign workspaces
+campaigns/
+
+# Heavy raw FlagGems working-tree snapshots & raw CLI streams inside benchmark results
+benchmarks/results/*/campaigns_for_flywheel/
+benchmarks/results/*/workers/*/codex_stream.jsonl
+benchmarks/results/*/workers/*/codex_stderr.log
+
+# Python / build / cache artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.triton/
+.DS_Store

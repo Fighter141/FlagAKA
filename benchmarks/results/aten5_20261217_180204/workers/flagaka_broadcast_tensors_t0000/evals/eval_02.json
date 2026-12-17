@@ -1,0 +1,40 @@
+{
+  "eval_index": 2,
+  "eval_budget": 3,
+  "evals_remaining": 1,
+  "npu_slot": 0,
+  "commit_sha": "a943ae06bc3934d3d8916bc6059d15908a93b8b0",
+  "changed_src_files": [
+    "src/flag_gems/__init__.py",
+    "src/flag_gems/ops/__init__.py",
+    "src/flag_gems/ops/broadcast_tensors.py"
+  ],
+  "overall_passed": false,
+  "npu_eval": {
+    "op_id": "aten.broadcast_tensors",
+    "split": "dev",
+    "passed": false,
+    "compile_ok": true,
+    "interception": {
+      "found_in_full_config": {
+        "broadcast_tensors": true
+      },
+      "call_counts": {
+        "broadcast_tensors": 6
+      }
+    },
+    "has_triton_kernel": true,
+    "error_type": "CompilationError",
+    "error": "at 5:4:\ndef _broadcast_backward_kernel(grad, output, width, BLOCK: tl.constexpr):\n    row = tl.program_id(0)\n    base = row.to(tl.int64) * width\n    acc = tl.zeros((BLOCK,), tl.float32)\n    for start in range(0, width, BLOCK):\n    ^\nModuleNotFoundError(\"No module named 'shmem'\")",
+    "traceback": "cend/runtime/jit.py\", line 864, in _do_compile\n    kernel = self.compile(src, target=target, options=options.__dict__)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/compiler.py\", line 309, in compile\n    module = src.make_ir(target, options, codegen_fns, module_map, context)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/compiler.py\", line 83, in make_ir\n    return ast_to_ttir(self.fn, self, context=context, options=options, codegen_fns=codegen_fns,\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 1679, in ast_to_ttir\n    generator.visit(fn.parse())\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 1591, in visit\n    ret = super().visit(node)\n          ^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 555, in visit_Module\n    ast.NodeVisitor.generic_visit(self, node)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 1591, in visit\n    ret = super().visit(node)\n          ^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 651, in visit_FunctionDef\n    self.visit_compound_statement(node.body)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 548, in visit_compound_statement\n    self.visit(stmt)\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/compiler/code_generator.py\", line 1599, in visit\n    raise CompilationError(self.jit_fn.src, self.cur_node, repr(e)) from None\ntriton.compiler.errors.CompilationError: at 5:4:\ndef _broadcast_backward_kernel(grad, output, width, BLOCK: tl.constexpr):\n    row = tl.program_id(0)\n    base = row.to(tl.int64) * width\n    acc = tl.zeros((BLOCK,), tl.float32)\n    for start in range(0, width, BLOCK):\n    ^\nModuleNotFoundError(\"No module named 'shmem'\")\n",
+    "elapsed_s": 0.87
+  },
+  "redline_audit": {
+    "vendor": "ascend",
+    "op_name": "broadcast_tensors",
+    "passed": true,
+    "error_count": 0,
+    "warning_count": 0,
+    "findings": []
+  }
+}

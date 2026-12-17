@@ -1,0 +1,72 @@
+{
+  "extractor": "ChipKnowledgeExtractor",
+  "gpu_wiki_dir": "/home/daizijian/daizijian/assets/gpu_wiki",
+  "vendor_skills_generated": [
+    "/home/daizijian/daizijian/assets/skills/vendor-ascend/SKILL.md",
+    "/home/daizijian/daizijian/assets/skills/vendor-kunlunxin/SKILL.md",
+    "/home/daizijian/daizijian/assets/skills/vendor-cambricon/SKILL.md",
+    "/home/daizijian/daizijian/assets/skills/vendor-thead/SKILL.md"
+  ],
+  "source_corpus_stats": {
+    "ascend": {
+      "akg_skills_extracted": 43,
+      "cannbot_skills_extracted": 8,
+      "cannbot_knowledge_cards_extracted": 25,
+      "triton_ascend_api_docs_count": 28
+    },
+    "kunlunxin": {
+      "tuned_ops_count": 54,
+      "blacklisted_ops_count": 12
+    },
+    "cambricon": {
+      "tuned_ops_count": 63,
+      "blacklisted_ops_count": 16
+    },
+    "thead": {
+      "tuned_ops_count": 61,
+      "atrex_ppu_ops": [
+        "flash_attn"
+      ]
+    }
+  },
+  "hardware_wiki_records_added": [
+    "ascend.ascend910b.spec-sheet.ascend910b",
+    "ascend.ascend950.spec-sheet.ascend950",
+    "kunlunxin.xpu-p800.spec-sheet.p800",
+    "cambricon.mlu590.spec-sheet.mlu590",
+    "ppu.zw810e.spec-sheet.zw810e",
+    "ppu.zwm890p.spec-sheet.zwm890p",
+    "ascend.ascend910b.arch-feature.unified-buffer-and-cube-split",
+    "cambricon.mlu590.arch-feature.nram-cluster-hierarchy"
+  ],
+  "kernel_wiki_records_added": [
+    "ascend.ascend910b.triton.norm.pitfalls.bishengir-hivm-vsel-nested-mask-tl-where",
+    "ascend.ascend910b.triton.norm.ub-tiling.two-level-block-subblock-ub-budget",
+    "kunlunxin.p800.triton.softmax.pitfalls.tail-masked-load-corrupts-tl-sum",
+    "kunlunxin.p800.triton.any.pitfalls.missing-torch-device-fn-context-silent-noop",
+    "cambricon.mlu590.triton.norm.nram-tiling.bangutils-nram-and-core-bounded-grid",
+    "ppu.zw810e.triton.any.pitfalls.host-d2h-sync-and-physical-ordinal-hardcoding"
+  ],
+  "wiki_validation_gates": {
+    "build_hardware_index": {
+      "returncode": 0,
+      "stdout": "wrote records/index.json (38 records)",
+      "stderr": ""
+    },
+    "reindex_kernel_wiki": {
+      "returncode": 0,
+      "stdout": "wrote records/index.json (857 records, was 851)",
+      "stderr": ""
+    },
+    "check_hardware_wiki": {
+      "returncode": 0,
+      "stdout": "records: 38\n  by type: arch-feature=12, instruction=11, spec-sheet=15\n\nPASS schema       records match hw-1.0\nPASS ids          ids unique, deterministic, matching paths\nPASS index        index.json agrees with records/\nPASS provenance   every number states where it came from\nPASS no-advice    facts stay facts, no ranked recommendations\nPASS fabrication  missing numbers are declared, never invented\n\n0 of 6 gates failed",
+      "stderr": ""
+    },
+    "check_kernel_wiki": {
+      "returncode": 0,
+      "stdout": "records: 857  (anti-strategy=195, doc=195, symptom-card=13, technique-card=454)\n\nSKIP schema         record shape matches clean-1.3 -- jsonschema not installed (pip install jsonschema)\nPASS ids            ids unique, deterministic, matching filenames\nPASS anonymization  no dangling reference in an agent-facing layer\nPASS raw-isolation  evidence.raw and worth.track never reach the projection\nPASS relations      internal id references resolve\nPASS index          index.json agrees with records/\nPASS self-contained a single served record is usable on its own\nPASS no-cross-reference served knowledge carries no repository path, no id\nPASS established-fact every anti-strategy names a condition and a cause\n\n0 of 9 gates failed",
+      "stderr": ""
+    }
+  }
+}

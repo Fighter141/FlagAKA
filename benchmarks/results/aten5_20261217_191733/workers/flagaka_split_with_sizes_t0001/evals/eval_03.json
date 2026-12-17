@@ -1,0 +1,66 @@
+{
+  "eval_index": 3,
+  "eval_budget": 3,
+  "evals_remaining": 0,
+  "npu_slot": 0,
+  "commit_sha": "b1bfe90eb45f69aeed0a04cd43a96fbf4bacd44e",
+  "changed_src_files": [
+    "src/flag_gems/__init__.py",
+    "src/flag_gems/ops/__init__.py",
+    "src/flag_gems/ops/split_with_sizes.py"
+  ],
+  "overall_passed": true,
+  "npu_eval": {
+    "op_id": "aten.split_with_sizes",
+    "split": "dev",
+    "passed": true,
+    "compile_ok": true,
+    "interception": {
+      "ok": true,
+      "found_in_full_config": {
+        "split_with_sizes": true
+      },
+      "call_counts": {
+        "split_with_sizes": 9
+      }
+    },
+    "suite": {
+      "cases_passed": 7,
+      "total_cases": 7,
+      "mode_hits": {
+        "eager": 4,
+        "no_grad": 1,
+        "inference_mode": 1,
+        "autograd": 2
+      }
+    },
+    "has_triton_kernel": true,
+    "autograd_warning_free": true,
+    "autograd_warnings": [],
+    "performance": {
+      "workloads": {
+        "fwd_view_4seg_fp16": {
+          "native_us": 36.76,
+          "gems_us": 59.13,
+          "speedup": 0.6217
+        },
+        "fwd_bwd_4seg_fp16_4M": {
+          "native_us": 167.76,
+          "gems_us": 15497.2,
+          "speedup": 0.0108
+        }
+      },
+      "geomean_speedup": 0.0819,
+      "compute_speedup": 0.0108
+    },
+    "elapsed_s": 8.83
+  },
+  "redline_audit": {
+    "vendor": "ascend",
+    "op_name": "split_with_sizes",
+    "passed": true,
+    "error_count": 0,
+    "warning_count": 0,
+    "findings": []
+  }
+}

@@ -1,0 +1,980 @@
+{
+  "extractor": "DeliveryStandardsExtractor",
+  "stripped_cloud_references_count": 15,
+  "structural_review_rules_count": 31,
+  "target_vendors_scanned": [
+    "ascend",
+    "kunlunxin",
+    "cambricon",
+    "thead"
+  ],
+  "backends_inventory": {
+    "ascend": {
+      "vendor_name": "ascend",
+      "backend_dir": "src/flag_gems/runtime/backend/_ascend",
+      "device_name": "npu",
+      "custom_ops_count": 496,
+      "overrides_generic_count": 299,
+      "vendor_specific_count": 197,
+      "torch_device_fn_guard_files": 131,
+      "decorator_usage": {
+        "triton.jit": 454,
+        "libentry": 112,
+        "triton.autotune": 37,
+        "_matmul_graph.register_fake": 1,
+        "staticmethod": 30,
+        "lru_cache": 8,
+        "libtuner": 8,
+        "triton.heuristics": 17,
+        "pointwise_dynamic": 24,
+        "PairedSortJITFunction": 1,
+        "_paired_sort_jit": 1,
+        "matrix_contract": 1,
+        "functools.lru_cache": 5,
+        "contextlib.contextmanager": 3,
+        "BlockifiedLayerNormEntry": 1,
+        "tl.constexpr": 1,
+        "classmethod": 1
+      },
+      "triton_extra_imports": [
+        "triton.language.extra.cann",
+        "triton.language.extra.cann.extension",
+        "triton.language.extra.libdevice"
+      ],
+      "tune_config_stats": {
+        "tuned_operator_count": 65,
+        "tuned_operators_sample": [
+          "attention",
+          "bmm",
+          "baddbmm",
+          "argmax",
+          "argmin",
+          "log_softmax",
+          "mm",
+          "mul_flat",
+          "scaled_mm",
+          "softmax_non_inner",
+          "softmax_inner",
+          "test_libentry",
+          "min",
+          "prod",
+          "max",
+          "addmm",
+          "cross_entropy_loss",
+          "masked_fill",
+          "all",
+          "amax",
+          "any",
+          "index_select",
+          "layer_norm_persistent",
+          "layer_norm_loop",
+          "layer_norm_backward",
+          "weight_bias_backward",
+          "masked_select",
+          "mean",
+          "instancenorm",
+          "instance_norm_loop",
+          "instance_norm_backward",
+          "instance_norm_weight_bias_backward",
+          "count_nonzero",
+          "cross_entropy_loss_sum_and_scale",
+          "upsample_nearest2d",
+          "upsample_bicubic2d_aa",
+          "upsample_bilinear2d_aa",
+          "mv",
+          "nonzero",
+          "randperm"
+        ],
+        "block_sizes": {
+          "BLOCK_SIZE": [
+            64,
+            128,
+            256,
+            512,
+            1024,
+            2048,
+            4096,
+            8192,
+            16384
+          ],
+          "BLOCK_M": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            17,
+            32,
+            64,
+            128,
+            256,
+            512
+          ],
+          "BLOCK_N": [
+            16,
+            32,
+            64,
+            128,
+            192,
+            256,
+            384,
+            512,
+            768,
+            1024,
+            1536,
+            2048,
+            3072,
+            4096,
+            6144,
+            12288
+          ],
+          "BLOCK_K": [
+            32,
+            64,
+            128,
+            256,
+            512
+          ],
+          "BLOCK_SIZE_M": [
+            32,
+            64
+          ],
+          "BLOCK_SIZE_N": [
+            32,
+            64
+          ],
+          "BLOCK_SIZE_K": [
+            32,
+            64
+          ]
+        },
+        "num_warps": [
+          2,
+          4,
+          8
+        ],
+        "num_stages": [
+          1,
+          3
+        ],
+        "extra_knobs": {}
+      },
+      "blacklisted_ops": [],
+      "golden_samples_copied": [
+        "rms_norm.py",
+        "layernorm.py",
+        "softmax.py",
+        "silu.py"
+      ],
+      "adaptation_diffs_sample": [
+        {
+          "operator": "__ilshift__",
+          "generic_decorators": [
+            "pointwise_dynamic",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "_add_relu",
+          "generic_decorators": [
+            "pointwise_dynamic",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "_conj_copy",
+          "generic_decorators": [
+            "libentry",
+            "libtuner",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "triton.autotune",
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "_dyn_quant_matmul_4bit",
+          "generic_decorators": [
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "_matmul_graph.register_fake",
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": true
+        },
+        {
+          "operator": "_transform_bias_rescale_qkv",
+          "generic_decorators": [
+            "libentry",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        }
+      ]
+    },
+    "kunlunxin": {
+      "vendor_name": "kunlunxin",
+      "backend_dir": "src/flag_gems/runtime/backend/_kunlunxin",
+      "device_name": "cuda",
+      "custom_ops_count": 814,
+      "overrides_generic_count": 680,
+      "vendor_specific_count": 134,
+      "torch_device_fn_guard_files": 348,
+      "decorator_usage": {
+        "pointwise_dynamic": 186,
+        "triton.jit": 729,
+        "staticmethod": 48,
+        "libentry": 232,
+        "tle.raw.dialect": 9,
+        "_pw": 1,
+        "lru_cache": 1,
+        "triton.heuristics": 30,
+        "autotune_decorator": 3,
+        "_tle_ext.raw.dialect": 2,
+        "triton.autotune": 11,
+        "_tle.raw.dialect": 4,
+        "once_differentiable": 1,
+        "torch.autograd.function.once_differentiable": 1,
+        "functools.lru_cache": 3,
+        "tl.constexpr": 2,
+        "libtuner": 1,
+        "_triton.jit": 3,
+        "contextmanager": 1,
+        "functools.wraps": 1,
+        "_gemm_autotune": 1
+      },
+      "triton_extra_imports": [
+        "triton.language.extra.cuda",
+        "triton.language.extra.libdevice",
+        "triton.language.extra.xpu",
+        "triton.language.extra.xpu.libdevice"
+      ],
+      "tune_config_stats": {
+        "tuned_operator_count": 54,
+        "tuned_operators_sample": [
+          "attention",
+          "bmm",
+          "baddbmm",
+          "argmax",
+          "argmin",
+          "log_softmax",
+          "mm",
+          "softmax_non_inner",
+          "softmax_inner",
+          "test_libentry",
+          "min",
+          "prod",
+          "max",
+          "addmm",
+          "cross_entropy_loss",
+          "masked_fill",
+          "all",
+          "amax",
+          "any",
+          "index_select",
+          "layer_norm_persistent",
+          "layer_norm_loop",
+          "layer_norm_backward",
+          "weight_bias_backward",
+          "masked_select",
+          "mean",
+          "instancenorm",
+          "instance_norm_loop",
+          "instance_norm_backward",
+          "instance_norm_weight_bias_backward",
+          "count_nonzero",
+          "cross_entropy_loss_sum_and_scale",
+          "upsample_nearest2d",
+          "upsample_bicubic2d_aa",
+          "mv",
+          "nonzero",
+          "randperm",
+          "select_scatter",
+          "select_scatter_inner",
+          "softmax"
+        ],
+        "block_sizes": {
+          "BLOCK_M": [
+            8,
+            16,
+            32,
+            64,
+            128,
+            256
+          ],
+          "BLOCK_N": [
+            32,
+            64,
+            128,
+            256,
+            512,
+            1024
+          ],
+          "BLOCK_K": [
+            32,
+            64,
+            128
+          ],
+          "BLOCK_SIZE_M": [
+            32,
+            64,
+            128
+          ],
+          "BLOCK_SIZE_N": [
+            32,
+            64,
+            128,
+            256
+          ],
+          "BLOCK_SIZE_K": [
+            32,
+            64
+          ]
+        },
+        "num_warps": [
+          2,
+          4,
+          8
+        ],
+        "num_stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "extra_knobs": {}
+      },
+      "blacklisted_ops": [
+        {
+          "name": "conv1d",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "geglu",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "grouped_topk",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "masked_scatter",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "masked_scatter_",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "moe_sum",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "nll_loss2d",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "per_token_group_quant_fp8",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "reglu",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "scaled_softmax",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "swiglu",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "topk_softmax",
+          "reason": "All dtypes failed"
+        }
+      ],
+      "golden_samples_copied": [
+        "rms_norm.py",
+        "layernorm.py",
+        "softmax.py",
+        "silu.py"
+      ],
+      "adaptation_diffs_sample": [
+        {
+          "operator": "_batch_norm_impl_index",
+          "generic_decorators": [
+            "libentry",
+            "triton.autotune",
+            "triton.heuristics",
+            "triton.jit"
+          ],
+          "vendor_decorators": [],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "_batch_norm_no_update",
+          "generic_decorators": [
+            "libentry",
+            "triton.autotune",
+            "triton.heuristics",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "libentry",
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": true
+        },
+        {
+          "operator": "_batch_norm_with_update_functional",
+          "generic_decorators": [
+            "triton.jit"
+          ],
+          "vendor_decorators": [],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "_conj",
+          "generic_decorators": [
+            "libentry",
+            "libtuner",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": true
+        },
+        {
+          "operator": "_ctc_loss",
+          "generic_decorators": [],
+          "vendor_decorators": [
+            "staticmethod",
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": true
+        },
+        {
+          "operator": "_ctc_loss_backward",
+          "generic_decorators": [],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": true
+        }
+      ]
+    },
+    "cambricon": {
+      "vendor_name": "cambricon",
+      "backend_dir": "src/flag_gems/runtime/backend/_cambricon",
+      "device_name": "mlu",
+      "custom_ops_count": 247,
+      "overrides_generic_count": 246,
+      "vendor_specific_count": 1,
+      "torch_device_fn_guard_files": 130,
+      "decorator_usage": {
+        "triton.jit": 224,
+        "libentry": 89,
+        "libtuner": 40,
+        "pointwise_dynamic": 70,
+        "triton.heuristics": 27,
+        "triton.autotune": 30,
+        "staticmethod": 5,
+        "tl.constexpr": 1
+      },
+      "triton_extra_imports": [
+        "triton.language.extra.libdevice",
+        "triton.language.extra.mlu.libdevice"
+      ],
+      "tune_config_stats": {
+        "tuned_operator_count": 63,
+        "tuned_operators_sample": [
+          "attention",
+          "common_reduce_ops",
+          "bmm",
+          "argmax",
+          "argmax_kernel_1",
+          "argmin",
+          "log_softmax",
+          "mm",
+          "softmax",
+          "softmax_non_inner",
+          "softmax_non_inner_bw",
+          "softmax_inner",
+          "softmax_inner_bw",
+          "test_libentry",
+          "min",
+          "prod",
+          "max",
+          "addmm",
+          "cross_entropy_loss",
+          "cross_entropy_loss_sum_and_scale",
+          "upsample_nearest2d",
+          "masked_fill",
+          "all",
+          "amax",
+          "amax_opt",
+          "any",
+          "index_select",
+          "layer_norm_persistent",
+          "layer_norm_loop",
+          "layer_norm_backward",
+          "weight_bias_backward",
+          "masked_select",
+          "mean",
+          "instancenorm",
+          "instance_norm_loop",
+          "instance_norm_backward",
+          "instance_norm_weight_bias_backward",
+          "count_nonzero",
+          "upsample_bicubic2d_aa",
+          "mv"
+        ],
+        "block_sizes": {
+          "BLOCK_SIZE": [
+            4096
+          ],
+          "BLOCK_M": [
+            4,
+            8,
+            16,
+            32,
+            64,
+            128,
+            256,
+            512,
+            768,
+            1024
+          ],
+          "BLOCK_N": [
+            64,
+            128,
+            256,
+            384,
+            512,
+            1024,
+            4096
+          ],
+          "BLOCK_K": [
+            32,
+            64,
+            128,
+            256,
+            384,
+            512
+          ],
+          "BLOCK_SIZE_M": [
+            64,
+            128,
+            192,
+            256,
+            768
+          ],
+          "BLOCK_SIZE_N": [
+            64,
+            128,
+            256,
+            512,
+            768,
+            1024
+          ],
+          "BLOCK_SIZE_K": [
+            64,
+            128,
+            256,
+            384
+          ]
+        },
+        "num_warps": [
+          1,
+          4,
+          8
+        ],
+        "num_stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "extra_knobs": {}
+      },
+      "blacklisted_ops": [
+        {
+          "name": "allclose",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "concat_and_cache_mla",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "copy_",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "cutlass_scaled_mm",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "geglu",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "grouped_topk",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "isclose",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "masked_scatter",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "masked_scatter_",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "nll_loss2d",
+          "reason": "Partial dtypes failed(BF16)"
+        },
+        {
+          "name": "reciprocal_",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "scaled_dot_product_attention",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "scatter_add_",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "swiglu",
+          "reason": "All dtypes failed"
+        },
+        {
+          "name": "trace",
+          "reason": "Partial dtypes failed(INT16/BOOL)"
+        },
+        {
+          "name": "upsample_bicubic2d_aa",
+          "reason": "All dtypes failed"
+        }
+      ],
+      "golden_samples_copied": [
+        "rms_norm.py",
+        "layernorm.py",
+        "softmax.py",
+        "silu.py"
+      ],
+      "adaptation_diffs_sample": [
+        {
+          "operator": "abs",
+          "generic_decorators": [
+            "libentry",
+            "pointwise_dynamic",
+            "staticmethod",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "libentry",
+            "libtuner",
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": true
+        },
+        {
+          "operator": "acos",
+          "generic_decorators": [
+            "libentry",
+            "pointwise_dynamic",
+            "staticmethod",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "pointwise_dynamic",
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "add",
+          "generic_decorators": [
+            "libentry",
+            "pointwise_dynamic",
+            "staticmethod",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "pointwise_dynamic",
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "addcmul",
+          "generic_decorators": [
+            "pointwise_dynamic",
+            "staticmethod",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "pointwise_dynamic",
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        }
+      ]
+    },
+    "thead": {
+      "vendor_name": "thead",
+      "backend_dir": "src/flag_gems/runtime/backend/_thead",
+      "device_name": "cuda",
+      "custom_ops_count": 103,
+      "overrides_generic_count": 83,
+      "vendor_specific_count": 20,
+      "torch_device_fn_guard_files": 37,
+      "decorator_usage": {
+        "triton.jit": 92,
+        "libentry": 31,
+        "triton.autotune": 8,
+        "staticmethod": 3,
+        "libtuner": 6,
+        "triton.heuristics": 6,
+        "contextlib.contextmanager": 3,
+        "pointwise_dynamic": 2
+      },
+      "triton_extra_imports": [
+        "triton.language.extra.cuda"
+      ],
+      "tune_config_stats": {
+        "tuned_operator_count": 61,
+        "tuned_operators_sample": [
+          "grouped_gemm_w8a8_persistent",
+          "grouped_gemm_w8a8_vector_expert",
+          "grouped_gemm_w8a8_gemv",
+          "grouped_gemm_w8a8_gemv_vector",
+          "grouped_gemm_w8a8_gemv_prefetch",
+          "grouped_gemm_w8a8_gemm",
+          "attention",
+          "attention_bwd",
+          "bmm",
+          "log_softmax",
+          "mm",
+          "baddbmm",
+          "softmax_non_inner",
+          "softmax_inner",
+          "addmm",
+          "cross_entropy_loss",
+          "masked_fill",
+          "naive_reduction",
+          "layer_norm_rows",
+          "layer_norm_persistent",
+          "layer_norm_loop",
+          "rms_norm_loop",
+          "layer_norm_backward",
+          "weight_bias_backward",
+          "masked_select",
+          "instancenorm",
+          "instance_norm_loop",
+          "instance_norm_backward",
+          "instance_norm_weight_bias_backward",
+          "count_nonzero",
+          "cross_entropy_loss_sum_and_scale",
+          "conj_physical",
+          "upsample_nearest1d",
+          "upsample_nearest2d",
+          "upsample_nearest3d",
+          "upsample_bicubic2d_aa",
+          "mm_w8a8_int8",
+          "mm_w8a8_int8_rows192",
+          "mv",
+          "nonzero"
+        ],
+        "block_sizes": {
+          "BLOCK_SIZE": [
+            64,
+            128,
+            256,
+            512,
+            1024,
+            2048
+          ],
+          "BLOCK_M": [
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128,
+            256
+          ],
+          "BLOCK_N": [
+            4,
+            8,
+            16,
+            32,
+            64,
+            128,
+            256,
+            512,
+            1024
+          ],
+          "BLOCK_K": [
+            32,
+            64,
+            128,
+            256
+          ],
+          "BLOCK_SIZE_M": [
+            16,
+            32,
+            64,
+            128
+          ],
+          "BLOCK_SIZE_N": [
+            16,
+            32,
+            64,
+            128,
+            256
+          ],
+          "BLOCK_SIZE_K": [
+            16,
+            32,
+            64
+          ]
+        },
+        "num_warps": [
+          1,
+          2,
+          4,
+          8
+        ],
+        "num_stages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          8
+        ],
+        "extra_knobs": {}
+      },
+      "blacklisted_ops": [],
+      "golden_samples_copied": [
+        "layernorm.py",
+        "mm.py",
+        "addmm.py",
+        "bmm.py"
+      ],
+      "adaptation_diffs_sample": [
+        {
+          "operator": "_flash_attention_forward",
+          "generic_decorators": [],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "_resize_output_",
+          "generic_decorators": [],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "_scaled_dot_product_fused_attention_overrideable",
+          "generic_decorators": [],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "_thnn_fused_lstm_cell_backward_impl",
+          "generic_decorators": [],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": true
+        },
+        {
+          "operator": "_unsafe_masked_index_put_accumulate",
+          "generic_decorators": [
+            "staticmethod",
+            "torch.autograd.function.once_differentiable",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        },
+        {
+          "operator": "adaptive_max_pool2d_backward",
+          "generic_decorators": [
+            "libentry",
+            "triton.autotune",
+            "triton.jit"
+          ],
+          "vendor_decorators": [
+            "triton.jit"
+          ],
+          "vendor_triton_extra": [],
+          "vendor_uses_device_guard": false
+        }
+      ]
+    }
+  },
+  "flagos_op_profiles": [
+    "ascend910.yaml",
+    "p800-kunlunxin.yaml",
+    "mlu590.yaml",
+    "thead-ppu.yaml"
+  ],
+  "skill_path": "/home/daizijian/daizijian/assets/skills/flaggems-delivery-standard/SKILL.md"
+}

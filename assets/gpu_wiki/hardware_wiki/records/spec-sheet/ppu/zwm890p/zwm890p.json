@@ -1,0 +1,39 @@
+{
+ "schema": "hw-1.0",
+ "id": "ppu.zwm890p.spec-sheet.zwm890p",
+ "type": "spec-sheet",
+ "status": "current",
+ "identity": {
+  "vendor": "ppu",
+  "arch": "zwm890p",
+  "product": "zwm890p",
+  "sm_arch": null,
+  "compute_capability": null
+ },
+ "facts": {
+  "summary": "T-Head Zhenwu M890P PPU accelerator supported across ATREX PPU kernels and SAIL CUDA-compatible Triton toolchain.",
+  "peak_compute": [],
+  "memory": {
+   "provenance": "architecture-analysis"
+  },
+  "compute_units": {
+   "provenance": "architecture-analysis"
+  },
+  "unavailable": {
+   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+  },
+  "usage_notes": [
+   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+  ]
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "zwm890p backend specification",
+    "kind": "third-party-analysis",
+    "ref": "alibaba-atrex-kernels/src/ppu & AKA hardware_identity.py"
+   }
+  ]
+ }
+}

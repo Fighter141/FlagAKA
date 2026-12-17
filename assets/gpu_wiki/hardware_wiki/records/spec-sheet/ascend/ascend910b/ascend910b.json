@@ -1,0 +1,39 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910b.spec-sheet.ascend910b",
+ "type": "spec-sheet",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910b",
+  "product": "ascend910b",
+  "sm_arch": null,
+  "compute_capability": null
+ },
+ "facts": {
+  "summary": "Huawei Ascend 910B (Atlas A2/A3 series) NPU with decoupled Cube matrix units, Vector SIMD units, and explicit Unified Buffer (UB) hierarchy.",
+  "peak_compute": [],
+  "memory": {
+   "provenance": "architecture-analysis"
+  },
+  "compute_units": {
+   "provenance": "architecture-analysis"
+  },
+  "unavailable": {
+   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+  },
+  "usage_notes": [
+   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+  ]
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "ascend910b backend specification",
+    "kind": "third-party-analysis",
+    "ref": "cannbot-knowledge/ops/triton & FlagGems/_ascend"
+   }
+  ]
+ }
+}

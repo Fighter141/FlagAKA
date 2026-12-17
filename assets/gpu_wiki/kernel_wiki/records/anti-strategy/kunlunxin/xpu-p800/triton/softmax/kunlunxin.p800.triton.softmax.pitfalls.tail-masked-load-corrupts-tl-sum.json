@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "kunlunxin.p800.triton.softmax.pitfalls.tail-masked-load-corrupts-tl-sum",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "xpu-p800|triton|softmax|tail-masked-load-corrupts-tl-sum|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "kunlunxin",
+   "arch": "xpu-p800",
+   "architectures": [
+    "xpu-p800"
+   ],
+   "product": "p800",
+   "dsl": "triton",
+   "operator_family": "softmax",
+   "operators": [
+    "softmax",
+    "layernorm",
+    "rms_norm",
+    "sum"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "xpu-p800",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "kunlunxin",
+   "reduction",
+   "softmax",
+   "tail-mask",
+   "tl-sum",
+   "xpu"
+  ],
+  "triggers": [
+   "a Triton kernel on Kunlunxin P800 XPU (torch_xmlir / xtriton) risks the 'Tail-block masked tl.load corrupts tl.sum reduction on Kunlunxin XPU' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Kunlunxin P800 XPU (torch_xmlir / xtriton): Tail-block masked tl.load corrupts tl.sum reduction on Kunlunxin XPU",
+  "problem": {
+   "target": "Kunlunxin P800 XPU (torch_xmlir / xtriton)",
+   "statement": "When reduction dimension N is not an exact multiple of BLOCK_N on Kunlunxin P800, masked tl.load values pollute tl.sum even when `other=0.0` or explicit `tl.where` masking is applied."
+  },
+  "attempted": "Standard Triton tail masking `x = tl.load(ptr + cols, mask=cols < N, other=0.0); s = tl.sum(x, axis=0)` on non-power-of-two N such as 3072 or 5000 with `BLOCK_N=2048`.",
+  "verdict": "compiler-bug",
+  "lesson": "Pad non-multiple reduction axes on Host to an exact multiple of `BLOCK_N` using an identity sentinel (`0.0` for sum/mean, `-60000.0` before `exp` in softmax) so the inner `tl.sum` executes mask-free, and always include non-multiple shapes (`3072`, `5000`, `4099`) in regression tests.",
+  "established_fact": {
+   "condition": {
+    "shape_regime": "N % BLOCK_N != 0",
+    "toolchain": "xtriton-xmlir"
+   },
+   "mechanism": "Because the XPU XMLIR vector reduction lowering for `tl.sum` fails to zero out predicated-off tail lanes loaded via masked `tl.load`, unmasked register garbage enters the reduction tree whereas `tl.max` remains unaffected."
+  },
+  "observed": "Outputs `inf` or large numerical error (0.6+) whenever `N` is not divisible by `BLOCK_N` (e.g. `N=3072, BLOCK_N=2048`), while power-of-two shapes pass.",
+  "root_cause": "Because the XPU XMLIR vector reduction lowering for `tl.sum` fails to zero out predicated-off tail lanes loaded via masked `tl.load`, unmasked register garbage enters the reduction tree whereas `tl.max` remains unaffected.",
+  "implementation": {
+   "snippet": "```python\n# Host-side deterministic padding workaround on Kunlunxin XPU:\npad = (BLOCK_N - (N % BLOCK_N)) % BLOCK_N\nif pad > 0:\n    x_work = torch.nn.functional.pad(x, (0, pad), value=-60000.0)\nelse:\n    x_work = x\nwith torch_device_fn.device(x.device):\n    softmax_nomask_kernel[grid](x_work, out_work, M, x_work.shape[-1], BLOCK_N=BLOCK_N)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "FlagOS-OP/known-issues-15",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.5,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.5,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-16T00:00:00",
+   "builder_version": "1.1"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

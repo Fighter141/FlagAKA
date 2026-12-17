@@ -1,0 +1,18 @@
+{
+  "eval_index": 2,
+  "eval_budget": 6,
+  "evals_remaining": 4,
+  "npu_slot": 0,
+  "commit_sha": "b4e29c8f4e30aef53b42a9a076c3b8f4cc0a7af7",
+  "changed_src_files": [
+    "src/flag_gems/__init__.py",
+    "src/flag_gems/ops/__init__.py",
+    "src/flag_gems/ops/broadcast_tensors.py"
+  ],
+  "overall_passed": false,
+  "npu_eval": {
+    "passed": false,
+    "raw": "[Note] No specialized common operators were found for the ascend, generic common operators will be used by default.\n[ERROR] 2026-12-17-10:33:28 (PID:1312587, Device:-1, RankID:-1) ERR99999 UNKNOWN applicaiton exception",
+    "stderr": "can not use command: npu-smi info\n/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.\n  warnings.warn(f\"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}\")\n/tmp/flag_aka_eval_vanilla_broadcast_tensors_2_1797503593485/src/flag_gems/utils/device_info.py:90: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).\n  warnings.warn(\n_nested_view_from_buffer: unable to acquire the raw native CUDA kernel; calls will raise NotImplementedError.\nTraceback (most recent call last):\n  File \"/tmp/flag_aka_v0_20261217_180204/aten5_npu_evaluator.py\", line 31, in <module>\n    import flag_gems\n  File \"/tmp/flag_aka_eval_vanilla_broadcast_tensors_2_1797503593485/src/flag_gems/__init__.py\", line 1286, in <module>\n    (\"broadcast_tensors\", broadcast_tensors),\n                          ^^^^^^^^^^^^^^^^^\nNameError: name 'broadcast_tensors' is not defined\n"
+  }
+}

@@ -1,0 +1,114 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910b.triton.broadcast-to.pitfalls.redline-check-failed-60786ce6",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910b|triton|broadcast-to|redline-check-failed-60786ce6|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910b",
+   "architectures": [
+    "ascend910b"
+   ],
+   "product": "ascend910b",
+   "dsl": "triton",
+   "operator_family": "broadcast-to",
+   "operators": [
+    "broadcast_to"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910b",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "api-limitation",
+   "ascend",
+   "broadcast_to",
+   "empirical-pitfall"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend NPU (昇腾) risks the 'Empirical pitfall resolved during broadcast_to bring-up: Redline check failed' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend NPU (昇腾): Empirical pitfall resolved during broadcast_to bring-up: Redline check failed",
+  "problem": {
+   "target": "Huawei Ascend NPU (昇腾)",
+   "statement": "During broadcast_to bring-up on Huawei Ascend NPU (昇腾), candidate failed verification with: Redline check failed"
+  },
+  "attempted": "Initial implementation in lineage t0001 prior to verification fix.",
+  "verdict": "api-limitation",
+  "lesson": "Resolved on Huawei Ascend NPU (昇腾) by applying verified fix passing both public and hidden shape generalization checks.",
+  "established_fact": {
+   "condition": {
+    "toolchain": "flaggems-ascend-triton"
+   },
+   "mechanism": "Because Huawei Ascend NPU (昇腾) (`GEMS_VENDOR=ascend`) enforces strict cross-chip runtime context, compiler dialect, and on-chip buffer invariants, violating them triggers: Redline check failed (requires backend-compliant rewrite)."
+  },
+  "observed": "Redline check failed",
+  "root_cause": "Because Huawei Ascend NPU (昇腾) (`GEMS_VENDOR=ascend`) enforces strict cross-chip runtime context, compiler dialect, and on-chip buffer invariants, violating them triggers: Redline check failed (requires backend-compliant rewrite).",
+  "implementation": {
+   "snippet": "```python\ndiff --git a/src/flag_gems/ops/broadcast_to.py b/src/flag_gems/ops/broadcast_to.py\nindex 4d239f9..169b4b0 100644\n--- a/src/flag_gems/ops/broadcast_to.py\n+++ b/src/flag_gems/ops/broadcast_to.py\n@@ -39,6 +39,11 @@ def _broadcast_view(inp, size):\n     in_shape = (1,) * (len(size) - inp.dim()) + tuple(inp.shape)\n     in_strides = (0,) * (len(size) - inp.dim()) + tuple(inp.stride())\n     out_strides = []\n+    normalized_size = list(size)\n+    for index, input_dim in enumerate(in_shape):\n+        if normalized_size[index] == -1:\n+            normalized_size[index] = input_dim\n+    size = tuple(normalized_size)\n     for input_dim, output_dim, stride in zip(in_shape, size, in_strides):\n         if input_dim != output_dim and input_dim != 1:\n             raise RuntimeError(\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "campaign:bench_ascend_broadcast_to:t0001:74fcb366->835ab742",
+   "seed": "flag-aka-flywheel-mined"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.5,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.5,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-16T00:00:00",
+   "builder_version": "1.1"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

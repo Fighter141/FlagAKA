@@ -1,0 +1,51 @@
+{
+  "eval_index": 2,
+  "eval_budget": 3,
+  "evals_remaining": 1,
+  "npu_slot": 0,
+  "commit_sha": "2d42cf3d542b5e4f93d760a773f8acbfb44c13f7",
+  "changed_src_files": [
+    "src/flag_gems/__init__.py",
+    "src/flag_gems/ops/__and__.py",
+    "src/flag_gems/ops/__init__.py"
+  ],
+  "overall_passed": false,
+  "npu_eval": {
+    "op_id": "aten.__and__",
+    "split": "dev",
+    "passed": false,
+    "compile_ok": true,
+    "interception": {
+      "found_in_full_config": {
+        "__and__.Tensor": true,
+        "__and__.Scalar": true
+      },
+      "call_counts": {
+        "__and__.Tensor": 16,
+        "__and__.Scalar": 0
+      }
+    },
+    "has_triton_kernel": true,
+    "error_type": "AssertionError",
+    "error": "[bcast_3d_bool] exact mismatch at [0, 0, 4]: got True vs ref False",
+    "traceback": "Traceback (most recent call last):\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 930, in evaluate\n    suite_res = _test_bitwise_and(split, tracker)\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 686, in _test_bitwise_and\n    _assert_close_cpu(out_n, ref_c, name)\n  File \"/tmp/flag_aka_v0_20261217_191733/aten5_npu_evaluator.py\", line 69, in _assert_close_cpu\n    raise AssertionError(\nAssertionError: [bcast_3d_bool] exact mismatch at [0, 0, 4]: got True vs ref False\n",
+    "elapsed_s": 17.73
+  },
+  "redline_audit": {
+    "vendor": "ascend",
+    "op_name": "__and__",
+    "passed": false,
+    "error_count": 1,
+    "warning_count": 0,
+    "findings": [
+      {
+        "rule_id": "PUBLIC_OP_ENTRYPOINT",
+        "severity": "error",
+        "file": "src/flag_gems/ops/__and__.py",
+        "line": 1,
+        "message": "Operator module `src/flag_gems/ops/__and__.py` does not define public entrypoint `def __and__(...)`.",
+        "fix_hint": "Expose `def __and__(...)` matching FlagGems / PyTorch ATen signature."
+      }
+    ]
+  }
+}

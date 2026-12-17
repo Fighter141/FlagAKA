@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "kunlunxin.p800.triton.any.pitfalls.missing-torch-device-fn-context-silent-noop",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "xpu-p800|triton|any|missing-torch-device-fn-context-silent-noop|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "kunlunxin",
+   "arch": "xpu-p800",
+   "architectures": [
+    "xpu-p800"
+   ],
+   "product": "p800",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [
+    "add",
+    "gelu",
+    "silu",
+    "bmm",
+    "rms_norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "xpu-p800",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "device-context",
+   "flaggems",
+   "kunlunxin",
+   "sentinel",
+   "silent-noop"
+  ],
+  "triggers": [
+   "a Triton kernel on Kunlunxin P800 and Multi-Backend FlagGems Runtime risks the 'Launching @triton.jit without torch_device_fn.device context causes silent no-op after first call' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Kunlunxin P800 and Multi-Backend FlagGems Runtime: Launching @triton.jit without torch_device_fn.device context causes silent no-op after first call",
+  "problem": {
+   "target": "Kunlunxin P800 and Multi-Backend FlagGems Runtime",
+   "statement": "Launching a bare `@triton.jit` kernel without `with flag_gems.runtime.torch_device_fn.device(x.device):` succeeds on initial JIT compilation but silently skips execution on every subsequent call."
+  },
+  "attempted": "Calling `my_kernel[grid](x, out, N, BLOCK_SIZE=1024)` directly inside the Python operator wrapper on non-default device ordinals.",
+  "verdict": "wrong-result",
+  "lesson": "Wrap every Triton kernel launch in `with torch_device_fn.device(x.device):`, and test repeat invocations against a sentinel-prefilled output tensor (`torch.full_like(..., -12345.0)`).",
+  "established_fact": {
+   "condition": {
+    "toolchain": "flaggems-multi-backend"
+   },
+   "mechanism": "Without entering `torch_device_fn.device(x.device)`, cached Triton launch handles dispatch without binding the active vendor stream/device context, causing subsequent launches to return uninitialized allocator memory without raising an exception."
+  },
+  "observed": "First invocation passes accuracy check; second invocation returns untouched sentinel memory and bogus sub-microsecond benchmark timings.",
+  "root_cause": "Without entering `torch_device_fn.device(x.device)`, cached Triton launch handles dispatch without binding the active vendor stream/device context, causing subsequent launches to return uninitialized allocator memory without raising an exception.",
+  "implementation": {
+   "snippet": "```python\nfrom flag_gems.runtime import torch_device_fn\n\ndef my_op(x):\n    out = torch.empty_like(x)\n    grid = lambda meta: (triton.cdiv(x.numel(), meta['BLOCK_SIZE']),)\n    with torch_device_fn.device(x.device):\n        my_op_kernel[grid](x, out, x.numel(), BLOCK_SIZE=1024)\n    return out\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "FlagOS-OP/known-issues-11",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.5,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.5,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-16T00:00:00",
+   "builder_version": "1.1"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

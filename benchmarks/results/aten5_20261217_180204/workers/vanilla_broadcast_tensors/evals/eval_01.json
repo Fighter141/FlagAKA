@@ -1,0 +1,31 @@
+{
+  "eval_index": 1,
+  "eval_budget": 6,
+  "evals_remaining": 5,
+  "npu_slot": 0,
+  "commit_sha": "d88b3494f550883dc40d5848dbcee18b2899a361",
+  "changed_src_files": [],
+  "overall_passed": false,
+  "npu_eval": {
+    "op_id": "aten.broadcast_tensors",
+    "split": "dev",
+    "passed": false,
+    "compile_ok": true,
+    "interception": {
+      "ok": false,
+      "found_in_full_config": {
+        "broadcast_tensors": false
+      },
+      "call_counts": {
+        "broadcast_tensors": 0
+      },
+      "missing_registration": [
+        "broadcast_tensors"
+      ]
+    },
+    "has_triton_kernel": false,
+    "error_type": "DispatchRegistrationError",
+    "error": "Required ATen key(s) ['broadcast_tensors'] missing from flag_gems._FULL_CONFIG",
+    "elapsed_s": 0.0
+  }
+}

@@ -1,0 +1,114 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910b.triton.any.pitfalls.autograd-view-normalized-ctx",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "davinci-c220|triton|any|autograd-view-normalized-ctx|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "davinci-c220",
+   "architectures": [
+    "davinci-c220"
+   ],
+   "product": "ascend910b",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [
+    "any"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "davinci-c220",
+   "language": "triton",
+   "workload_family": "misc"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "autograd-view",
+   "empirical-pitfall",
+   "negative-index"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B/910C (PyTorch 2.10 + FlagGems) risks the 'Differentiable ATen view `autograd.Function` saving un-normalized negative indices on `ctx`' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B/910C (PyTorch 2.10 + FlagGems): Differentiable ATen view `autograd.Function` saving un-normalized negative indices on `ctx`",
+  "problem": {
+   "target": "Huawei Ascend 910B/910C (PyTorch 2.10 + FlagGems)",
+   "statement": "When wrapping an ATen view operator in `torch.autograd.Function` with a `@triton.jit` backward kernel, saving raw negative `dim` or negative slice `start` (including 0-d Tensor `start`) on `ctx` causes misaligned pointer arithmetic in the Triton backward kernel."
+  },
+  "attempted": "Saving raw `ctx.start = start` before normalizing `if start < 0: start += dim_size`.",
+  "verdict": "wrong-result",
+  "lesson": "Normalize `dim %= ndim` and `start = start + dim_size if start < 0 else start` (converting 0-d Tensor indices beforehand) BEFORE saving metadata onto `ctx` for the Triton backward kernel.",
+  "established_fact": {
+   "condition": {
+    "toolchain": "flaggems-ascend-triton"
+   },
+   "mechanism": "Triton linear offset formulas (`row * dim_size * inner + start * inner + within`) assume `0 <= start <= dim_size`."
+  },
+  "observed": "AssertionError: backward gradient max abs diff > tol when negative Tensor index is passed.",
+  "root_cause": "Triton linear offset formulas (`row * dim_size * inner + start * inner + within`) assume `0 <= start <= dim_size`.",
+  "implementation": {
+   "snippet": "```python\ndim = dim % ndim\nstart_val = int(start) + (inp.shape[dim] if int(start) < 0 else 0)\nctx.dim = dim\nctx.start = start_val\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "campaign:aten5_20261217_180204:round1_holdout_audit",
+   "seed": "flag-aka-flywheel-mined"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.5,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.5,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-16T00:00:00",
+   "builder_version": "1.1"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

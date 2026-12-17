@@ -1,0 +1,35 @@
+{
+  "eval_index": 2,
+  "eval_budget": 3,
+  "evals_remaining": 1,
+  "npu_slot": 1,
+  "commit_sha": "94d715bb5eaa2802fcde1a4c44445ebefb1f4fc4",
+  "changed_src_files": [
+    "src/flag_gems/__init__.py",
+    "src/flag_gems/ops/__init__.py",
+    "src/flag_gems/ops/broadcast_to.py"
+  ],
+  "overall_passed": false,
+  "npu_eval": {
+    "passed": false,
+    "raw": "[ERROR] 2026-12-17-10:13:27 (PID:1311738, Device:-1, RankID:-1) ERR99999 UNKNOWN applicaiton exception",
+    "stderr": "dcast_to_t0001_2_1797502399026/src/flag_gems/utils/device_info.py:90: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).\n  warnings.warn(\nTraceback (most recent call last):\n  File \"/tmp/flag_aka_v0_20261217_180204/aten5_npu_evaluator.py\", line 31, in <module>\n    import flag_gems\n  File \"/tmp/flag_aka_eval_flagaka_broadcast_to_t0001_2_1797502399026/src/flag_gems/__init__.py\", line 27, in <module>\n    from flag_gems.fused import *  # noqa: F403\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/flag_aka_eval_flagaka_broadcast_to_t0001_2_1797502399026/src/flag_gems/fused/__init__.py\", line 32, in <module>\n    from flag_gems.fused.outer import outer\n  File \"/tmp/flag_aka_eval_flagaka_broadcast_to_t0001_2_1797502399026/src/flag_gems/fused/outer.py\", line 19, in <module>\n    from flag_gems.ops import mul, mv\n  File \"/tmp/flag_aka_eval_flagaka_broadcast_to_t0001_2_1797502399026/src/flag_gems/ops/__init__.py\", line 53, in <module>\n    from flag_gems.ops.broadcast_to import broadcast_to\n  File \"/tmp/flag_aka_eval_flagaka_broadcast_to_t0001_2_1797502399026/src/flag_gems/ops/broadcast_to.py\", line 23\n    \"f\"the number of sizes provided ({len(target)}) must be greater than or equal to the number of dimensions in the tensor ({ndim})\"\n                                                                                                                                    ^\nSyntaxError: unterminated string literal (detected at line 23)\n"
+  },
+  "redline_audit": {
+    "vendor": "ascend",
+    "op_name": "broadcast_to",
+    "passed": false,
+    "error_count": 1,
+    "warning_count": 0,
+    "findings": [
+      {
+        "rule_id": "SYNTAX_VALID",
+        "severity": "error",
+        "file": "src/flag_gems/ops/broadcast_to.py",
+        "line": 23,
+        "message": "Python syntax error: invalid syntax",
+        "fix_hint": "Fix Python syntax before evaluation."
+      }
+    ]
+  }
+}

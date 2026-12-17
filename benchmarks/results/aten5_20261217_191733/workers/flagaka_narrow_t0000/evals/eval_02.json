@@ -1,0 +1,78 @@
+{
+  "eval_index": 2,
+  "eval_budget": 3,
+  "evals_remaining": 1,
+  "npu_slot": 0,
+  "commit_sha": "4a084c13cc17f932bf8dcff558e683efa1f7a4f1",
+  "changed_src_files": [
+    "src/flag_gems/__init__.py",
+    "src/flag_gems/ops/__init__.py",
+    "src/flag_gems/ops/narrow.py"
+  ],
+  "overall_passed": true,
+  "npu_eval": {
+    "op_id": "aten.narrow",
+    "split": "dev",
+    "passed": true,
+    "compile_ok": true,
+    "interception": {
+      "ok": true,
+      "found_in_full_config": {
+        "narrow": true,
+        "narrow.Tensor": true
+      },
+      "call_counts": {
+        "narrow": 8,
+        "narrow.Tensor": 3
+      }
+    },
+    "suite": {
+      "cases_passed": 8,
+      "total_cases": 8,
+      "mode_hits": {
+        "eager": 5,
+        "no_grad": 1,
+        "inference_mode": 2,
+        "autograd": 2,
+        "tensor_start": 1
+      }
+    },
+    "has_triton_kernel": true,
+    "autograd_warning_free": true,
+    "autograd_warnings": [],
+    "performance": {
+      "workloads": {
+        "fwd_view_fp16": {
+          "native_us": 33.32,
+          "gems_us": 39.84,
+          "speedup": 0.8361
+        },
+        "fwd_bwd_fp16_4M": {
+          "native_us": 136.99,
+          "gems_us": 7721.15,
+          "speedup": 0.0177
+        }
+      },
+      "geomean_speedup": 0.1217,
+      "compute_speedup": 0.0177
+    },
+    "elapsed_s": 7.23
+  },
+  "redline_audit": {
+    "vendor": "ascend",
+    "op_name": "narrow",
+    "passed": true,
+    "error_count": 0,
+    "warning_count": 1,
+    "findings": [
+      {
+        "rule_id": "NO_HOST_D2H_HOTPATH",
+        "severity": "warning",
+        "file": "src/flag_gems/ops/narrow.py",
+        "line": 65,
+        "message": "Host D2H sync `.item()` inside `narrow()` adds 500+ us stall on PPU/NPU.",
+        "fix_hint": "Keep tensor scalars on device and pass pointers directly into the Triton kernel."
+      }
+    ]
+  }
+}

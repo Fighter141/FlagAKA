@@ -1,0 +1,58 @@
+{
+  "eval_index": 4,
+  "eval_budget": 6,
+  "evals_remaining": 2,
+  "npu_slot": 0,
+  "commit_sha": "a66e96cd7191159e289f7f89c0c418a7644e3f8b",
+  "changed_src_files": [
+    "src/flag_gems/__init__.py",
+    "src/flag_gems/ops/__init__.py",
+    "src/flag_gems/ops/broadcast_tensors.py"
+  ],
+  "overall_passed": true,
+  "npu_eval": {
+    "op_id": "aten.broadcast_tensors",
+    "split": "dev",
+    "passed": true,
+    "compile_ok": true,
+    "interception": {
+      "ok": true,
+      "found_in_full_config": {
+        "broadcast_tensors": true
+      },
+      "call_counts": {
+        "broadcast_tensors": 8
+      }
+    },
+    "suite": {
+      "cases_passed": 6,
+      "total_cases": 6,
+      "mode_hits": {
+        "eager": 3,
+        "no_grad": 1,
+        "inference_mode": 1,
+        "autograd": 2
+      }
+    },
+    "has_triton_kernel": false,
+    "autograd_warning_free": true,
+    "autograd_warnings": [],
+    "performance": {
+      "workloads": {
+        "fwd_view_3way_fp16": {
+          "native_us": 37.81,
+          "gems_us": 94.65,
+          "speedup": 0.3995
+        },
+        "fwd_bwd_2way_fp32_512K": {
+          "native_us": 178.17,
+          "gems_us": 242.47,
+          "speedup": 0.7348
+        }
+      },
+      "geomean_speedup": 0.5418,
+      "compute_speedup": 0.7348
+    },
+    "elapsed_s": 0.23
+  }
+}

@@ -1,0 +1,34 @@
+{
+ "schema": "hw-1.0",
+ "id": "cambricon.mlu590.arch-feature.nram-cluster-hierarchy",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "cambricon",
+  "arch": "mlu590",
+  "product": null,
+  "feature": "nram-cluster-hierarchy",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [],
+   "products": [
+    "mlu590"
+   ]
+  }
+ },
+ "facts": {
+  "what": "Cambricon MLU organizes compute cores into Clusters where each IPU core accesses dedicated on-chip Neuron RAM (NRAM) and Weight RAM (WRAM), exposed at runtime by triton.backends.mlu.driver.BangUtils (MAX_NRAM_SIZE, TOTAL_CLUSTER_NUM, TOTAL_CORE_NUM, MAX_GRID_SIZES).",
+  "why_it_matters": "Defines hard per-program scratchpad capacity (MAX_NRAM_SIZE) and maximum legal 3D task grid dimensions (MAX_GRID_SIZES) enforced by the BANG driver.",
+  "related_instructions": []
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "nram-cluster-hierarchy",
+    "kind": "third-party-analysis",
+    "ref": "FlagGems/src/flag_gems/runtime/backend/_cambricon/utils/__init__.py"
+   }
+  ]
+ }
+}

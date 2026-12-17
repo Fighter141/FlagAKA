@@ -1,0 +1,160 @@
+{
+  "rules": [
+    {
+      "category": "Kernel",
+      "rule_id": "KERNEL_HEADER",
+      "description": "KernelGen 首行"
+    },
+    {
+      "category": "Kernel",
+      "rule_id": "KERNEL_NO_PRINT",
+      "description": "无 print()"
+    },
+    {
+      "category": "Kernel",
+      "rule_id": "KERNEL_NO_DUP_FUNC",
+      "description": "无重复函数"
+    },
+    {
+      "category": "Kernel",
+      "rule_id": "KERNEL_NO_FALLBACK",
+      "description": "无 torch.op() 递归"
+    },
+    {
+      "category": "Kernel",
+      "rule_id": "KERNEL_NO_PRIVATE_API",
+      "description": "无 torch._xxx"
+    },
+    {
+      "category": "Kernel",
+      "rule_id": "KERNEL_NO_IS_CUDA",
+      "description": "禁止 is_cuda，用 flag_gems.device"
+    },
+    {
+      "category": "Kernel",
+      "rule_id": "KERNEL_AUTOTUNE_CONFIG",
+      "description": "autotune config 不硬编码"
+    },
+    {
+      "category": "Kernel",
+      "rule_id": "KERNEL_LOGGER_FORMAT",
+      "description": "logger 须用 \"GEMS OP_NAME\" 格式"
+    },
+    {
+      "category": "注册",
+      "rule_id": "REG_OPS_INIT",
+      "description": "ops/__init__.py 注册 + 字母序"
+    },
+    {
+      "category": "注册",
+      "rule_id": "REG_FULL_CONFIG",
+      "description": "_FULL_CONFIG 正确注册"
+    },
+    {
+      "category": "注册",
+      "rule_id": "REG_YAML_COMPLETE",
+      "description": "yaml 字段完整"
+    },
+    {
+      "category": "注册",
+      "rule_id": "REG_YAML_UNIQUE",
+      "description": "yaml id 不重复"
+    },
+    {
+      "category": "注册",
+      "rule_id": "REG_CONSISTENCY",
+      "description": "yaml ↔ _FULL_CONFIG 一致"
+    },
+    {
+      "category": "测试",
+      "rule_id": "TEST_MARK",
+      "description": "mark 与 yaml id 一致"
+    },
+    {
+      "category": "测试",
+      "rule_id": "TEST_IMPORT",
+      "description": "相对导入"
+    },
+    {
+      "category": "测试",
+      "rule_id": "TEST_ASSERT",
+      "description": "使用 gems_assert_close/equal"
+    },
+    {
+      "category": "测试",
+      "rule_id": "TEST_NO_RTOL",
+      "description": "无 rtol 参数"
+    },
+    {
+      "category": "测试",
+      "rule_id": "TEST_NO_PRINT",
+      "description": "无 print()"
+    },
+    {
+      "category": "测试",
+      "rule_id": "TEST_TO_REFERENCE",
+      "description": "ref 计算须用 to_reference()"
+    },
+    {
+      "category": "Bench",
+      "rule_id": "BENCH_MARK",
+      "description": "mark 与 yaml id 一致"
+    },
+    {
+      "category": "Bench",
+      "rule_id": "BENCH_OP_NAME",
+      "description": "op_name 与 yaml id 一致"
+    },
+    {
+      "category": "Bench",
+      "rule_id": "BENCH_CLASS",
+      "description": "使用标准封装类"
+    },
+    {
+      "category": "Bench",
+      "rule_id": "BENCH_DTYPE",
+      "description": "dtype 用常量或加注释"
+    },
+    {
+      "category": "Bench",
+      "rule_id": "BENCH_FAIRNESS",
+      "description": "torch/gems 测量范围一致"
+    },
+    {
+      "category": "跨文件",
+      "rule_id": "DTYPE_HARDCODE",
+      "description": "dtype 硬编码无注释"
+    },
+    {
+      "category": "跨文件",
+      "rule_id": "SINGLE_OP",
+      "description": "单算子 PR"
+    },
+    {
+      "category": "跨文件",
+      "rule_id": "GIT_COAUTHOR",
+      "description": "无 Co-Authored-By"
+    },
+    {
+      "category": "跨文件",
+      "rule_id": "HYPERPARAMS",
+      "description": "魔法数字须有注释"
+    },
+    {
+      "category": "跨文件",
+      "rule_id": "CODE_QUALITY",
+      "description": "行长/尾空白/EOF"
+    },
+    {
+      "category": "完整性",
+      "rule_id": "TEST_EXISTS",
+      "description": "注册算子必须有 test 文件"
+    },
+    {
+      "category": "完整性",
+      "rule_id": "BENCH_EXISTS",
+      "description": "注册算子必须有 benchmark 文件"
+    }
+  ],
+  "count": 31
+}

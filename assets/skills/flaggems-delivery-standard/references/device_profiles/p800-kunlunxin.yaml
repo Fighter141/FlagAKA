@@ -1,0 +1,66 @@
+# 设备 Profile: Kunlunxin P800 (本机实测 case)
+name: p800-kunlunxin
+vendor: kunlunxin
+
+auto_detect:
+  module: torch_xmlir        # 可 import 即认定为该设备
+
+device:
+  torch_device: "cuda:1"     # 算子层测试设备 (XPU 经 XMLIR 伪装为 CUDA)
+  visible_devices: "1,2"     # 框架级测试暴露的卡
+  dispatch_key: CUDA         # A1 aten 注册的 dispatch key
+
+framework:
+  # 框架级 vLLM 引擎参数（本机已验证的稳定组合）
+  tensor_parallel_size: 2
+  distributed_executor_backend: mp
+  max_model_len: 4096
+  max_num_seqs: 50
+  max_num_batched_tokens: 8192
+  gpu_memory_utilization: 0.85
+  enforce_eager: true
+  enable_prefix_caching: false
+  load_format: safetensors
+  seed: 20260823
+  model_path: /workspace/random-llm-models/llama-3.1-8b-like
+  quirks:
+    keep_default_prefer: true        # 禁止覆盖 VLLM_FL_PREFER（容器默认非法值是保护路径）
+    require_two_visible_devices: true # 单卡路径曾出现厂商 reshape_and_cache 通道异常
+
+vendor_delegate:
+  # audit vendor 的 silu_and_mul 委托目标（厂商 kernel 原样透传）
+  silu_and_mul: xtorch_ops.swiglu
+
+reference_fallback: reference.torch
+
+# 厂商硬件语言 kernel 直测清单（kernel 层 / --level kernel）
+vendor_kernels:
+  - name: xtorch_ops.gelu_tanh_and_mul
+    op: gelu_and_mul
+    out_mode: return
+    adapter: gelu_tanh_and_mul
+    n_inputs: 2
+    expected_ok: false
+    known_issue: "XPU2(=cuda:1) 上非确定且输出 inf; XPU1(=cuda:0) 上 err≈0.125 正常（按设备分化 bug，known-issues #5；偶发，哨兵可能单次未复现）"
+  - name: xtorch_ops.silu
+    op: silu
+    out_mode: out_param
+    adapter: out_param
+    n_inputs: 1
+    expected_ok: false
+    known_issue: "out 参数不写输出（与 swiglu 同类，known-issues #2）"
+  # 已知坏例: 哨兵检查应能抓出（验证检测能力）
+  - name: xtorch_ops.swiglu
+    op: gelu_and_mul
+    out_mode: out_param
+    adapter: out_param
+    n_inputs: 2
+    expected_ok: false
+    known_issue: "独立 eager 调用不写输出（known-issues #2）"
+  # 自研 C++ kernel JIT 编译产物（csrc 闭环）
+  - name: my_vendor_ops.gelu_and_mul
+    op: gelu_and_mul
+    out_mode: return
+    adapter: two_tensor
+    n_inputs: 2
+    build: csrc
