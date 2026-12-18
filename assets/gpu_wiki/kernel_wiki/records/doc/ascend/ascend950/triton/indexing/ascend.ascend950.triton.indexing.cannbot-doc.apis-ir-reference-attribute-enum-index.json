@@ -1,0 +1,158 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.indexing.cannbot-doc.apis-ir-reference-attribute-enum-index",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|indexing|apis-ir-reference-attribute-enum-index|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-reference-attribute-enum-index",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): 属性枚举速查索引（HIVM / HACC / HFusion 枚举名 → 值列表）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): 属性枚举速查索引（HIVM / HACC / HFusion 枚举名 → 值列表）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "AscendNPU-IR 各方言枚举属性的速查表：HIVM 的 AddressSpace/DataLayout/PIPE/核心类型/同步/归约/Fixpipe 等枚举、HACC 的 DeviceSpec/KernelArgType/HostFuncType、HFusion 的 UnaryFn/BinaryFn/CompareFn 等，供解析 IR 属性时对照。"
+  },
+  "title": "属性枚举速查索引（HIVM / HACC / HFusion 枚举名 → 值列表）",
+  "summary": "AscendNPU-IR 各方言枚举属性的速查表：HIVM 的 AddressSpace/DataLayout/PIPE/核心类型/同步/归约/Fixpipe 等枚举、HACC 的 DeviceSpec/KernelArgType/HostFuncType、HFusion 的 UnaryFn/BinaryFn/CompareFn 等，供解析 IR 属性时对照。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "按方言分组的枚举名 → 值列表速查，供阅读 IR 属性（如 `#hivm.pipe<PIPE_V>`、`pre_quant = F322BF16`）时对照。各枚举的语义详解链接见 resource 上游文档。"
+   },
+   {
+    "heading": "存储与布局",
+    "anchor": "item",
+    "gist": "| 枚举 | 值列表 | 详卡 | | AddressSpace | Zero(0), GM(1), L1(2), L0A(3), L0B(4), L0C(5), UB(6) | memory_hierarchy | | DataLayout | dotA_ND(1), dotB_ND(2), dotC_ND(3), nZ(4), zN(5), ND(6), Fractal(7) | [data_layout](../architectu"
+   },
+   {
+    "heading": "Pipeline 与核心类型",
+    "anchor": "pipeline",
+    "gist": "| 枚举 | 值列表 | 详卡 | | PIPE | PIPE_S(0), PIPE_V(1), PIPE_M(2), PIPE_MTE1(3), PIPE_MTE2(4), PIPE_MTE3(5), PIPE_ALL(6), PIPE_MTE4(7), PIPE_MTE5(8), PIPE_V2(9), PIPE_FIX(10), VIRTUAL_PIPE_MTE2_L1A(11), VIRTUAL_PIPE_MTE2_L1B(12), PIPE_NUM(13), PIPE_UNASSIGNED(99) | ["
+   },
+   {
+    "heading": "同步",
+    "anchor": "item",
+    "gist": "| 枚举 | 值列表 | | EVENT | EVENT_ID0(0) ~ EVENT_ID7(7)，共 8 个事件 | | UNIT_FLAG | DISABLED(0), RESERVED(1), ENABLED_WITHOUT_UPDATE(2), ENABLED_WITH_UPDATE(3) | | SyncBlockMode | ALL_CUBE(0), ALL_VECTOR(1), ALL_SUB_VECTOR(2), BARRIER_CUBE(3), BARRIER_VECTOR(4), ALL(5)"
+   },
+   {
+    "heading": "计算语义",
+    "anchor": "item",
+    "gist": "| 枚举 | 值列表 | | ReduceOperation | none(0), sum(1), prod(2), max(3), min(4), max_with_index(5), min_with_index(6), any(7), all(8), xori(9), ori(10), andi(11) | | CompareMode | EQ(0), NE(1), LT(2), GT(3), GE(4), LE(5) | | RoundMode | RINT(0), ROUND(1), FLOOR(2),"
+   },
+   {
+    "heading": "访存与 Fixpipe 随路操作",
+    "anchor": "fixpipe",
+    "gist": "| 枚举 | 值列表 | | PadMode | PadNull(0), PadFirstElem(1), PadValue(2) | | PaddingOption | PAD_ZERO(1), PAD_NAN(2) | | EvictionPolicy | EvictFirst(0), EvictLast(1) | | CacheModifier | NONE(1), CA(2), CG(3), WB(4), CS(5), WT(6), CV(7) | | DataCacheKind | ALL(0), UB("
+   },
+   {
+    "heading": "内存规划",
+    "anchor": "item",
+    "gist": "| 枚举 | 值列表 | 详卡 | | MemPlanMode | LOCAL_MEM_PLAN(0), GLOBAL_WORKSPACE_PLAN(1) | memory_planning |"
+   },
+   {
+    "heading": "HACC 方言枚举",
+    "anchor": "hacc",
+    "gist": "| 枚举 | 值列表 | | HACCFuncType | HOST(1), DEVICE(2) | | HostFuncType | kEntry(1), kTilingFunction(2), kInferOutputShapeFunction(3), kInferWorkspaceShapeFunction(4), kInferSyncBlockLockNumFunction(5), kInferSyncBlockLockInitFunction(6), kInferVFModeFunction(7), kG"
+   },
+   {
+    "heading": "HFusion 方言枚举",
+    "anchor": "hfusion",
+    "gist": "| 枚举 | 值列表 | | UnaryFn | relu(0), sqrt(1), rsqrt(2), rec(3), vnot(4), tanh(5), sin(6), cos(7), atan(8), tan(9), absi(10), erf(11), log2(12), log10(13), log1p(14), exp2(15), expm1(16), ilogb(17) | | BinaryFn | vor(0), vand(1), vxor(2), minf(3), maxf(4), powf(5)"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMAttrs.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMAttrs.td) - [HACCAttrs.td](https://gitcode.com/Ascend/"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/reference/attribute_enum_index.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

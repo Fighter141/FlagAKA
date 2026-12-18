@@ -1,0 +1,172 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-mla-multi-head-latent-attent",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-mla-multi-head-latent-attent|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "multi_head_latent_attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-composite",
+   "guides-operator-playbooks-mla-multi-head-latent-attent",
+   "implementation",
+   "implementation-masking",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MLA 类算子（MultiHeadLatentAttention） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MLA 类算子（MultiHeadLatentAttention） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: ckv 同时作 K 与 V 的矩阵吸收，q 拆 nope/pe 双 dot + 分页间接寻址"
+  },
+  "title": "MLA 类算子（MultiHeadLatentAttention） 实现手册",
+  "summary": "典型特征: ckv 同时作 K 与 V 的矩阵吸收，q 拆 nope/pe 双 dot + 分页间接寻址",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../mla_constraints card（L1.1-L1.12 全部硬约束）， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§2 MLA 类算子（mla）",
+    "anchor": "2-mla-mla",
+    "gist": "**算子类别**: `mla`　**典型特征**: ckv 同时作 K 与 V 的矩阵吸收，q 拆 nope/pe 双 dot + 分页间接寻址 **性能基准**: 证据基础 `BatchMLAPagedAttention` 全量 case 完整优化轨迹——基线（reduce kernel 平均耗时病态） → 结构重写（片上 acc + KV 共享 + split-KV + UB 自适应 + P_SPLIT）→ **`+ BLOCK_QO=1` 仿射化修复（决定性一步）**。 Ascend910B2C，triton"
+   },
+   {
+    "heading": "Layer 1 设计约束（算子专属）",
+    "anchor": "layer-1",
+    "gist": "Layer 1 全量硬约束 L1.1-L1.12 见 ../mla_constraints card，本算子生成时**必须全部满足**。 最关键的 ★★★ 两条： - **L1.1 `BLOCK_QO=1` 仿射寻址（决定性）**：`h = h_group*GH + rows`、`q_row` 标量，全部 Q/O/LSE load/store 对 Ascend 可证仿射；**禁止**多 query 混排 / `rows//GH` 取行号。 - *"
+   },
+   {
+    "heading": "§3.1 主骨架（`mla-paged`，含 decode 特化）",
+    "anchor": "3-1-mla-paged-decode",
+    "gist": "**decode 特化**：无因果、可 window 收缩（`window_left` 区间折叠）、`logits_soft_cap` 用 `tl.math.tanh` （native 饱和，softcap 在打分后、softmax 前；**禁止 exp 公式手写 tanh**——NEG_INF 大负值溢出 NaN，L1.11）。 结构**几乎直接复用 paged 主骨架**；`q_len>1`（MTP / spec-decode）时主循环变二维 `[q_len, kv]` + 增量因果掩码。"
+   },
+   {
+    "heading": "§3.3 `mla-sparse` 稀疏 gather 骨架",
+    "anchor": "3-3-mla-sparse-gather",
+    "gist": "SWA 128 前缀 + 压缩池**双池**；`sparse_indices` 扁平槽索引，`-1` 索引掩码为 0（不参与 softmax）。 页表布局决定仿射约束（`mla_constraints card` §0.2 Q2）。"
+   },
+   {
+    "heading": "§3.4 `mla-preprocess` GEMM 骨架（上游生成，非吸收主链）",
+    "anchor": "3-4-mla-preprocess-gemm",
+    "gist": "低秩投影（`q_lora_rank`/`kv_lora_rank`）+ RMSNorm + GPT-J RoPE，GEMM 为主。 **GEMM 链性能注意（有成功先例，大 B 仍是重灾区）**：多 kernel 拆解（GEMM→RMSNorm→GEMM→RMSNorm→RoPE， 中间 buffer 落盘 GM）在小/中 B 有明确收益；大 B（4096-8192）仍因**小 tile + 大 grid** 剧烈劣化 （固定小 BLOCK 时 grid 可达数千 program，调度/发射开销主导；K 循环内反复"
+   },
+   {
+    "heading": "§3.5 `mla-paged` 小 M vector 归约骨架（单头 / head-group 落点 =1 时，L1.12 路径 2）",
+    "anchor": "3-5-mla-paged-m-vector-head-group-1-l1-1",
+    "gist": "`BLOCK_SK` 取 `page_size`（16/32）保仿射；UB 内放 `[BLOCK_SK, Dc]` tile，不需 cube。"
+   },
+   {
+    "heading": "Layer 3 关键技巧（可参考不可照抄，变量名/结构必须重新设计）",
+    "anchor": "layer-3",
+    "gist": "- **★★★ 仿射 store 修复（决定性，SINGLE 开关 A/B）**：Ascend 后端将无法证明仿射的 store（行号由 `rows//GH` 等除法/取模计算，即使恒为 0 也无法折叠）lowering 为逐元素标量写（且该路径间歇死循环）。修复：`BLOCK_QO=1` 固定，`h = h_group*GH + rows` 为仿射、`q_row` 标量 → 回到向量化 store。 - **KV 复用（GH 共享）**：`BLOCK_QO=1` 的收益来源——一个 program 服务 GH 个"
+   },
+   {
+    "heading": "性能基准 / 优化记录表",
+    "anchor": "item",
+    "gist": "| 优先级 | 方向 | 作用/适用 | | 1 ★★★ | 仿射 store 修复（BLOCK_QO=1） | 消除非仿射 store 病态（核心约束） | | 2 ★★ | KV 复用（GH head 共享） | 结构重写阶段的组成项 | | 3 ★★ | 16-bit PV 单 f16 dot，超差才 P_SPLIT（F5） | 精度过闸门的前提（判据式） | | 4 ★ | split-KV + reduce 标量循环 | 长 KV 病态消除 | | 5 ★ | UB 预算自适应 | 让 bkv 取到上限，"
+   },
+   {
+    "heading": "陷阱 / 证伪方向",
+    "anchor": "item",
+    "gist": "| 陷阱 | 原因 | 避免方法 | | 仿射 store 逐元素化 | 行号由 `rows//GH` 等推导，无法证明仿射 | `BLOCK_QO=1` 固定（L1.1） | | 页表越界幽灵列 | 页可乱序可冗余，越界页未掩码 | `other=0` 显式掩码（L1.2） | | 3D masked load 死循环 | Ascend 后端 vector core timeout | reduce 用标量循环（L1.5） | | reduce kernel 病态 | ns=1 case 归并路径慢 | 按 Na"
+   }
+  ],
+  "key_facts": [
+   "**L1.1 `BLOCK_QO=1` 仿射寻址（决定性）**：`h = h_group*GH + rows`、`q_row` 标量，全部 Q/O/LSE load/store",
+   "**L1.12 cube dot M 维分界**：M=1 是禁区（挂死 507014）——单头/head-group 落点=1 时整体走 vector 归约；",
+   "**★★★ 仿射 store 修复（决定性，SINGLE 开关 A/B）**：Ascend 后端将无法证明仿射的 store（行号由 `rows//GH`",
+   "**KV 复用（GH 共享）**：`BLOCK_QO=1` 的收益来源——一个 program 服务 GH 个 head，KV tile 只 load 一次。",
+   "**P_SPLIT 双点积（16-bit 输入）**：`p` 转 16-bit 的精度损失用第二次 cube dot 补回——`p_hi`（高段）+ `p_lo`",
+   "**host 侧倒数乘法（sm_scale）**：`sm_scale` 用 host 侧倒数乘法传入，kernel 内不做 fp32 张量除法。",
+   "**BLOCK 开到 UB 上限**：F7 预算内把 `BLOCK_KV` 取到最大压迭代数；**但 `BLOCK_QO` 恒为 1**（L1.1）。",
+   "**vector 归约替代 cube dot（小 M 专用，L1.12 路径 2）**：`BLOCK_QO=1` 单 query 时 QK/PV 可整体改 vector FMA"
+  ],
+  "implementation": {
+   "snippet": "```text\ngrid = (num_requests, num_splits)\nprogram:\n  load q_nope/q_pe [BLOCK_QO=1, Dc/Dp]（逐 request）\n  m/l/acc 初始化为 -inf / 0 / 0（fp32 片上）\n  for j in range(0, kv_len, BLOCK_KV):\n    虚拟 KV 位置 → 页表映射 → 物理 cache 行（kernel 内，int32）\n    load ckv tile / kpe tile\n    s = dot(q_nope, ckvᵀ) + dot(q_pe, kpeᵀ)；s *= sm_scale\n    mask 特化（causal / window / softcap，constexpr）\n    m_new = max(m, rowmax(s))；p = exp((s - m_new))（base-e 对照参考，F8）\n    l = l*exp((m - m_new)) + rowsum(p)；acc = acc*缩放 + dot(p, ckv)\n  split-KV：写 partial (acc, m, l) → reduce kernel 归并\n  输出 o [BLOCK_QO=1, Dc]；lse 底数逐字对照参考（F8）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/mla__multi_head_latent_attention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

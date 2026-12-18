@@ -1,0 +1,150 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-hivm-macro-mmad-l1",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-hivm-macro-mmad-l1|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-macro-mmad-l1",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 宏操作 MMAD-L1（hivm.hir.mmadL1）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 宏操作 MMAD-L1（hivm.hir.mmadL1）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.mmadL1 操作语义：Cube Core 上 L1→L0C 的本地矩阵乘加 C = C + A×B + (可选) channel_bias，支持 a/b_transpose、HF32 加速、per-channel bias、Split-K 条件初始化（init_condition）与 UnitFlag 同步。"
+  },
+  "title": "HIVM 宏操作 MMAD-L1（hivm.hir.mmadL1）",
+  "summary": "hivm.hir.mmadL1 操作语义：Cube Core 上 L1→L0C 的本地矩阵乘加 C = C + A×B + (可选) channel_bias，支持 a/b_transpose、HF32 加速、per-channel bias、Split-K 条件初始化（init_condition）与 UnitFlag 同步。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`hir.mmadL1` 是 Cube Core 上的本地矩阵乘加，对应硬件 mma_tile 指令：从 L1 读 A/B，在 L0C 中执行 `C = C + A × B + (可选) channel_bias`，结果留在 L0C。涉及 MTE1 与 M 两个 Pipeline（`MacroOpPipeTrait<\"PIPE::PIPE_MTE1, PIPE::PIPE_M\">`），属 HIVM 中最基础的矩阵计算单元；Triton `tl.dot` 在 Split-K 场景常映射为它。数据上游是 [dma_nd"
+   },
+   {
+    "heading": "输入操作数（ins）",
+    "anchor": "ins",
+    "gist": "| 参数 | 类型 | 必选 | 说明 | | `$a` | TensorOrMemref | 是 | 矩阵 A `[M, K]`，rank=2 | | `$b` | TensorOrMemref | 是 | 矩阵 B `[K, N]`，rank=2 | | `$init_condition` | I1 | 是 | L0C 清零条件：true 时先清零再累加 | | `$real_m` / `$real_k` / `$real_n` | Index | 是 | M/K/N 维实际数据大小 | | `$c` | Te"
+   },
+   {
+    "heading": "属性",
+    "anchor": "item",
+    "gist": "| 属性 | 类型 | 说明 | | `a_transpose` / `b_transpose` | UnitAttr | 加载前转置 A/B（逻辑形状不变，读数方式转置） | | `enable_HF32` | UnitAttr | FP32 舍入为 HF32（10-bit 尾数）再算，性能翻倍、精度降低，仅对 FP32 有效 | | `unit_flag_mode` | UnitFlagArrayAttr | 每个输出 Tensor 的 UnitFlag 模式，见 [sync_unit_flag card](syn"
+   },
+   {
+    "heading": "Split-K 循环中的条件初始化",
+    "anchor": "split-k",
+    "gist": "首次迭代 `init_condition=true` 清零 L0C，后续迭代为 false 累加部分和——这是 Split-K 累加语义的关键。"
+   },
+   {
+    "heading": "IR 层约束",
+    "anchor": "ir",
+    "gist": "1. A/B/C rank 必须为 2（batchMmadL1 为 3）。 2. `CubeCoreTypeTrait`：只能在 Cube Core 执行；`NoMaxRankTrait`：无 rank 上限。 3. `per_channel_bias` 形状必须为 `[N]`，与 B 的列维匹配。 4. 实现 `OpLayoutInterface.getOperandsTargetFractalLayout`，并提供 `getOperandALayout/BLayout/CLayout/BiasLayout()`"
+   },
+   {
+    "heading": "选型要点",
+    "anchor": "item",
+    "gist": "- mmadL1 需要用户（或前端 lowering）手动管理 L1 数据搬运与同步，适合 Split-K 等精细控制场景；端到端大矩阵乘优先用 macro_matmul card（编译器自动管理 L1/L0 与同步）。 - HF32 适用于对精度不敏感但要 FP32 级吞吐的场景。 相关：macro_overview card、macro_batch_mmad_l1 card、[dma_fixp"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMMacroOps.td#L152-L172](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMMacroOps.td#L152-L172) - [HIVMMacroOps.td"
+   }
+  ],
+  "key_facts": [
+   "mmadL1 需要用户（或前端 lowering）手动管理 L1 数据搬运与同步，适合 Split-K 等精细控制场景；端到端大矩阵乘优先用 macro_matmul card（编译器自动管理 L1/L0 与同步）。",
+   "HF32 适用于对精度不敏感但要 FP32 级吞吐的场景。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%init = arith.constant 1 : i1\nhivm.hir.mmadL1 ins(%ma, %mb, %init, %c256, %c128, %c256 :\n                      memref<256x128xf16>, memref<128x256xf16>, i1, index, index, index)\n                outs(%mc : memref<256x256xf32>)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_mmad_l1.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

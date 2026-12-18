@@ -1,0 +1,43 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend950.arch-feature.stars2-and-cross-core-ssbuf-sync",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend950",
+  "product": null,
+  "feature": "stars2-and-cross-core-ssbuf-sync",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "arch35"
+   ],
+   "products": [
+    "ascend950",
+    "ascend950dt"
+   ]
+  }
+ },
+ "facts": {
+  "what": "Ascend 950 integrates STARS 2.0 hardware task scheduling (supporting up to 128K single-bit or 4096 32-bit multi-bit sync flags), Inter-Die Cross-Core Synchronization 2.0, and a 3 KB Shared Scalar Buffer (SSBUF) for direct AIC<->AIV scalar communication.",
+  "why_it_matters": "Replaces Global Memory round-trips for intra-core AIC/AIV coordination in mixed Cube+Vector operators such as FlashAttention and fused GEMM epilogues.",
+  "parameters": {
+   "stars2_single_bit_flags": 131072,
+   "stars2_multibit_32b_flags": 4096,
+   "ssbuf_kb": 3,
+   "api_per_group_flag_id_range": "0-10"
+  },
+  "related_instructions": []
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "stars2-and-cross-core-ssbuf-sync",
+    "kind": "third-party-analysis",
+    "ref": "cannbot-knowledge/common/platforms/concepts/ascend950_scheduler_interconnect"
+   }
+  ]
+ }
+}

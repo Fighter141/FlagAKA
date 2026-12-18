@@ -1,0 +1,144 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-sync-pipe-sync",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-sync-pipe-sync|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-sync-pipe-sync",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-synchronization",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 管道同步操作（set_flag / wait_flag / pipe_barrier）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 管道同步操作（set_flag / wait_flag / pipe_barrier）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.set_flag / wait_flag / pipe_barrier 操作语义：同一 Block 内跨 Pipeline 的 Event Flag 同步，(set_pipe, wait_pipe, event_id) 三元组配对，静态/动态 Event ID，典型 Pipe 组合与完整 Load→Compute→Store 同步模式。"
+  },
+  "title": "HIVM 管道同步操作（set_flag / wait_flag / pipe_barrier）",
+  "summary": "hivm.hir.set_flag / wait_flag / pipe_barrier 操作语义：同一 Block 内跨 Pipeline 的 Event Flag 同步，(set_pipe, wait_pipe, event_id) 三元组配对，静态/动态 Event ID，典型 Pipe 组合与完整 Load→Compute→Store 同步模式。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "管道同步是 HIVM 最细粒度的同步，用于同一 Block 内不同 Pipeline（MTE1/MTE2/MTE3/M/V/FIX）间的数据依赖。冗余的 wait_flag/barrier 是\"同步开销\"瓶颈的直接来源，分析手段见 ../ir_analysis_workflow card 同步开销条目。"
+   },
+   {
+    "heading": "三个操作",
+    "anchor": "item",
+    "gist": "| 操作 | 参数 | 说明 | | `hir.set_flag[set_pipe, wait_pipe, event_id]` | 2×HIVM_PipeAttr + Event | 在 set_pipe 上发信号，通知 wait_pipe 数据就绪 | | `hir.wait_flag[set_pipe, wait_pipe, event_id]` | 同上 | 在 wait_pipe 上阻塞等待该信号 | | `hir.pipe_barrier[pipe]` | HIVM_PipeAttr | 等待该 Pip"
+   },
+   {
+    "heading": "Event ID 规则",
+    "anchor": "event-id",
+    "gist": "- 每个 Pipe 有 **8 个** Event ID（EVENT_ID0~EVENT_ID7）。 - set_flag/wait_flag 必须使用**相同**的 (set_pipe, wait_pipe, event_id) 三元组配对。 - 同一 (set_pipe, wait_pipe) 对中，使用中的 Event ID 不得重复（前一对完成 wait 后可复用）。 - 复杂场景下 Event ID 的分配与复用由 InjectSync / GraphSyncSolver 自动管理（见 [sync_syn"
+   },
+   {
+    "heading": "典型 Pipe 组合",
+    "anchor": "pipe",
+    "gist": "| set_pipe | wait_pipe | 场景 | | PIPE_MTE1 | PIPE_M | L1 数据加载完成 → 通知 Cube 计算 | | PIPE_MTE2 | PIPE_M | GM 数据加载完成 → 通知 Cube 计算 | | PIPE_M | PIPE_MTE3 | Cube 计算完成 → 通知 GM 写回 | | PIPE_M | PIPE_FIX | Cube 计算完成 → 通知 Fixpipe（dma_fixpipe card） | | PIPE_"
+   },
+   {
+    "heading": "约束与选型",
+    "anchor": "item",
+    "gist": "1. set_flag 必须先于对应 wait_flag 执行，否则 wait 永久阻塞。 2. pipe_barrier 等整个 Pipe 排空，远比 set/wait 重；只同步特定依赖时优先 set/wait。 3. 静态 Event ID 用于编译时确定的单发同步点；循环复用场景用动态 Event ID（按循环变量计算）。 4. lowering 到硬件指令时，静态/动态 Event ID 分别对应 `SET.FLAG.IMM` / `SET.FLAG.REG` 内建指令（见 [intrin_overvie"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMSynchronizationOps.td#L34-L49](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMSynchronizationOps.td#L34-L49) -"
+   }
+  ],
+  "key_facts": [
+   "每个 Pipe 有 **8 个** Event ID（EVENT_ID0~EVENT_ID7）。",
+   "set_flag/wait_flag 必须使用**相同**的 (set_pipe, wait_pipe, event_id) 三元组配对。",
+   "同一 (set_pipe, wait_pipe) 对中，使用中的 Event ID 不得重复（前一对完成 wait 后可复用）。",
+   "复杂场景下 Event ID 的分配与复用由 InjectSync / GraphSyncSolver 自动管理（见 sync_sync_injection card）。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n// 静态 Event ID\nhivm.hir.set_flag [# hivm.pipe<PIPE_MTE1>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\nhivm.hir.wait_flag [# hivm.pipe<PIPE_MTE1>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\n\n// 动态 Event ID（循环中按迭代复用）\n%eventId = arith.constant 1 : i64\nhivm.hir.set_flag [# hivm.pipe<PIPE_MTE1>, #hivm.pipe<PIPE_M>, %eventId]\nhivm.hir.wait_flag [# hivm.pipe<PIPE_MTE1>, #hivm.pipe<PIPE_M>, %eventId]\n\n// Pipe 屏障\nhivm.hir.pipe_barrier [# hivm.pipe<PIPE_M>]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/sync_pipe_sync.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

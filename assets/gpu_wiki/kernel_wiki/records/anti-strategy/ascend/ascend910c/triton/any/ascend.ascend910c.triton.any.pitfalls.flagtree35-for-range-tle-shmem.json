@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.pitfalls.flagtree35-for-range-tle-shmem",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|flagtree35-for-range-tle-shmem|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [
+    "any"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "misc"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "empirical-pitfall",
+   "flagtree-3.5",
+   "loop-free-grid",
+   "shmem"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B/910C (FlagTree 3.5.1 / CANN 9.0) risks the 'FlagTree 3.5.1 dynamic `for ... in range(...)` inside `@triton.jit` crashes with `No module named 'shmem'`' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B/910C (FlagTree 3.5.1 / CANN 9.0): FlagTree 3.5.1 dynamic `for ... in range(...)` inside `@triton.jit` crashes with `No module named 'shmem'`",
+  "problem": {
+   "target": "Huawei Ascend 910B/910C (FlagTree 3.5.1 / CANN 9.0)",
+   "statement": "In FlagTree 0.6.0+ascend (Triton 3.5.1), any non-static `for ... in range(...)` or `tl.range(...)` loop inside `@triton.jit` (including calling existing helpers like `chunk_backward` that contain `for _ in range(...)`) executes `code_generator.py:1197` (`import triton.experimental.tle`), crashing compilation with `ModuleNotFoundError: No module named 'shmem'`."
+  },
+  "attempted": "Writing `for start in range(0, width, BLOCK):` inside `@triton.jit` reduction or copy kernels.",
+  "verdict": "api-limitation",
+  "lesson": "Avoid dynamic `for ... in range(...)` inside `@triton.jit` on FlagTree 3.5.1 Ascend (and do not delegate to `chunk_backward`). Instead map tiles across the 1D/2D launch grid (`pid0 = tl.program_id(0)`, `pid1 = tl.program_id(1)`) using loop-free per-tile loads/stores (or `tl.atomic_add` / two-stage grid reduction, or `tl.static_range(...)` for small compile-time rank loops). Also never mark runtime element count `numel` as `tl.constexpr`.",
+  "established_fact": {
+   "condition": {
+    "toolchain": "flagtree-0.6.0+ascend-triton-3.5.1-cann-9.0"
+   },
+   "mechanism": "`triton.spec.ascend.compiler.code_generator.visit_For` returns early for `tl.static_range`, but for dynamic `range` it unconditionally imports `triton.experimental.tle.language.dsa.ascend.communication`, which imports optional distributed `shmem`."
+  },
+  "observed": "CompilationError: ModuleNotFoundError(\"No module named 'shmem'\") at `for ... in range(...)`",
+  "root_cause": "`triton.spec.ascend.compiler.code_generator.visit_For` returns early for `tl.static_range`, but for dynamic `range` it unconditionally imports `triton.experimental.tle.language.dsa.ascend.communication`, which imports optional distributed `shmem`.",
+  "implementation": {
+   "snippet": "```python\n# GOOD: Loop-free grid-tiled kernel (zero `for ... in range(...)`, runtime `numel`)\n@libentry()\n@triton.jit\ndef grid_copy_or_scatter_kernel(src_ptr, dst_ptr, numel, BLOCK: tl.constexpr):\n    offs = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offs < numel\n    tl.store(dst_ptr + offs, tl.load(src_ptr + offs, mask=mask, other=0), mask=mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "campaign:aten5_20261217_180204:round1_compiler_traceback",
+   "seed": "flag-aka-flywheel-mined"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.5,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.5,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-16T00:00:00",
+   "builder_version": "1.1"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

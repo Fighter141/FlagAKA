@@ -26,7 +26,13 @@ from flag_aka.runtime_bridge.aka_plugin import (
     FLAGGEMS_EXECUTOR,
     FLAGGEMS_WIKI_STORE,
 )
-from flag_aka.vendors import FOUR_DOMESTIC_VENDORS, list_target_vendors, resolve_vendor
+from flag_aka.vendors import (
+    FOUR_DOMESTIC_VENDORS,
+    list_target_vendors,
+    resolve_ascend_arch,
+    resolve_vendor,
+    resolve_vendor_arch,
+)
 from flag_aka.workspace import FlagGemsCampaignManager, FlagGemsSupervisor
 
 
@@ -37,6 +43,19 @@ class TestFourDomesticVendorsAndIsolation(unittest.TestCase):
         self.assertNotIn("mthreads", FOUR_DOMESTIC_VENDORS)
 
         self.assertEqual(resolve_vendor("npu").flaggems_vendor, "ascend")
+        self.assertEqual(resolve_vendor("ascend910c").flaggems_vendor, "ascend")
+        self.assertEqual(resolve_vendor("910c").flaggems_vendor, "ascend")
+        self.assertEqual(resolve_vendor("atlas-a3").flaggems_vendor, "ascend")
+        self.assertEqual(resolve_vendor("Ascend910_9391").flaggems_vendor, "ascend")
+        self.assertEqual(resolve_vendor("ascend950dt").flaggems_vendor, "ascend")
+        self.assertEqual(resolve_vendor("ascend310p").flaggems_vendor, "ascend")
+        self.assertIn("ascend910c", FOUR_DOMESTIC_VENDORS["ascend"].supported_archs)
+        self.assertIn("ascend910b", FOUR_DOMESTIC_VENDORS["ascend"].supported_archs)
+        self.assertIn("ascend950", FOUR_DOMESTIC_VENDORS["ascend"].supported_archs)
+        self.assertEqual(resolve_ascend_arch("Ascend910_9391"), ("ascend910c", "ascend910c"))
+        self.assertEqual(resolve_ascend_arch("Ascend910B3"), ("ascend910b", "ascend910b"))
+        self.assertEqual(resolve_ascend_arch("Ascend950DT_9582"), ("ascend950", "ascend950dt"))
+        self.assertEqual(resolve_vendor_arch("ascend", "ascend910c")[1:], ("ascend910c", "ascend910c"))
         self.assertEqual(resolve_vendor("xpu").flaggems_vendor, "kunlunxin")
         self.assertEqual(resolve_vendor("p800").flaggems_vendor, "kunlunxin")
         self.assertEqual(resolve_vendor("mlu").flaggems_vendor, "cambricon")
@@ -132,7 +151,11 @@ class TestExtractedAssetsAndGPUWikiGates(unittest.TestCase):
 
     def test_aka_gpu_wiki_queries_for_all_four_domestic_chips(self) -> None:
         tools_dir = GPU_WIKI_DIR / "tools"
-        for prod in ("ascend910b", "p800", "mlu590", "zw810e", "zwm890p"):
+        chip_manifest = json.loads((MANIFESTS_DIR / "chip_knowledge_manifest.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(chip_manifest["hardware_wiki_records_count"], 60)
+        self.assertGreaterEqual(chip_manifest["kernel_wiki_records_count"], 600)
+
+        for prod in ("ascend910b", "ascend910c", "ascend950", "ascend950dt", "p800", "mlu590", "zw810e", "zwm890p"):
             proc = subprocess.run(
                 [sys.executable, str(tools_dir / "query_hardware.py"), "--product", prod],
                 cwd=str(GPU_WIKI_DIR),
@@ -143,8 +166,53 @@ class TestExtractedAssetsAndGPUWikiGates(unittest.TestCase):
             doc = json.loads(proc.stdout.strip())
             self.assertEqual(doc["schema"], "hw-1.0")
 
+        # Verify Ascend 910C rich spec-sheet fields, cross-part deltas_vs, unverified 310P procedure, and HiVM instruction lookup
+        p_910c = subprocess.run(
+            [sys.executable, str(tools_dir / "query_hardware.py"), "--product", "Ascend910_9391"],
+            cwd=str(GPU_WIKI_DIR),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(p_910c.returncode, 0, msg=p_910c.stderr)
+        doc_910c = json.loads(p_910c.stdout.strip())
+        self.assertEqual(doc_910c["identity"]["product"], "ascend910c")
+        self.assertEqual(doc_910c["facts"]["memory"]["capacity_gb"], 128)
+        self.assertEqual(doc_910c["facts"]["memory"]["ub_kb_per_aiv"], 192)
+        self.assertEqual(doc_910c["facts"]["memory"]["l0c_kb_per_aic"], 128)
+
+        p_vs = subprocess.run(
+            [sys.executable, str(tools_dir / "query_hardware.py"), "--product", "ascend910c", "--vs", "ascend950"],
+            cwd=str(GPU_WIKI_DIR),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(p_vs.returncode, 0, msg=p_vs.stderr)
+        self.assertGreaterEqual(len(json.loads(p_vs.stdout.strip())["changes"]), 3)
+
+        p_310p = subprocess.run(
+            [sys.executable, str(tools_dir / "query_hardware.py"), "--product", "ascend310p"],
+            cwd=str(GPU_WIKI_DIR),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(p_310p.returncode, 4)
+        self.assertEqual(json.loads(p_310p.stdout.strip())["status"], "not-recorded")
+
+        p_hivm = subprocess.run(
+            [sys.executable, str(tools_dir / "query_hardware.py"), "--instruction", "hivm.hir.load"],
+            cwd=str(GPU_WIKI_DIR),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(p_hivm.returncode, 0, msg=p_hivm.stderr)
+        self.assertEqual(json.loads(p_hivm.stdout.strip())["identity"]["isa"], "hivm")
+
         for arch_alias, expected_vendor in (
             ("npu", "ascend"),
+            ("ascend910c", "ascend"),
+            ("Ascend910_9391", "ascend"),
+            ("ascend910b", "ascend"),
+            ("ascend950", "ascend"),
             ("kunlunxin", "kunlunxin"),
             ("mlu590", "cambricon"),
             ("zw810e", "ppu"),

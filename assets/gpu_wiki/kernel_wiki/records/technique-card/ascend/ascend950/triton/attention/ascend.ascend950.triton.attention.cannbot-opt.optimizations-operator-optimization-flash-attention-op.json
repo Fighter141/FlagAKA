@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.attention.cannbot-opt.optimizations-operator-optimization-flash-attention-op",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|attention|optimizations-operator-optimization-flash-attention-op|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-optimization",
+   "compute-composite",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-flash-attention-op",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton attention kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Attention / FlashAttention 类算子优化点库（Triton-Ascend）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "FA 类算子在 Triton-Ascend 上的瓶颈判别、迭代数目标函数、有效方向与证伪方向全表。"
+  },
+  "technique": "Attention / FlashAttention 类算子优化点库（Triton-Ascend）",
+  "what": "FA 类算子在 Triton-Ascend 上的瓶颈判别、迭代数目标函数、有效方向与证伪方向全表。 — **优化点 #30 的参考文档。** 命中条件见 `SKILL card` 索引表。 证据基础：**三个** FA 类算子各 50 case 的完整优化轨迹（Ascend910B2/910B2C，24 cube core / 48 vector core， triton-ascend 3.2.0~3.2.2 / CANN 8.5.1~9.1.0）： `FlashAttentionV2`（含 4 个投影 GEMM，3.68 / 换精度契约后 3.30）、 `FlashAttentionFwd`（无投影、可变 mask，2",
+  "when": "- **适用条件**：FA 主链算子（`tl.dot(Q,Kᵀ) → softmax → tl.dot(P,V)` + online softmax 状态量 `m/l/acc`；含 MHA / SDPA / flash-attention / GQA-MQA） - **命中条件**：串行度 `(aic_time+aiv_time)/Duration > 1.5` 或 `aic_mac_ratio < 20%`，且 KV 循环迭代数可压缩（BLOCK 未开到 UB 上限 / mask 区间未收缩 / `kv_lo`",
+  "caveats": [
+   "**适用条件**：FA 主链算子（`tl.dot(Q,Kᵀ) → softmax → tl.dot(P,V)` + online softmax 状态量 `m/l/acc`；含 MHA / SDPA / flash-attention / GQA-MQA）",
+   "**命中条件**：串行度 `(aic_time+aiv_time)/Duration > 1.5` 或 `aic_mac_ratio < 20%`，且 KV 循环迭代数可压缩（BLOCK 未开到 UB 上限 / mask 区间未收缩 / `kv_lo` 做了对齐 / mask 分支非 constexpr）。**本优化点是 #29 的 FA 子类细化，命中后可与 #29 的子文档一并加载，不受「一次只能参考一个文档」限制。**",
+   "`--soc-version` **必须用本机 SoC**（如 `Ascend910B2`）。参考命令里的 `Ascend910_9372` 属 910_95 系列，soc 不匹配会得到**另一套架构的流水**，结论不可用。",
+   "应用退出阶段常报 `Child process killed by signal 11` + `Running task failed`，但只要 `Profiling data parse finished` 正常、CSV 已落盘，**数据可用**，不是采集失败。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# host 侧：causal 与 window_right 折叠成单一上界，window_left 折叠成下界\nupper = min(0 if causal else INF, window_right if window_right >= 0 else INF)\nlower = -window_left if window_left >= 0 else -INF\n# kernel 内：对 q-block [q0, q0+BQ) 取并集\nkv_lo = max(q0 + delta + lower, 0)              # delta = S_K - S_Q\nkv_hi = min(q0 + BQ - 1 + delta + upper + 1, S_K)\nfor kv_start in range(kv_lo, kv_hi, BLOCK_KV): ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/flash_attention_optimization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

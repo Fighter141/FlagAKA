@@ -1,0 +1,171 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.guides-operator-playbooks-linear-recurrent-causal-conv",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|guides-operator-playbooks-linear-recurrent-causal-conv|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "causal_conv1d_update"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "data_movement",
+   "guides-operator-playbooks-linear-recurrent-causal-conv",
+   "optimization",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): causal_conv1d_update 算子 NPU 优化手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): causal_conv1d_update 算子 NPU 优化手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "SSM decode 阶段 causal conv1d state 更新算子的 NPU 亲和改写：batch 维分核 + 通道维核内循环、大块连续 load 消除 mask、align_val=16 分块转置、insert_slice/extract_slice 替代 where+masked store、width==cat_len 快速路径、DIM_BLOCK 动态选取与 UB 估算。"
+  },
+  "title": "causal_conv1d_update 算子 NPU 优化手册",
+  "summary": "SSM decode 阶段 causal conv1d state 更新算子的 NPU 亲和改写：batch 维分核 + 通道维核内循环、大块连续 load 消除 mask、align_val=16 分块转置、insert_slice/extract_slice 替代 where+masked store、width==cat_len 快速路径、DIM_BLOCK 动态选取与 UB 估算。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`causal_conv1d_update` 来自 SSM/卷积混合架构（Mamba、Jamba 等）decode 阶段的 causal conv1d state 更新与卷积计算；当前适配无循环缓冲、无投机解码（`num_accepted_tokens=None`）的常规 decode/多 token 预测场景，支持连续批处理（`conv_state_indices`）与 padding 槽位跳过。参考实现位于 triton-ascend-kernels 仓 `src/triton_ascend_kernels/c"
+   },
+   {
+    "heading": "改写点 1：分核策略——batch 维分核 + 通道维核内循环",
+    "anchor": "1-batch",
+    "gist": "GPU 实现用二维 grid（`batch × dim/BLOCK_N`），program 数量多、单 program 工作量小；NPU 的 AI Core 数量少于 GPU SM，过多小程序让 launch 与调度开销占比上升。改为只在 batch 维分核： 收益：单 program 工作量更大，贴合 NPU“少量大 program”执行模型。代价：通道维不再提供并行度， 要靠 `DIM_BLOCK` 内向量化吃满 vector core，且要求 `dim % DIM_BLOCK == 0`。"
+   },
+   {
+    "heading": "改写点 2：大块连续 load 消除 mask",
+    "anchor": "2-load-mask",
+    "gist": "把逐列离散读取改为一次性连续 load。`dim`、`state_len`、`seq_len`、`width` 均为 `tl.constexpr` 且约定 `dim % DIM_BLOCK == 0`，可完全去掉边界 mask： 关键：整块通道×时间连续读取，让 GM→UB 搬运走连续尾轴路径，同时省掉逐元素谓词计算。"
+   },
+   {
+    "heading": "改写点 3：按 align_val=16 分块转置",
+    "anchor": "3-align-val-16",
+    "gist": "conv_state 在显存中是 `[dim, state_len]`（channel-major），卷积 reduce 需要 `[time, dim]`。 直接整矩阵转置会让数据脱离 16 元素对齐。按 `align_val=16` 分块转置： 本质是把 `[DIM_BLOCK, state_len]` 拆成 `[DIM_BLOCK/16, 16, state_len]`，对每个 `[16, state_len]` 小块独立转置再拼接；`align_val=16` 匹配昇腾 vector unit 单指令 16"
+   },
+   {
+    "heading": "改写点 4：insert_slice/extract_slice 替代 where + masked store",
+    "anchor": "4-insert-slice-extract-slice-where-maske",
+    "gist": "先构造全零 `x_new_T`，再按连续区段拼接/切片： `insert_slice/extract_slice` 按连续区间搬运，避免 `tl.where` 的逐元素谓词选择。"
+   },
+   {
+    "heading": "改写点 5：width == cat_len 快速路径",
+    "anchor": "5-width-cat-len",
+    "gist": "当卷积窗口正好覆盖整段拼接数据（如 `state_len=3, seq_len=1, width=4` 的常见 decode 场景）， 无需逐 token 循环，单次 fused multiply + reshape + reduce 出结果： GPU 实现无论窗口是否铺满都走 `tl.static_range(seqlen)` 展开循环并手写滑窗；快速路径把常见情形 压缩成一次 reduce。"
+   },
+   {
+    "heading": "参数选取：DIM_BLOCK 动态选择",
+    "anchor": "dim-block",
+    "gist": "取 `dim` 的最大 2 的幂因子，再按阈值收敛： 意图：`dim & -dim` 保证 `dim % DIM_BLOCK == 0` 恒成立（无尾块、零 mask）；大 `dim` 时上限收到 1024 是为控制单分块 UB 占用与转置中间态。注意 `dim` 的 2 的幂因子很小时（如 2064→16），通道维 循环次数显著增多（129 次），性能下降，需结合 benchmark 确认非 2 的幂 `dim` 的表现。"
+   },
+   {
+    "heading": "UB 估算与溢出处置",
+    "anchor": "ub",
+    "gist": "以 `bf16`、`state_len=3`、`seq_len=1`、`width=4` 为例，单个 `doffs` 分块在 UB 中大致驻留： 按上表合计（`state_len=3, seq_len=1, width=4, cat_len=4`）：`DIM_BLOCK=2048` 时约 `12288+4096+16384+16384+12288+8192 = 69632B ≈ 68.0KiB`，在 910B 的 192KiB UB 内；`state_len` 每 +1 会同时放大 conv_state、x_new"
+   },
+   {
+    "heading": "开发者检查清单",
+    "anchor": "item",
+    "gist": "- conv_state/x/weight 读取保持大块 bulk load，通道×时间维连续，不带边界 mask； - 分块转置保持 `align_val=16` 对齐、`DIM_BLOCK % align_val == 0`； - state 拼接/回写用 `tl.insert_slice/extract_slice`，不退化为 `tl.where` + masked store； - `width == cat_len` 快速路径保持命中，仅在多 token 且窗口未铺满时走逐 token 循环； - 修改"
+   },
+   {
+    "heading": "失效边界",
+    "anchor": "item",
+    "gist": "- 本手册对应的实现版本固定于来源 commit；kernel 名 `_causal_conv1d_update_kernel_no_cache_len_no_mtp` 表明不包含 cache_len 与 MTP 路径，投机解码场景当前抛 `NotImplementedError`。 - UB 估算以 bf16 + 小 state_len 为前提；`seq_len` 增大或 `state_len` 增大时须重新评估。 - 平台范围按 Triton-Ascend README（`ae07d3d1`）的支持范围表推定（"
+   }
+  ],
+  "key_facts": [
+   "conv_state/x/weight 读取保持大块 bulk load，通道×时间维连续，不带边界 mask；",
+   "分块转置保持 `align_val=16` 对齐、`DIM_BLOCK % align_val == 0`；",
+   "state 拼接/回写用 `tl.insert_slice/extract_slice`，不退化为 `tl.where` + masked store；",
+   "`width == cat_len` 快速路径保持命中，仅在多 token 且窗口未铺满时走逐 token 循环；",
+   "修改 `DIM_BLOCK` 选取逻辑后，确认 `dim % DIM_BLOCK == 0` 恒成立并同步评估 UB；",
+   "保持 `out = x` 的 in-place 输出与 dtype 往返语义（`x.to(conv_state.dtype)` → 计算 →",
+   "本手册对应的实现版本固定于来源 commit；kernel 名 `_causal_conv1d_update_kernel_no_cache_len_no_mtp`",
+   "UB 估算以 bf16 + 小 state_len 为前提；`seq_len` 增大或 `state_len` 增大时须重新评估。"
+  ],
+  "implementation": {
+   "snippet": "```python\npid = tl.program_id(0)\nfor doffs in range(0, dim, DIM_BLOCK):\n    ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/linear_recurrent__causal_conv1d_update.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

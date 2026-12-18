@@ -1,0 +1,45 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-dma-nd2nz",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.nd2nz",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.nd2nz ins(%src : memref<256x128xf16, strided<[2048, 1], offset: 0>>)\n               outs(%dst : memref<256x128xf16>)\nhivm.hir.nd2nz {dst_continuous}\n               ins(%src : memref<?x?x?x?xf32, #hivm.address_space<gm>>)\n               outs(%dst : memref<8x16x16x8xf32, #hivm.address_space<cbuf>>)\n               init_out_buffer = true pad_value = %cst : f32",
+   "ND（行优先连续）          NZ（按 Fractal Block 重排，适配 Cube 引擎）\n0  1  2  3                [0,1] [2,3]\n4  5  6  7       →        [4,5] [6,7]\n8  9  10 11               [8,9] [10,11]"
+  ],
+  "semantics": "hivm.hir.nd2nz 操作语义：GM→L1 的 MTE2 搬运并随路做 ND→NZ（Fractal）布局转换，是 Cube 矩阵乘数据通路的入口；dst_continuous/init_out_buffer/pad_value 属性与验证约束。",
+  "constraints": [
+   "数据给 Cube 做矩阵乘 → `hir.nd2nz`；数据给 Vector 核心 → hir.load（GM→UB，无布局转换）。",
+   "逆操作（L1→GM、NZ→ND）见 dma_nz2nd card；从 L0C 做 NZ→ND 见 dma_fixpipe card。",
+   "IR 中见到缺 `dst_continuous` 的 nd2nz 意味着无法走优化库函数路径，是潜在的搬运性能信号。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM DMA ND2NZ（hivm.hir.nd2nz）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_nd2nz"
+   }
+  ]
+ }
+}

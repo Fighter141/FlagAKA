@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-cv-intermediate-tile-orientatio",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-cv-intermediate-tile-orientatio|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-layout_transform",
+   "optimization",
+   "optimizations-patterns-cv-intermediate-tile-orientatio",
+   "programming_model"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): CV 中间 Tile 朝向",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "为跨越 L0C 到 GM 供 Vector 消费的 Cube 中间矩形选择朝向，使其沿融合扫描轴构成规则 row-major tile。"
+  },
+  "technique": "CV 中间 Tile 朝向",
+  "what": "为跨越 L0C 到 GM 供 Vector 消费的 Cube 中间矩形选择朝向，使其沿融合扫描轴构成规则 row-major tile。 — Choose the orientation of Cube-produced rectangular intermediates that cross L0C-to-GM so Vector consumes a regular row-major tile along the fused scan axis, deferring any remaining transpose to the consumer Cube dots. The two orientations hold the same values",
+  "when": "In a mixed Cube/Vector kernel (attention-style), a Cube dot produces a tile that Vector work transforms row by row (softmax-like scale/mask/exp) before a later Cube dot consumes it, and the producer dot emits the transpose of the Vector-natural orientation: Th",
+  "caveats": [
+   "The transpose is on the kernel's public output store rather than a Cube-to-Vector intermediate; use `result-tile-layout-alignment`.",
+   "The mismatch is a GEMM operand's physical storage versus the math layout; use `implicit-transpose-elimination`.",
+   "The candidate deletes, shares, or shortens Vector operations on an already-oriented tile; use `attention-intermediate-vector-work-reduction`.",
+   "The candidate changes Cube/Vector issue order, multibuffer depth, or compile-option pipelining; use `software-pipeline` or `cv-compile-option-ablation-950`."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nqkT = tl.dot(k, q.T)               # [64, 256]: scan axis (queries) is trailing\npT = tl.exp2(qkT - lse[None, :])   # Vector walks the long trailing axis\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/cv_intermediate_tile_orientation.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

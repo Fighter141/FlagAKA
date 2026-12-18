@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-grid-flatten-and-ub-buffering",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-grid-flatten-and-ub-buffering|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-data_copy",
+   "optimization",
+   "optimizations-patterns-grid-flatten-and-ub-buffering",
+   "parallelism"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Grid 摊平与 UB 批量搬运",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "把逻辑工作摊平到物理核并以更宽的 UB store 批量搬运小行传输，降低启动开销、提高单核工作密度。"
+  },
+  "technique": "Grid 摊平与 UB 批量搬运",
+  "what": "把逻辑工作摊平到物理核并以更宽的 UB store 批量搬运小行传输，降低启动开销、提高单核工作密度。 — Flatten logical work items onto physical cores and batch small row-wise memory transfers into wider UB stores to reduce launch overhead and improve per-core work density.",
+  "when": "The launched grid is much larger than the physical AICore or VectorCore count, so many tiny programs each handle only one or a few small rows. Work is partitioned by batch or sequence buckets with visible load imbalance, or a batch/head grid axis leaves each p",
+  "caveats": [
+   "`cube`-like operators: use evidence for the relevant Cube capacity and verify that the kernel remains Cube-dominant.",
+   "`vector`-like operators: use evidence for the relevant Vector capacity and retest after major tiling or buffering changes.",
+   "`mix` operators: choose from the dominant bottleneck side, or test both engine-oriented candidates when the profile is ambiguous.",
+   "Flattening can erase useful multidimensional locality if offsets are decoded poorly."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\npid = tl.program_id(0)               # grid >> physical core count\nx = tl.load(src + pid * ROW + offs)  # each program moves one small row\ntl.store(dst + pid * ROW + offs, x)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/grid_flatten_and_ub_buffering.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

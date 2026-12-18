@@ -1,0 +1,46 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-cast-ops",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.vcast",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "%r = hivm.hir.vcast ins(%src : tensor<16x32xf32>) outs(%dst : tensor<16x32xf16>)\n                    round_mode = #hivm.round_mode<rint> -> tensor<16x32xf16>"
+  ],
+  "semantics": "hivm.hir.vcast 类型转换操作语义：round_mode 七种舍入模式与 cast 三种模式、浮点↔整数转换支持矩阵、odd 仅 f32→f16、低→高精度只需 rint、hfusion.cast 降级。",
+  "constraints": [
+   "**odd 仅 f32→f16** 支持。",
+   "**低精度→高精度（如 f16→f32）只需 rint**——无舍入歧义。",
+   "浮点→整数通常支持全部五种舍入。",
+   "vcast → `hfusion.cast {round_mode = ...}`。",
+   "`vcast(cast = bitcast)` 与独立的 `hir.bitcast` 不同：vcast 的 bitcast 是元素级位重解释，独立 bitcast 处理 memref 视图级重解释。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 类型转换（hivm.hir.vcast）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_cast_ops"
+   }
+  ]
+ }
+}

@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-hfusion-matmul-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-hfusion-matmul-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hfusion-matmul-ops",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 矩阵乘操作（matmul_mx / group_matmul）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 矩阵乘操作（matmul_mx / group_matmul）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hfusion.matmul_mx 微缩放（MX）格式 FP8 矩阵乘（A·scale_a dot B·scale_b）与 hfusion.group_matmul MoE 分组矩阵乘的签名、indexing maps、iterator types 与数据格式约束。"
+  },
+  "title": "HFusion 矩阵乘操作（matmul_mx / group_matmul）",
+  "summary": "hfusion.matmul_mx 微缩放（MX）格式 FP8 矩阵乘（A·scale_a dot B·scale_b）与 hfusion.group_matmul MoE 分组矩阵乘的签名、indexing maps、iterator types 与数据格式约束。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "两个矩阵乘操作均为 NPU Cube 单元的核心负载，lowering 后落到 HIVM 宏操作族（macro_overview）。"
+   },
+   {
+    "heading": "matmul_mx（微缩放格式矩阵乘）",
+    "anchor": "matmul-mx",
+    "gist": "计算 `C = (A * scale_a) dot (B * scale_b)`，输入为 FP8 等量化类型，缩放因子按 OCP Microscaling Formats（MX）规范共享（典型为每 32 个元素共享 1 个 UI8 scale），在保精度同时降低存储与计算开销。 | 操作数/结果 | 类型 | 说明 | | `inputA` / `inputB` | `ShapedTypeOf<[F8E4M3FN, F8E5M2]>` | 左/右矩阵 | | `scaleA` / `scaleB` | `Shape"
+   },
+   {
+    "heading": "group_matmul（分组矩阵乘，MoE 场景）",
+    "anchor": "group-matmul-moe",
+    "gist": "每个 Expert 的权重矩阵与其分配的 Token 做矩阵乘，用于 Mixture of Experts。 | 操作数 | 角色 | shape_map | | `w1` (T1) | Expert 权重矩阵 | `(d0, d1, d2) -> (d2, d1, d0)` | | `tokens` (T2) | Token 嵌入 | `(d0, d1, d2) -> (d1, d2)` | | `tokens_per_expert` (T3) | 每 Expert 的 Token 数 | `(d0, d1, d"
+   },
+   {
+    "heading": "辅助枚举 MmMapMode",
+    "anchor": "mmmapmode",
+    "gist": "| 枚举值 | 助记符 | 说明 | | `CoreOp` | `core_op` | 核心操作模式 | | `MacroInstr` | `macro_instr` | 宏指令模式 |"
+   },
+   {
+    "heading": "与 HIVM 的对应关系",
+    "anchor": "hivm",
+    "gist": "- 普通矩阵乘 lowering → `hir.matmul`，见 macro_matmul - MoE 分组矩阵乘 lowering → `hir.mix_group_matmul`，见 macro_mix_group_matmul - Mix 核心协同变体见 macro_mix_matmul 相关：[overview card]"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HFusionOps.td#L964-L1021](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HFusion/IR/HFusionOps.td#L964-L1021) - [HFusionNamedSt"
+   }
+  ],
+  "key_facts": [
+   "普通矩阵乘 lowering → `hir.matmul`，见 macro_matmul",
+   "MoE 分组矩阵乘 lowering → `hir.mix_group_matmul`，见 macro_mix_group_matmul",
+   "Mix 核心协同变体见 macro_mix_matmul"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%r = hfusion.matmul_mx\n  ins(%a, %b, %sa, %sb : tensor<16x32xf8E4M3FN>, tensor<32x64xf8E4M3FN>, tensor<2x2xui8>, tensor<2x4xui8>)\n  outs(%acc : tensor<16x64xf32>) -> tensor<16x64xf32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hfusion/matmul_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

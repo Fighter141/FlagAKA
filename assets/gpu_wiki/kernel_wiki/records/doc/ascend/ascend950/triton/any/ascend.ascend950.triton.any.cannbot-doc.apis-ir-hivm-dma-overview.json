@@ -1,0 +1,142 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.apis-ir-hivm-dma-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|apis-ir-hivm-dma-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-dma-overview",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): HIVM DMA 操作总览（内存层级数据通路与 Pipeline 归属）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): HIVM DMA 操作总览（内存层级数据通路与 Pipeline 归属）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "HIVM DMA 操作族总览：GM/L1/UB/L0C 间的数据通路、hir.load/store/copy/fixpipe/nd2nz/nz2nd/l12ub 的 Pipeline 归属表、copy 动态 Pipeline 规则与同步模式。"
+  },
+  "title": "HIVM DMA 操作总览（内存层级数据通路与 Pipeline 归属）",
+  "summary": "HIVM DMA 操作族总览：GM/L1/UB/L0C 间的数据通路、hir.load/store/copy/fixpipe/nd2nz/nz2nd/l12ub 的 Pipeline 归属表、copy 动态 Pipeline 规则与同步模式。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "DMA 操作负责在 Ascend NPU 各内存层级之间搬运数据，直接映射到硬件 DMA 引擎并按 Pipeline 执行，是 HIVM IR 中最高频的操作类别。内存层级的容量与对齐数值见 memory_hierarchy。"
+   },
+   {
+    "heading": "Pipeline 归属表",
+    "anchor": "pipeline",
+    "gist": "| 操作 | 数据通路 | Pipeline | 布局转换 | 随路功能 | 详解 | | `hir.load` | GM → UB | MTE2 | 无 | Padding（左+右）、Eviction、init_out_buffer | dma_load card | | `hir.store` | UB → GM | MTE3 | 无 | 原子操作（atomic_kind） | dma_store card | | `hir.copy` | UB→UB /"
+   },
+   {
+    "heading": "hir.copy 的动态 Pipeline",
+    "anchor": "hir-copy-pipeline",
+    "gist": "`hir.copy` 的 Pipeline 由源/目标地址空间组合决定： | 源 | 目标 | Pipeline | | UB | UB | `PIPE_V` | | L0C | GM | `PIPE_FIX` | | GM | L1 | `PIPE_MTE2` | | UB | L1 | `PIPE_MTE3` |"
+   },
+   {
+    "heading": "通路支持矩阵（按芯片）",
+    "anchor": "item",
+    "gist": "| 通路 | 操作 | 支持范围 | | GM→UB / GM→L1 / UB→GM / L1→GM / L1→UB / UB→UB / GM→L1(copy) / L0C→GM / L0C→L1 | 对应上表操作 | 所有 Ascend 型号 | | UB→L1（copy） | `hir.copy` | 仅 Ascend950 系列 | | L0C→UB | `hir.fixpipe` | 仅 Ascend950 系列 |"
+   },
+   {
+    "heading": "同步模式",
+    "anchor": "item",
+    "gist": "跨 Pipeline 数据依赖靠同步原语保证（同步操作族详见 sync_overview card）。典型生产者-消费者链： - Pipeline 间：`hir.set_flag` / `hir.wait_flag`；Pipeline 内顺序：`hir.pipe_barrier` - 块间：`hir.sync_block` / `hir.sync_block_set` / `hir.sync_block_wait` 随路功能（Padding / 量化 / 激活 / Evictio"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMDMAOps.cpp#L607-L632](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/lib/Dialect/HIVM/IR/HIVMDMAOps.cpp#L607-L632) - [HIVMDMAOps.td](https://gitcode."
+   }
+  ],
+  "key_facts": [
+   "Pipeline 间：`hir.set_flag` / `hir.wait_flag`；Pipeline 内顺序：`hir.pipe_barrier`",
+   "块间：`hir.sync_block` / `hir.sync_block_set` / `hir.sync_block_wait`"
+  ],
+  "implementation": {
+   "snippet": "```python\nGM（片外全局内存）\n                /  |            \\\n       MTE2 load   | MTE2 nd2nz  \\\n              v    v              v\n              UB   L1 <-----------+\n              |    ^  \\ MTE3 nz2nd\n   PIPE_V copy|    |MTE1 l12ub\n              v    |\n              UB --+-- MTE3 store --> GM\n\nL0C（Cube 累加器）-- FIX fixpipe --> GM / UB / L1（支持随路量化/激活）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

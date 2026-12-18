@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-opt.runbooks-performance-elemwise-broadcast-2d",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|runbooks-performance-elemwise-broadcast-2d|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-elementwise-arithmetic",
+   "implementation-memory_management",
+   "optimization",
+   "runbooks-performance-elemwise-broadcast-2d",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton elementwise kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 2D Broadcast Division 优化案例",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "2D广播除法优化：小维度完整处理不切分（循环外加载复用），通过固定NUM_BLOCKS实现核间并行（40核），核内SUB_M控制粒度平衡UB利用率，适用于broadcast轴大但非broadcast轴小的2D场景"
+  },
+  "technique": "2D Broadcast Division 优化案例",
+  "what": "2D广播除法优化：小维度完整处理不切分（循环外加载复用），通过固定NUM_BLOCKS实现核间并行（40核），核内SUB_M控制粒度平衡UB利用率，适用于broadcast轴大但非broadcast轴小的2D场景 — - broadcast第一根轴 - broadcast轴shape大(131072)，非broadcast轴shape小(16)",
+  "when": "Optimizing Triton elementwise kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "broadcast第一根轴",
+   "broadcast轴shape大(131072)，非broadcast轴shape小(16)",
+   "broadcast第二根轴",
+   "broadcast轴中等(2048)，非broadcast轴shape大(131072)"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# N维度较小(N=16)，完整处理不切分\noffs_n = tl.arange(0, N)  # N=16\n\n# divisor所有行共享，在循环外加载一次\ndivisor = tl.load(divisor_ptr + offs_n)  # shape: (N,)\n\n# 内层循环：每次处理SUB_M行\nfor sub_start in range(row_start, row_end, SUB_M):\n    offs_m = sub_start + tl.arange(0, SUB_M)\n    dividend = tl.load(dividend_ptr + dividend_offs, mask=mask_2d, other=0.0)\n    output = dividend / divisor  # divisor广播: (N,) -> (SUB_M, N)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/runbooks/performance/elemwise_broadcast_2d.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

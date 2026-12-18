@@ -1,0 +1,156 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ascend-ext-sync-scopes",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ascend-ext-sync-scopes|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ascend-ext-sync-scopes",
+   "ascend",
+   "cannbot-doc",
+   "implementation-synchronization",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): al.scope 与跨核同步组合（scope/auto-sync/lane/barrier）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): al.scope 与跨核同步组合（scope/auto-sync/lane/barrier）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "融合 kernel 中 al.scope 的 core_mode 与 disable_auto_sync 组合语义、与 sync_block_all/sub_vec_id 的配套用法，以及 libshmem_device.barrier_all_vec 的适用边界与混合 barrier 分层写法。"
+  },
+  "title": "al.scope 与跨核同步组合（scope/auto-sync/lane/barrier）",
+  "summary": "融合 kernel 中 al.scope 的 core_mode 与 disable_auto_sync 组合语义、与 sync_block_all/sub_vec_id 的配套用法，以及 libshmem_device.barrier_all_vec 的适用边界与混合 barrier 分层写法。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "本卡只讲**组合语义**：`al.scope` 怎么选 `core_mode`、`disable_auto_sync` 何时必须打开、 它和 lane 划分、核内屏障、跨 PE barrier 的配合。单个原语的签名与语义见 ascend_ext_sync、ascend_ext_sub_vec_ops； 本卡不重复它们的参数表。"
+   },
+   {
+    "heading": "al.scope 的两个关键参数",
+    "anchor": "al-scope",
+    "gist": "| 组合 | 语义 | 适用 | | `core_mode=\"cube\"` | 块内是 Cube 核上下文 | matmul / fixpipe / L0C→UB | | `core_mode=\"vector\"` | 块内是 Vector 核上下文 | 激活、归约、标量、发布 | | `disable_auto_sync=True` | 关闭编译器自动插入的跨核同步 | 融合 kernel 的**所有** scope | | 省略 `disable_auto_sync` | 保留自动同步 | 仅单核简单 kerne"
+   },
+   {
+    "heading": "与 lane 划分的配合",
+    "anchor": "lane",
+    "gist": "- `sub_vec_id()` 只在 `core_mode=\"vector\"` 的 scope 内有效；用它把 Vector 核内工作分到 lane 0/1。 - 标量、计数、signal 发布放在 lane 0；纯搬运可放 lane 1；packed dispatch/reduce 需要 两 lane 时，在 phase 图里标明“双 lane 参与”。 - 同一 scope 内一条 lane 只做一个写者；跨 scope 复用 lane 前，先确认上一阶段的消费者 已 `consume_token`。"
+   },
+   {
+    "heading": "与核内屏障的配合",
+    "anchor": "item",
+    "gist": "- `sync_block_set/wait` 是**点对点**事件，必须在 producer/consumer 之间成对出现； `sync_block_all(mode, event_id)` 是**核组内**屏障，所有参与者无条件执行。 - 只用 `sync_block_all` 而不用 set/wait，无法表达“某块数据已就绪”；只 set/wait 而不 barrier，又无法表达“全核进入下一 phase”。融合 phase 切换通常两者都要。 - `event_id` 只有 16 个，按 phase"
+   },
+   {
+    "heading": "跨 PE barrier：`barrier_all_vec` 的边界",
+    "anchor": "pe-barrier-barrier-all-vec",
+    "gist": "`libshmem_device.barrier_all_vec()` 是 ACLSHMEM 的**全 PE 向量化 barrier**， 语义等价 `barrier_all`，但只涉及 vector 核，且要求已初始化 ACLSHMEM 对称内存/PE 环境。 - 它不是 `al.*` 原语，不能与 `al.sync_block_all` 互换：前者跨 PE，后者跨本卡核组。 - 没有 ACLSHMEM 上下文（例如纯 HCCL 的 910B2C 路径）时不要调用；改用 host 侧 `torch.distrib"
+   },
+   {
+    "heading": "混合 barrier 的分层写法",
+    "anchor": "barrier",
+    "gist": "当同一 phase 既要同步本卡 cube/vector，又要同步跨 PE 的 vector 侧时，按三层执行： 1. `al.sync_block_all(\"all\", event_id)` —— 本卡 cube 与 vector 到达； 2. `libshmem_device.barrier_all_vec()` —— 全 PE 的 vector 侧到达； 3. `al.sync_block_all(\"all\", event_id)` —— 回到本卡，确保对侧 barrier 完成后才继续。 - 三次调用都必须"
+   },
+   {
+    "heading": "常见错误",
+    "anchor": "item",
+    "gist": "| 现象 | 根因 | 修法 | | phase 间偶发读到旧数据 | 只 `sync_block_set` 未 `wait`，或 wait 的 event_id 与 set 不一致 | 成对检查 event_id 与 sender/receiver | | 融合 kernel 挂死 | barrier 在 `if pid < n` 内 | barrier 移到所有 program 都执行的位置 | | 自动同步与手写同步叠加 | scope 漏写 `disable_auto_sync=True` | 所有 sco"
+   }
+  ],
+  "key_facts": [
+   "融合 kernel 里每个 `al.scope` 都显式写 `disable_auto_sync=True`；漏写会让编译器插入",
+   "`core_mode` 必须与块内实际执行单元匹配：在 cube scope 里调 `sub_vec_id()`、在 vector",
+   "`sub_vec_id()` 只在 `core_mode=\"vector\"` 的 scope 内有效；用它把 Vector 核内工作分到",
+   "标量、计数、signal 发布放在 lane 0；纯搬运可放 lane 1；packed dispatch/reduce 需要",
+   "同一 scope 内一条 lane 只做一个写者；跨 scope 复用 lane 前，先确认上一阶段的消费者",
+   "`sync_block_set/wait` 是**点对点**事件，必须在 producer/consumer 之间成对出现；",
+   "只用 `sync_block_all` 而不用 set/wait，无法表达“某块数据已就绪”；只 set/wait 而不",
+   "`event_id` 只有 16 个，按 phase 复用时必须在 phase 图里登记占用区间，避免两个并发"
+  ],
+  "implementation": {
+   "snippet": "```python\nwith al.scope(core_mode=\"cube\" | \"vector\", disable_auto_sync=True):\n    ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ascend_ext_sync_scopes.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

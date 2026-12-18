@@ -1,0 +1,44 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-overview",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.overview",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "Triton Python API\n    → Triton Dialect (tt)      前端语义（tt.load / tt.dot）\n    → HFusion Dialect          融合与 Tiling\n    → HIVM Dialect (hir)       硬件映射：DMA、Pipeline 分配、同步插入、内存层级标注\n    → LLVM / CCE 指令           库函数调用、内建指令\n    → Ascend NPU 二进制"
+  ],
+  "semantics": "HIVM（Hybrid Intelligence Virtual Machine）方言的定位、操作基类、DMA/向量/宏/同步/Custom/内建六大操作分类，以及 Address Space、PIPE、Core Type 三组核心枚举。",
+  "constraints": [
+   "**操作基类**：`HIVM_Op`（所有操作基类，前缀 `hir.`）；`HIVM_StructuredOp`（结构化操作基类，实现 HIVMStructuredOpInterface / MemoryEffectsOpInterface / FlattenInterface / LibraryFunctionOpInterface）。",
+   "**依赖方言**：arith、math、memref、memref_ext、tensor、hacc（硬件加速器配置，目标设备规格见 hardware_specs_ir）。",
+   "**TableGen 定义文件**：`bishengir/include/bishengir/Dialect/HIVM/IR/` 下的 HIVMBase.td（基类）、HIVMAttrs.td（属性枚举）、HIVMDMAOps.td / HIVMVectorOps.td / HIVMMacroOps.td / HIVMSynchronizationOps.td / HIVMOps.td / HIVMIntrinOps.td（各类操作）。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 方言总览（hir 前缀、操作分类与核心属性枚举）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/overview"
+   }
+  ]
+ }
+}

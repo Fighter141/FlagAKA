@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-compute-once-share-via-gm",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-compute-once-share-via-gm|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-data_copy",
+   "memory",
+   "optimization",
+   "optimizations-patterns-compute-once-share-via-gm"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 共享值算一次经 GM 分发",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "在受支持的 kernel 边界把昂贵共享值计算一次写入 GM，消费者按需读取，替代各 program 重复计算。"
+  },
+  "technique": "共享值算一次经 GM 分发",
+  "what": "在受支持的 kernel 边界把昂贵共享值计算一次写入 GM，消费者按需读取，替代各 program 重复计算。 — Compute an expensive value once at a supported kernel boundary, write it to GM, and let consumer programs load it instead of recomputing it. This trades an extra GM write/read, allocation, and synchronization for deleted computation.",
+  "when": "Several consumer programs (or launches) each recompute the same expensive value because it does not depend on the axis that distinguishes them — for example every program in a grid recomputes an input-wide statistics table that is identical for all of them — a",
+  "caveats": [
+   "The design requires arbitrary unsynchronized cross-program GM communication within one Triton launch; a store by one program does not make a legal, synchronized producer-consumer boundary for other programs.",
+   "On-chip sharing, loop-invariant hoisting, algebraic simplification, changed ownership or tiling, or direct forwarding can remove the duplicate work without a GM round trip.",
+   "The producer is cheap, reuse is low, the published value is large, or the workload is already MTE/GM-bound.",
+   "The candidate would publish a full attention score or probability tensor with quadratic `O(N^2)` storage and traffic merely to avoid recomputation."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```text\nrecompute_cost =\n    producer_cost_per_value_or_tile\n    × consumer_programs_recomputing_it\n    × produced_value_or_tile_count\n\npublication_cost =\n    producer_cost_once\n    + gm_write_cost\n    + (gm_read_cost_per_consumer × consumer_count)\n    + allocation_cost\n    + launch_or_synchronization_cost\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/compute_once_share_via_gm.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

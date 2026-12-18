@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-transformer-inference-attent",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-transformer-inference-attent|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attentionsoftmaxwithsoftcapp"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compilation",
+   "compute-normalization",
+   "guides-operator-playbooks-transformer-inference-attent",
+   "implementation",
+   "implementation-masking",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): AttentionSoftmaxWithSoftcappingAndDropout 算子（reduce） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): AttentionSoftmaxWithSoftcappingAndDropout 算子（reduce） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: reduce（行级归约 + 前置 elementwise 变换 softcapping）。"
+  },
+  "title": "AttentionSoftmaxWithSoftcappingAndDropout 算子（reduce） 实现手册",
+  "summary": "算子类别: reduce（行级归约 + 前置 elementwise 变换 softcapping）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 transformer_inference_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§5 AttentionSoftmaxWithSoftcappingAndDropout 算子（reduce）",
+    "anchor": "5-attentionsoftmaxwithsoftcappinganddrop",
+    "gist": "**算子类别**: `reduce`（行级归约 + 前置 elementwise 变换 softcapping） **典型特征**: Gemma3 风格 softcapping `tanh(x/30)*30` + 行级 softmax(dim=-1)，多 dtype (fp32/fp16/bf16) 混合输入 **性能基准**: **1.1388x**（geomean, 50/50），4-kernel 分离 + 分核优化（grid 钳制到 num_cores + 循环处理多块）"
+   },
+   {
+    "heading": "L1.1 bf16/fp16 输入下 softcapping 必须拆分为独立 kernel（见 §1 T5）",
+    "anchor": "l1-1-bf16-fp16-softcapping-kernel-1-t5",
+    "gist": "- **必须** 将 `tanh(x/scale)*scale` 拆分为 div / tanh / mul 三个独立 kernel，每个 kernel 通过 GM store+load 往返强制中间 dtype 舍入。 - **禁止** 在 bf16/fp16 输入下用单 kernel 完成 `tanh(x/30)*30` 这类 softcapping 表达式。 - **Why:** Triton Ascend 编译器会将 `tanh(x/scale)*scale` 融合为单一 fp32 计算，跳过中间 bf16/"
+   },
+   {
+    "heading": "L1.2 softcapping 各子算子须 fp32 计算 + cast 回输入 dtype",
+    "anchor": "l1-2-softcapping-fp32-cast-dtype",
+    "gist": "- **必须** 在 div/tanh/mul kernel 内部将输入 load 后 cast 到 fp32，在 fp32 下做 div/tanh/mul，再 cast 回输入 dtype 后 store GM。 - **Why:** PyTorch 参考实现 `attn_weights / 30.0`、`torch.tanh(...)`、`clamped * 30.0` 中 Python float 30.0 会触发 PyTorch 内部提升到 fp32 计算，再 cast 回输入 dtype。若 kernel"
+   },
+   {
+    "heading": "L1.3 softmax kernel 必须 fp32 内部计算（见 §1 T2）",
+    "anchor": "l1-3-softmax-kernel-fp32-1-t2",
+    "gist": "- **必须** 在 softmax kernel 内部将输入 load 后 cast 到 fp32，再做 max/exp/sum/div。 - **Why:** 参考实现 `F.softmax(x, dim=-1, dtype=torch.float32)` 显式指定 fp32 计算。 - **How to apply:** load → cast fp32 → where(mask, x, -inf) → max → exp → where(mask, exp, 0) → sum → div → cast ou"
+   },
+   {
+    "heading": "L1.4 mask 元素必须排除出归约",
+    "anchor": "l1-4-mask",
+    "gist": "- **必须** 在 max 前用 `tl.where(mask, x, -inf)`，在 sum 前用 `tl.where(mask, exp_val, 0.0)`。 - **Why:** padding 元素若参与 max 会污染结果；若参与 sum 会让 sum 偏大。 - **How to apply:** load 时 `other=-inf`，max 前 where，exp 后 where 为 0 再 sum。"
+   },
+   {
+    "heading": "L1.5 引入循环后必须收紧 UB budget",
+    "anchor": "l1-5-ub-budget",
+    "gist": "- **必须** 当 kernel 内引入 `for block_id in range(pid, n_blocks, num_pids)` 循环时，UB budget 从 128KB 收紧到 48KB。 - **Why:** 循环展开后编译器需多份副本空间，大 K (BLOCK_N=1024) + ROW_TILE=16 时 2D tensor 占 64KB，循环内若 multibuffer 会溢出 192KB UB，触发 BiShengIR `ub over` 编译错误。 - **How to apply:**"
+   },
+   {
+    "heading": "L2.2 多核并行骨架模式（分核优化版）",
+    "anchor": "l2-2",
+    "gist": "**模式 - grid 钳制 + 循环处理多块**: **关键点**: - `num_pids` 作为 kernel 入参传入（= grid_size），用于循环 stride（T1） - `for block_id in range(pid, n_blocks, num_pids)` 是连续划分（符合 checklist「禁止交织」规范） - grid 不再远超核数，避免 NPU 串行调度开销"
+   },
+   {
+    "heading": "L3.1 分核优化的 grid 钳制 + 循环模式",
+    "anchor": "l3-1-grid",
+    "gist": "**收益**: 相比\"每个 program 处理 1 块、grid=natural_blocks\"的朴素模式，grid 钳制到大 K (1024) + 大 num_rows 场景加速比从 1.06x 提升到 1.14x（+7.6%）。 **可替代方向**: 可用 `@triton.autotune` 让编译器自动搜索最优 ROW_TILE，但多 shape 场景下 autotune 会触发多次重新调优，对小 shape 可能引入额外开销。"
+   },
+   {
+    "heading": "L3.2 4-kernel 分离的 div/tanh/mul 模板",
+    "anchor": "l3-2-4-kernel-div-tanh-mul",
+    "gist": "**关键点**: - `sc_fp32 = tl.full((), SOFTCAP, dtype=tl.float32)` — 常量用 fp32，保证 div/mul 在 fp32 下计算 - `.to(in_dtype)` — 显式 cast 回输入 dtype，但真正强制舍入的是 store 到 GM 再由下个 kernel load（T5） - tanh/mul kernel 结构相同，只是中间算子不同"
+   },
+   {
+    "heading": "L3.3 softmax kernel 的 fp32 + mask 排除归约",
+    "anchor": "l3-3-softmax-kernel-fp32-mask",
+    "gist": "**注意**: `tl.max(x, axis=1)` 返回 1D tensor，必须加 `[:, None]` 才能 broadcast 回 2D。"
+   },
+   {
+    "heading": "§5.4 AttentionSoftmaxWithSoftcappingAndDropout 性能基准（几何平均）",
+    "anchor": "5-4-attentionsoftmaxwithsoftcappinganddr",
+    "gist": "| Shape 类型 | 典型加速比 | 说明 | | 大 K (1024) + fp16 | 1.58~1.60 | 最佳区间，分核优化充分发挥多核并行 | | 中等 shape + bf16/fp16 | 1.1~1.6 | 良好区间，2D block 充分利用 vector core | | 小 shape + fp32 | 0.73~0.93 | 较弱区间，4-kernel GM round-trip 开销在小 shape 下显著 | | 极小 shape (K=1) | 1.33 | case 47 [1"
+   }
+  ],
+  "key_facts": [
+   "**必须** 将 `tanh(x/scale)*scale` 拆分为 div / tanh / mul 三个独立 kernel，每个 kernel 通过 GM store+load 往返强制中间 dtype 舍入。",
+   "**禁止** 在 bf16/fp16 输入下用单 kernel 完成 `tanh(x/30)*30` 这类 softcapping 表达式。",
+   "**Why:** Triton Ascend 编译器会将 `tanh(x/scale)*scale` 融合为单一 fp32 计算，跳过中间 bf16/fp16 舍入。PyTorch 参考实现在每个算子处物化中间结果为输入 dtype，融合后逐 bit 不匹配。",
+   "**How to apply:** 当算子含 softcapping 且输入 dtype 为 bf16/fp16 时，必须拆分为独立 kernel。fp32 输入下不触发（融合后仍 fp32，无舍入损失）。",
+   "**必须** 在 div/tanh/mul kernel 内部将输入 load 后 cast 到 fp32，在 fp32 下做 div/tanh/mul，再 cast 回输入 dtype 后 store GM。",
+   "**Why:** PyTorch 参考实现 `attn_weights / 30.0`、`torch.tanh(...)`、`clamped * 30.0` 中 Python float 30.0 会触发 PyTorch 内部提升到 fp32 计算，再 cast 回输入 dtype。若 kernel 内用输入 dtype 直接计算，bf16/fp16 下除法/乘法精度不足。",
+   "**How to apply:** `sc_fp32 = tl.full((), SOFTCAP, dtype=tl.float32); scaled = (x_fp32 / sc_fp32).to(in_dtype)`",
+   "**必须** 在 softmax kernel 内部将输入 load 后 cast 到 fp32，再做 max/exp/sum/div。"
+  ],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef kernel(x_ptr, y_ptr, num_rows, K, stride_row, num_pids,\n           BLOCK_N: tl.constexpr, ROW_TILE: tl.constexpr):\n    pid = tl.program_id(0)\n    n_blocks = tl.cdiv(num_rows, ROW_TILE)\n# grid 钳制到 num_pids 后，每个 program 处理多个 block（连续划分，stride=num_pids）\n    for block_id in range(pid, n_blocks, num_pids):\n        row_start = block_id * ROW_TILE\n        row_offs = row_start + tl.arange(0, ROW_TILE)[:, None]\n        col_offs = tl.arange(0, BLOCK_N)[None, :]\n        mask = (row_offs < num_rows) & (col_offs < K)\n# ... load → compute → store\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/transformer_inference__attentionsoftmaxwithsoftcappinganddropout.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

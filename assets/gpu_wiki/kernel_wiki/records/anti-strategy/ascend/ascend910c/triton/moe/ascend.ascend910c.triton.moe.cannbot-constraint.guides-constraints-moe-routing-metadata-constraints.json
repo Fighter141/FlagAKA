@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-constraint.guides-constraints-moe-routing-metadata-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|guides-constraints-moe-routing-metadata-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "data_movement",
+   "guides-constraints-moe-routing-metadata-constraints",
+   "implementation",
+   "implementation-synchronization",
+   "mixture_of_experts"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'MoE 路由元数据约束（布局恒等式、三段构建、wave tasks、哨兵）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoE 路由元数据约束（布局恒等式、三段构建、wave tasks、哨兵）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "设备侧路由元数据的强制约束：规范发送序与逆映射恒等式、统计→前缀和→散列三段构建、重复专家的稳定序号、wave tasks 五元组与哨兵、dropped 的 -1 语义以及整数宽度选择。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (MoE 路由元数据约束（布局恒等式、三段构建、wave tasks、哨兵）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "设备侧路由元数据的强制约束：规范发送序与逆映射恒等式、统计→前缀和→散列三段构建、重复专家的稳定序号、wave tasks 五元组与哨兵、dropped 的 -1 语义以及整数宽度选择。 `send_route_indices` 唯一且按专家分桶连续；桶内按路由出现序稳定排列。 `send_token_indices == send_route_indices // topk`；若 token 以 `(token, k)` 展平，则 div 的除数必须是 `topk`。 `route_to_send` 与 `send_route_indices` 是**互逆映射**，两者下标口径不同，不要混用：",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 设备侧路由元数据的强制约束：规范发送序与逆映射恒等式、统计→前缀和→散列三段构建、重复专家的稳定序号、wave tasks 五元组与哨兵、dropped 的 -1 语义以及整数宽度选择。"
+  },
+  "observed": "适用：任何在设备侧或 host 侧构建 MoE 发送/接收元数据的实现。 与 moe_grouped_gemm_constraints card 的 tile 表分工： 本卡管 route/桶/wave，tile 表管 GEMM 行分组。",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 设备侧路由元数据的强制约束：规范发送序与逆映射恒等式、统计→前缀和→散列三段构建、重复专家的稳定序号、wave tasks 五元组与哨兵、dropped 的 -1 语义以及整数宽度选择。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/moe_routing_metadata_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

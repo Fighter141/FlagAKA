@@ -1,0 +1,155 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.guides-operator-playbooks-sort-topk",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-operator-playbooks-sort-topk|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-ordering",
+   "guides-operator-playbooks-sort-topk",
+   "implementation",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Sort Topk 设计走查"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Sort Topk 设计走查",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "TopK 优化：目标维 permute 到末维后按行处理，每行切分为 <=4096 的 2 幂 tile，tile 内用 ext.sort 排序取 top-K，再用固定 next_pow2(2*K) 缓冲区合并，避免全局排序和选择排序"
+  },
+  "title": "Sort Topk 设计走查",
+  "summary": "TopK 优化：目标维 permute 到末维后按行处理，每行切分为 <=4096 的 2 幂 tile，tile 内用 ext.sort 排序取 top-K，再用固定 next_pow2(2*K) 缓冲区合并，避免全局排序和选择排序",
+  "sections": [
+   {
+    "heading": "任务特征",
+    "anchor": "item",
+    "gist": "- 沿某一维度取前 K 个值 - 排序维度需先 permute 到末维，按 (rows, n) 二维处理"
+   },
+   {
+    "heading": "优化 1：tile-wise 排序而非全局排序/选择排序",
+    "anchor": "1-tile-wise",
+    "gist": "错误： - 全局 `ext.sort` 整行（n 大时开销高） - `for step in range(k): for i in range(n):` 选择排序 正确："
+   },
+   {
+    "heading": "优化 2：UB-aware 多行并行",
+    "anchor": "2-ub-aware",
+    "gist": "TopK 每行计算量小（只取前 K），必须提升每个 program 处理的行数，否则 kernel launch 和调度开销会主导延迟。 设计约束： - `ROWS_PER_BLOCK` 不是固定常数，而是由 UB 预算动态决定。 - 同时驻留 UB 的 buffer 估算：输入 tile + best + chunk_topk + merged + 输出。 - 目标 grid：`min(cdiv(n_rows, ROWS_PER_BLOCK), num_cores)`。 草图标注："
+   },
+   {
+    "heading": "优化 3：temp buffer merge",
+    "anchor": "3-temp-buffer-merge",
+    "gist": "合并当前全局 best 与新 chunk 的 top-k 时，禁止在寄存器内用 `gather + modulo + where` 拼接；应使用显式 workspace： 1. 分配 workspace `[ROWS_PER_BLOCK, COMBINED]`。 2. 用极值填充整个 workspace。 3. 把 `best` 写入 `[0, K)`，`chunk_topk` 写入 `[K, 2K)`。 4. 对 workspace 做 `tl.sort`，再取前 K。 Why：Ascend Vector Sor"
+   },
+   {
+    "heading": "优化 4：top-k 提取用 gather 而非标量 mask-sum",
+    "anchor": "4-top-k-gather-mask-sum",
+    "gist": "错误： 正确："
+   },
+   {
+    "heading": "优化 5：合并缓冲区固定为 next_pow2(2*K)",
+    "anchor": "5-next-pow2-2-k",
+    "gist": "- 合并长度 <= 256（K <= 128 时），`ext.sort` 走硬件排序高效。 - 禁止按 `num_chunks * k` 动态扩展后使用选择排序兜底。"
+   },
+   {
+    "heading": "关键参数",
+    "anchor": "item",
+    "gist": "- `TILE <= 4096` 且为 2 的幂 - `COMBINED = next_pow2(2 * K)` - `PAD_VAL = -inf`（降序）或 `inf`（升序）"
+   }
+  ],
+  "key_facts": [
+   "沿某一维度取前 K 个值",
+   "排序维度需先 permute 到末维，按 (rows, n) 二维处理",
+   "全局 `ext.sort` 整行（n 大时开销高）",
+   "`for step in range(k): for i in range(n):` 选择排序",
+   "`ROWS_PER_BLOCK` 不是固定常数，而是由 UB 预算动态决定。",
+   "同时驻留 UB 的 buffer 估算：输入 tile + best + chunk_topk + merged + 输出。",
+   "目标 grid：`min(cdiv(n_rows, ROWS_PER_BLOCK), num_cores)`。",
+   "合并长度 <= 256（K <= 128 时），`ext.sort` 走硬件排序高效。"
+  ],
+  "implementation": {
+   "snippet": "```python\nTILE = min(4096, next_pow2(N))\nCOMBINED = next_pow2(2 * K)\n\nfor c in range(0, N, TILE):\n    tile = load(X[row, c:c+TILE])\n    tile = where(col_idx < N, tile, PAD_VAL)\n    sorted_tile = ext.sort(tile, dim=1, descending=DESCENDING)\n    chunk_topk = sorted_tile[:, :K]          # 或 ext.gather\n\n    if c == 0:\n        best = chunk_topk\n    else:\n        merged = alloc([1, COMBINED])\n        merged = fill(merged, PAD_VAL)\n        merged[:, 0:K] = best\n        merged[:, K:2*K] = chunk_topk\n        sorted_merged = ext.sort(merged, dim=1, descending=DESCENDING)\n        best = sorted_merged[:, :K]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/sort_topk.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

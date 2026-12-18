@@ -1,0 +1,170 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.guides-workflows-migration-common-issues",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|guides-workflows-migration-common-issues|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "guides-workflows-migration-common-issues",
+   "implementation-debugging",
+   "migration",
+   "quality-compatibility-version_migration"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): GPU→NPU 迁移常见问题清单"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): GPU→NPU 迁移常见问题清单",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton 算子 GPU→NPU 迁移后的常见问题 Q&A：UB 溢出、coreDim 超限、精度差异、数据类型不支持、离散访存、标量退化、编译/运行时错误排查方法。"
+  },
+  "title": "GPU→NPU 迁移常见问题清单",
+  "summary": "Triton 算子 GPU→NPU 迁移后的常见问题 Q&A：UB 溢出、coreDim 超限、精度差异、数据类型不支持、离散访存、标量退化、编译/运行时错误排查方法。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "| 问题类型 | 典型错误信息 | 根本原因 | | UB 溢出 | `ub overflow, requires xxxx bits while 1572864 bits available!` | 单核数据量超 UB（910B 192KB，910_95 256KB） | | coreDim 超限 | `coreDim=xxxx can't be greater than UINT16_MAX` | Grid 维度超 65535 | | 精度差异 | 结果与 GPU/CPU 参考不一致 | 浮点计算顺序差异、类型"
+   },
+   {
+    "heading": "Q1：UB 溢出如何解决？",
+    "anchor": "q1-ub",
+    "gist": "`ub overflow` 在 `BishengHIR pipeline` 阶段报出（MLIRCompilationError）。解法： 1. **核内 Tiling**：`BLOCK_SIZE`（核间，控 coreDim）+ `BLOCK_SIZE_SUB`（核内循环，控 UB 用量）双重切分； 2. 减小 BLOCK_SIZE； 3. 关闭 multibuffer 释放 UB 空间； 4. 注意总量限制：910B 开 double buffer 时全部 tensor 合计 ≤ 96KB、关闭时 ≤ 192KB；"
+   },
+   {
+    "heading": "Q2：coreDim 超限如何解决？",
+    "anchor": "q2-coredim",
+    "gist": "约束 `ceil(N / BLOCK_SIZE) <= 65535`，即 `BLOCK_SIZE >= ceil(N / 65535)`。解法： 或增大 BLOCK_SIZE：`BLOCK_SIZE = max(32768, triton.next_power_of_2(triton.cdiv(N, 65535)))`。 注意：`TRITON_ALL_BLOCKS_PARALLEL` 要求 kernel 逻辑对执行顺序不敏感，否则可能死锁。"
+   },
+   {
+    "heading": "Q3：coreDim 超限与 UB 溢出复合怎么办？",
+    "anchor": "q3-coredim-ub",
+    "gist": "增大 BLOCK_SIZE 解决 coreDim 后可能 UB 溢出（如 N=2^30，BLOCK_SIZE 4096→32768）。解法：引入 `BLOCK_SIZE_SUB`，核间大块保 coreDim 合规（如 32768），核内小块控 UB（如 1024），循环处理子块。"
+   },
+   {
+    "heading": "Q4：精度差异如何排查？",
+    "anchor": "q4",
+    "gist": "原因：SIMD/SIMT 浮点累加顺序不同；int64 在 Vector ADD/CMP 退化 scalar 影响中间精度；bf16/fp16 硬件实现差异；`tl.load` 的 other 填充行为差异。排查： 配合 `tl.device_print(\"tmp:\", tmp)` 打印中间结果，逐步对比输入与每步输出，检查意外类型转换。"
+   },
+   {
+    "heading": "Q5：不支持的数据类型如何替换？",
+    "anchor": "q5",
+    "gist": "uint8→int8、uint16→int16、uint32→int32、uint64→int64（注意符号位与值域变化）、fp64→fp32（精度降低需评估）。int64 在 Vector ADD/CMP 中退化 scalar，不影响精度时优先 int32 或 fp32。"
+   },
+   {
+    "heading": "Q6：离散访存为什么性能差？怎么办？",
+    "anchor": "q6",
+    "gist": "Vector Unit 强偏好连续访存；离散访存导致多次非对齐搬运、scalar 退化、UB 利用率低。典型：`(64, 32)` 数据 stride `(12832, 128)` 非对齐，对齐应为 `(32, 1)`。解法：调整布局使最内轴连续；或在最内轴新增大小为 1 的轴（`(64,32,4)`，stride `(12832,128,1)`）；`tl.make_block_ptr` 的 stride 必须反映真实连续布局。"
+   },
+   {
+    "heading": "Q7：编译错误（MLIRCompileError）如何排查？",
+    "anchor": "q7-mlircompileerror",
+    "gist": "查看 `~/.triton/dump/` 下的 `kernel.ttir.mlir`（Triton IR）与 `kernel.ttadapter.mlir`（适配器 IR）；再用 `TRITON_INTERPRET=1` 验证逻辑正确性。"
+   },
+   {
+    "heading": "Q8：运行时错误如何排查？",
+    "anchor": "q8",
+    "gist": "依次检查：数据类型是否受支持；Grid 是否超 coreDim；UB 是否超限；再用 `msprof op --kernel-name=target_kernel python3 your_program.py` 采集性能数据；查看运行时日志错误信息。"
+   },
+   {
+    "heading": "Q9：UB 报错 bits 数远大于预期？",
+    "anchor": "q9-ub-bits",
+    "gist": "可能原因：multibuffer 额外占用；临时 buffer；int8 特殊处理占更大片上空间；非对齐访存 padding。解法：关 multibuffer（`triton.Config({'XS': 128, 'multibuffer': False})`）、减 BLOCK_SIZE_SUB、保证对齐、`ENABLE_PRINT_UB_BITS=1` 查看实际占用。"
+   },
+   {
+    "heading": "Q10：分核数取 Vector Core 数还是 AI Core 数？",
+    "anchor": "q10-vector-core-ai-core",
+    "gist": "| 算子类型 | 并发任务数 | | 纯 Vector 算子（无 tl.dot） | Vector Core 数（910B 上 = AI Core 数 × 2） | | CV 融合算子（含 tl.dot） | AI Core 数（= Cube Core 数） | 获取：`driver.active.utils.get_device_properties(0)[\"num_aicore\"]`。"
+   },
+   {
+    "heading": "Q11：tl.where 在 NPU 上为什么慢？",
+    "anchor": "q11-tl-where-npu",
+    "gist": "条件比较用 int64/int32 索引时 Vector CMP 不支持，退化 scalar。修复："
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\ncols_cmp = cols.to(tl.float32)\nxbar = tl.where(cols_cmp < N, x - mean, 0.0)   # CMP 走 Vector 单元\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/migration_common_issues.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

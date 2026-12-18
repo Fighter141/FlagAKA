@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-perf-optimization-overview",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-perf-optimization-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-memory_access",
+   "implementation-pipeline",
+   "optimization",
+   "optimizations-techniques-perf-optimization-overview",
+   "performance-analysis",
+   "performance-optimization-optimization_overview"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): NPU 性能优化策略总览",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton-Ascend 性能优化全局视图：计算/访存密集型判定、优化策略矩阵、关键性能指标（vec/cube/scalar ratio）与分阶段检查清单。"
+  },
+  "technique": "NPU 性能优化策略总览",
+  "what": "Triton-Ascend 性能优化全局视图：计算/访存密集型判定、优化策略矩阵、关键性能指标（vec/cube/scalar ratio）与分阶段检查清单。 — | 组件 | 说明 | 典型值 | | AI Core | 1 Cube 核 + 2 Vector 核 | 型号决定数量（20~36） | | UB | Vector 的片上工作区 | A2: 192KB；910_95/950: 256KB | | L1 Buffer | Cube 的矩阵数据缓存 | 型号相关 | | L0C | Cube 累加器输出缓冲 | 固定大小 | | MTE2 / MTE3 | GM→UB / UB→GM 搬运流水 | 带宽约 1.8TB/s，共享 |",
+  "when": "Optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend).",
+  "caveats": [
+   "`aiv_scalar_ratio > 30%`：标量退化，检查数据类型是否被硬件 Vector 单元支持",
+   "`aiv_vec_ratio` 过低：Vector 流水断流，检查 Tiling 与存算并行",
+   "`aiv_mte2_ratio` 高而 vec 低：访存密集型"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n1. 基础适配（device='npu'、固定 Grid、核内循环）\n2. 正确性验证（coreDim / UB 溢出处理）\n3. 性能基线（msprof op 采集 op_summary）\n4. 瓶颈分析（vec/mte2/scalar ratio 对比理论值）\n5. 实施优化（按瓶颈类型选策略）\n6. 验证迭代（重采集对比，未达标回步骤 4）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/perf_optimization_overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

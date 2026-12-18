@@ -1,0 +1,182 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.attention.cannbot-doc.guides-operator-playbooks-transformer-inference-lightn",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|attention|guides-operator-playbooks-transformer-inference-lightn|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "lightningindexer"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-indexing",
+   "compute-ordering",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-transformer-inference-lightn",
+   "implementation"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): LightningIndexer 算子（topk-index） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): LightningIndexer 算子（topk-index） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "算子类别: topkindex。"
+  },
+  "title": "LightningIndexer 算子（topk-index） 实现手册",
+  "summary": "算子类别: topkindex。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 transformer_inference_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§6 LightningIndexer 算子（topk-index）",
+    "anchor": "6-lightningindexer-topk-index",
+    "gist": "**算子类别**: `topk-index` **典型特征**: per-(B,S1) 对 S2 个 score 取 top-K；score = Σ_n w_n · ReLU(q_n @ k)；causal mask；BSND/PA_BSND/TND layout **性能基准**: 54/54 pass，几何平均加速比 **0.6152x** vs torch_npu golden（当前纯 Triton 上限） ⚠️ **关键区分**：LightningIndexer 的核心瓶颈是 **decode/small-"
+   },
+   {
+    "heading": "L1.1 精度基准用 torch_npu golden，但 golden 内部已做 bf16 舍入",
+    "anchor": "l1-1-torch-npu-golden-golden-bf16",
+    "gist": "- 使用 `torch_npu.npu_lightning_indexer(..., return_value=True)` 作为 golden，但输出前会按 `(value, index)` 升序排序以解耦排列。 - native golden 内部 score 计算使用 bf16 累加并对 val 做 bf16 RNE 舍入；纯 PyTorch fp32 直接 `torch.topk` 会在 val 输出上差 0.05%–数千，导致 `|diff|<=1` 失败。 - 参考：[[lightning-indexe"
+   },
+   {
+    "heading": "L1.2 top-k 索引输出必须按 index 升序",
+    "anchor": "l1-2-top-k-index",
+    "gist": "- `torch_npu.npu_lightning_indexer` 返回的 `sparse_indices` 本身不一定有序；verify 框架按\"排序后比集合\"判定。 - 实现最后必须对输出做一次 stable argsort：`perm = torch.argsort(sparse_indices, dim=-1, stable=True); sparse_indices = torch.gather(...)`。"
+   },
+   {
+    "heading": "L1.3 top-k tie-break 必须对齐 native `(value, index)` 升序",
+    "anchor": "l1-3-top-k-tie-break-native-value-index",
+    "gist": "- 在 iterative argmax / radix select 中，等值淘汰时必须淘汰 **index 最大** 的元素，才能保住小 index。 - 已验证代码模式："
+   },
+   {
+    "heading": "L1.4 输出值必须做 bf16 RNE 舍入",
+    "anchor": "l1-4-bf16-rne",
+    "gist": "- `x.to(tl.bfloat16).to(tl.float32)` 在 Ascend Triton 上可能是空操作，不舍入。 - 必须用手写位运算实现 RNE："
+   },
+   {
+    "heading": "L1.5 禁止用 torch.topk / torch.sort / torch.argsort 作为实现路径",
+    "anchor": "l1-5-torch-topk-torch-sort-torch-argsort",
+    "gist": "- 这些 op 在 NPU tensor 上会调用原生 aclnn kernel，违反\"纯 Triton\"约束。 - 曾被判定为作弊并回退；参考：[[lightningindexer-hybrid-native-topk-reverted]]"
+   },
+   {
+    "heading": "L1.6 score workspace 布局固定为 `[B*S1, S2]`",
+    "anchor": "l1-6-score-workspace-b-s1-s2",
+    "gist": "- 行索引必须等于 `b * S1 + s1`；错位会导致 S1>1 或 B>1 时全错甚至设备流中毒。 - 禁止在 top-k 阶段重新压缩/重排 score 数据布局；tie-break 与原始 S2 扫描序耦合。"
+   },
+   {
+    "heading": "L1.7 当前 Ascend Triton 后端下 fused score+topk kernel 不可靠",
+    "anchor": "l1-7-ascend-triton-fused-score-topk-kern",
+    "gist": "- `_li_fused_argmax_kernel` 会触发编译器 SIGSEGV（后端 bug）。 - `_li_fused_score_topk_kernel` 报 UB overflow（需求 17–19 Mbits，可用 1.5 Mbits）。 - 实际运行路径会回退到 score + topk 两阶段；设计 dispatch 时**不要依赖 fused kernel 能跑通**。"
+   },
+   {
+    "heading": "L1.8 PA_BSND host gather 是当前推荐做法",
+    "anchor": "l1-8-pa-bsnd-host-gather",
+    "gist": "- device-side gather 已验证无整体收益，部分 case 反而因新增 kernel 开销变慢。 - 在获得新的确定性证据前，保持 `key[block_table.long()].contiguous().view(B, S2, 1, D)`。"
+   },
+   {
+    "heading": "L1.9 0.8x / 1.0x 目标在当前纯 Triton 约束下不可达",
+    "anchor": "l1-9-0-8x-1-0x-triton",
+    "gist": "- 已穷尽常规方向（host overhead、tile dispatch、device gather、lightweight topk、FND、block topk、radix 调参等）。 - 当前纯 Triton 最佳为 **0.6152x**（b_bf16_dot，54/54）。 report 中必须标注此天花板。"
+   },
+   {
+    "heading": "L3.1 decode score kernel 调大 BLOCK_S2",
+    "anchor": "l3-1-decode-score-kernel-block-s2",
+    "gist": "- 当 `S1 == 1` 时，可尝试 `BLOCK_S2 = 256`（S2≥4096）或 `512`（S2≥16384）。 - 已验证对 S2=32768 的 case 有显著收益；但需配合 topk 路径一起评估。 - 注意：仅调 score tile 不足以让整体突破，topk 仍是 decode 瓶颈。"
+   }
+  ],
+  "key_facts": [
+   "使用 `torch_npu.npu_lightning_indexer(..., return_value=True)` 作为 golden，但输出前会按 `(value, index)` 升序排序以解耦排列。",
+   "native golden 内部 score 计算使用 bf16 累加并对 val 做 bf16 RNE 舍入；纯 PyTorch fp32 直接 `torch.topk` 会在 val 输出上差 0.05%–数千，导致 `|diff|<=1` 失败。",
+   "参考：[[lightning-indexer-triton-gen]]",
+   "`torch_npu.npu_lightning_indexer` 返回的 `sparse_indices` 本身不一定有序；verify 框架按\"排序后比集合\"判定。",
+   "实现最后必须对输出做一次 stable argsort：`perm = torch.argsort(sparse_indices, dim=-1, stable=True); sparse_indices = torch.gather(...)`。",
+   "在 iterative argmax / radix select 中，等值淘汰时必须淘汰 **index 最大** 的元素，才能保住小 index。",
+   "`x.to(tl.bfloat16).to(tl.float32)` 在 Ascend Triton 上可能是空操作，不舍入。",
+   "必须用手写位运算实现 RNE："
+  ],
+  "implementation": {
+   "snippet": "```python\nis_min = active & (best_val == bmin)\n  cur_idx = tl.max(tl.where(is_min, best_idx, -2147483648), axis=0)\n  bslot   = tl.min(tl.where(is_min & (best_idx == cur_idx), kmax, 2147483647), axis=0)\n  better  = (tmax > bmin) | ((tmax == bmin) & (tpos < cur_idx))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/transformer_inference__lightningindexer.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

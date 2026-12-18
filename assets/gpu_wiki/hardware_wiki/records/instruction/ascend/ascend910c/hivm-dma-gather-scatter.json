@@ -1,0 +1,44 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-dma-gather-scatter",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.gather_load",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "%result = hivm.hir.gather_load ins(%base : memref<?xf32>, %indices : tensor<16xi32>,\n                                   %burst_len : i32, %mask : tensor<16xi1>, %other : f32)\n                               -> tensor<16xf32>",
+   "hivm.hir.scatter_store ins(%base : memref<?xf32>, %indices : tensor<16xi32>,\n                           %data : tensor<16xf32>, %burst_len : i32, %mask : tensor<16xi1>)"
+  ],
+  "semantics": "hivm.hir.gather_load 与 hivm.hir.scatter_store 操作语义：按索引张量对 GM 做非连续收集/散列写，支持 mask、burst_len、boundaryCheck、cache 与 evict 属性。",
+  "constraints": [
+   "`indices` 必须 I32/I64 张量；`mask` 必须 I1 张量；`other` 类型与输出元素一致。",
+   "`SameVariadicOperandSize`：可变操作数大小一致。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 稀疏访存（hivm.hir.gather_load / hivm.hir.scatter_store）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_gather_scatter"
+   }
+  ]
+ }
+}

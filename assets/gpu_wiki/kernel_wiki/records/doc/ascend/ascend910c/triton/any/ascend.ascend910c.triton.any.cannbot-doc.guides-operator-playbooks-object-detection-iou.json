@@ -1,0 +1,181 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-operator-playbooks-object-detection-iou",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-operator-playbooks-object-detection-iou|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-object-detection-iou",
+   "implementation",
+   "implementation-masking",
+   "implementation-pipeline",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): IOU 算子（Intersection over Union） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): IOU 算子（Intersection over Union） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: elementwise / pairwisecompute。"
+  },
+  "title": "IOU 算子（Intersection over Union） 实现手册",
+  "summary": "算子类别: elementwise / pairwisecompute。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 object_detection_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§3 IOU 算子（Intersection over Union）",
+    "anchor": "3-iou-intersection-over-union",
+    "gist": "**算子类别**: `elementwise` / `pairwise-compute` **典型特征**: 成对计算，输入为两个 [N,4] 和 [M,4] 的 bbox 张量，输出为 [M,N] 的 IoU/IoF 矩阵 **性能基准**: - v1 (20260603): 几何平均加速比约 0.14x（离散访存模式） - v2 (20260604): 几何平均加速比约 1.02x（2D Tiling + Broadcast 模式）"
+   },
+   {
+    "heading": "L1.1 必须使用单 kernel 实现",
+    "anchor": "l1-1-kernel",
+    "gist": "- **必须**使用单 kernel 完成所有成对计算 - **Why:** IOU 为纯 elementwise-like 成对计算，无 reduce/统计阶段，双 kernel 只会增加调度开销 - **How to apply:** 所有场景"
+   },
+   {
+    "heading": "L1.2 必须使用 1D Grid + 交织循环模式",
+    "anchor": "l1-2-1d-grid",
+    "gist": "（见 §1 D5） - **具体到 IOU**：输出元素数不确定（可能大于或小于核数），1D 交织循环天然负载均衡。"
+   },
+   {
+    "heading": "L1.3 禁止在 kernel 中使用 triton.cdiv",
+    "anchor": "l1-3-kernel-triton-cdiv",
+    "gist": "（见 §1 D2）"
+   },
+   {
+    "heading": "L1.4 NPU 原生算子与标准算法存在系统性差异时必须替换 Golden",
+    "anchor": "l1-4-npu-golden",
+    "gist": "（见 §1 D3） - **具体到 IOU**：`torch_npu.npu_iou` 与标准 PyTorch 数学公式实现存在约 1e-3 量级的系统性差异（差异模式：NPU 结果总是略小于标准算法，如 0.1418 vs 0.1429、0.3877 vs 0.3913）。 - **How to apply:** 1. 当验证反复失败且差异呈系统性时，首先对比 NPU 原生输出与注释中的 PyTorch 参考实现 2. 若确认 NPU 原生算子与标准算法不一致，将 task 文件的 `Model.forward`"
+   },
+   {
+    "heading": "L1.5 必须使用 2D Tiling + Broadcast 模式，禁止离散逐元素访存",
+    "anchor": "l1-5-2d-tiling-broadcast",
+    "gist": "- **必须**采用 2D Tiling 策略：将 bboxes 按 BLOCK_N 分块、gtboxes 按 BLOCK_M 分块，块内通过 Triton broadcast 计算 [BLOCK_M, BLOCK_N] 结果矩阵 - **禁止**使用 1D 逐元素索引模式（即每个线程计算一个输出元素，离散加载 8 个标量） - **Why:** 离散逐元素访存无法利用 NPU 向量单元的数据复用和 broadcast 能力，是性能瓶颈的主要来源。2D Tiling + Broadcast 可将访存从 O(N*M*"
+   },
+   {
+    "heading": "L1.6 Grid 大小必须限制为实际核数",
+    "anchor": "l1-6-grid",
+    "gist": "（见 §1 D4） - **具体到 IOU**：必须通过 `multibuffer=True` 启用多缓冲，限制 grid 为核数并配合 multibuffer 可在核内实现流水线隐藏。"
+   },
+   {
+    "heading": "L2.2 多核并行骨架模式（2D Tiling + Broadcast）",
+    "anchor": "l2-2-2d-tiling-broadcast",
+    "gist": "**推荐模式 - 2D Tile 分块 + 向量 Broadcast**: **已验证的 BLOCK 配置**: - BLOCK_N = 64, BLOCK_M = 32 在 ascend910b1 上表现最佳 - 可替代方向: 尝试 BLOCK_N = 128, BLOCK_M = 64 或根据具体 shape 动态选择"
+   },
+   {
+    "heading": "L3.1 2D Tiling + Broadcast 替代离散访存（核心优化）",
+    "anchor": "l3-1-2d-tiling-broadcast",
+    "gist": "**旧模式（性能差，约 0.14x）**: **新模式（性能优，约 1.02x）**: **可替代方向**: - 可尝试 `tl.make_block_ptr` 进行更规整的块加载 - 可尝试将 mode 作为 `tl.constexpr` 传入触发编译期分支消除 - 对于 M 或 N 极小的场景（如 gtboxes=1），可考虑退化到 1D 模式避免 tiling 开销"
+   },
+   {
+    "heading": "L3.2 输出转置语义避免额外 transpose",
+    "anchor": "l3-2-transpose",
+    "gist": "**Why:** 原始 PyTorch 参考实现最后有 `.t()`，Triton 实现直接在 kernel 内按转置后的布局存储，避免额外的 transpose 操作。"
+   },
+   {
+    "heading": "L3.4 Grid 大小动态限制 + multibuffer",
+    "anchor": "l3-4-grid-multibuffer",
+    "gist": "**可替代方向**: 可尝试根据 shape 大小动态调整 BLOCK_N/BLOCK_M 以更好匹配核数。"
+   }
+  ],
+  "key_facts": [
+   "v1 (20260603): 几何平均加速比约 0.14x（离散访存模式）",
+   "v2 (20260604): 几何平均加速比约 1.02x（2D Tiling + Broadcast 模式）",
+   "**必须**使用单 kernel 完成所有成对计算",
+   "**Why:** IOU 为纯 elementwise-like 成对计算，无 reduce/统计阶段，双 kernel 只会增加调度开销",
+   "**How to apply:** 所有场景",
+   "**具体到 IOU**：输出元素数不确定（可能大于或小于核数），1D 交织循环天然负载均衡。",
+   "**具体到 IOU**：`torch_npu.npu_iou` 与标准 PyTorch 数学公式实现存在约 1e-3 量级的系统性差异（差异模式：NPU 结果总是略小于标准算法，如 0.1418 vs 0.1429、0.3877 vs 0.3913）。",
+   "**How to apply:**"
+  ],
+  "implementation": {
+   "snippet": "```python\nforward(bboxes, gtboxes, mode):\n    n = bboxes.shape[0]\n    m = gtboxes.shape[0]\n    output = empty((m, n), dtype=bboxes.dtype)\n\n    num_blocks_n = triton.cdiv(n, BLOCK_N)\n    num_blocks_m = triton.cdiv(m, BLOCK_M)\n    grid_size = min(num_blocks_n * num_blocks_m, vectorcore_num)\n    grid = (grid_size,)\n\n    iou_kernel[grid](bboxes, gtboxes, output, n, m, mode,\n                     BLOCK_N=BLOCK_N, BLOCK_M=BLOCK_M,\n                     multibuffer=True)\n    return output\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/object_detection__iou.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

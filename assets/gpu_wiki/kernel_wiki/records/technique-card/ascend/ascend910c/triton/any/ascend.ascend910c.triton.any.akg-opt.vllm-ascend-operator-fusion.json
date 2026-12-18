@@ -1,0 +1,113 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.akg-opt.vllm-ascend-operator-fusion",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|vllm-ascend-operator-fusion|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "akg",
+   "ascend",
+   "optimization",
+   "vllm-ascend-operator-fusion"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): vllm-ascend-operator-fusion",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "通用模型算子融合分析 - 分析任意vllm-ascend支持模型的算子路径及融合优化策略，支持生成新的融合算子"
+  },
+  "technique": "vllm-ascend-operator-fusion",
+  "what": "通用模型算子融合分析 - 分析任意vllm-ascend支持模型的算子路径及融合优化策略，支持生成新的融合算子 — | 融合场景 | 描述 | 常见融合Pattern | | RMSNorm + RoPE | RMSNorm后接RoPE | `x = RMSNorm(x); x = RoPE(x)` | | QK Norm + RoPE | Q/K分别Norm后接RoPE | `q = Norm(q); k = Norm(k); q, k = RoPE(q, k)` | | LayerNorm + Gated | LayerNorm后接门控MLP | `x = LayerNorm(x); x = GatedMLP(x)` | |",
+  "when": "Designing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "MatMul融合是重点场景，需要特别关注",
+   "重点是挖掘融合机会并定义好算子接口，具体的算子代码实现和模型代码替换由后续流程完成",
+   "在设计新的融合算子接口时，需考虑NPU特性（如张量连续性、访存对齐等）以及后续算子开发的可行性",
+   "融合算子要进行分析，确保有正收益"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```markdown\n## 模型算子分析报告: [模型名称]\n\n### 1. 模型代码位置\n  - 主模型类: `[路径]` L[行号]\n  - Decoder层: `[路径]` L[行号]\n  - Attention: `[路径]` L[行号]\n  - MLP: `[路径]` L[行号]\n\n### 2. 算子序列分析\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "akg/triton-ascend/vllm-ascend-operator-fusion",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

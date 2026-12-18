@@ -1,0 +1,155 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.reduction.cannbot-doc.guides-operator-playbooks-sampling-top-p-filter",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|reduction|guides-operator-playbooks-sampling-top-p-filter|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "top_p_filter"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-ordering",
+   "compute-reduction",
+   "guides-operator-playbooks-sampling-top-p-filter",
+   "implementation",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): Top-P Filter 算子（核采样过滤） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): Top-P Filter 算子（核采样过滤） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "典型特征: 逐行双 pass softmax over 排序后 top-k 概率，按 batch 行分 program"
+  },
+  "title": "Top-P Filter 算子（核采样过滤） 实现手册",
+  "summary": "典型特征: 逐行双 pass softmax over 排序后 top-k 概率，按 batch 行分 program",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../sampling_constraints card（L1.1~L1.5 硬约束在此）， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§1 Top-P Filter 算子（sampling）",
+    "anchor": "1-top-p-filter-sampling",
+    "gist": "**算子类别**: `sampling`　**典型特征**: 逐行双 pass softmax over 排序后 top-k 概率，按 batch 行分 program。 **性能基准**: 全 case 精度通过（`sorted_topk_indices` 逐元素与 torch 比对）；几何平均 **1.297×**（目标 1.2× **已达**），Ascend950PR_9579。"
+   },
+   {
+    "heading": "§1.1 Layer 1 设计约束（算子专属）",
+    "anchor": "1-1-layer-1",
+    "gist": "- **L1.1 ★** 索引与 `torch.topk` 精确一致：wrapper 保留 `torch.topk`，kernel 内不自实现 top-k；`sorted=False` 用 `sort`+`gather` 恢复顺序。 - **L1.2 ★** 数值归约全程 fp32（进 top-k 前 cast；kernel 内 max/exp/sum/cumsum fp32）。 - **L1.3 ★** 移除规则用闭式 `remove_i = ((c_i - p_i) > top_p) & (i >= min_t"
+   },
+   {
+    "heading": "§1.2 Layer 2 算法骨架（逐行双 pass softmax）",
+    "anchor": "1-2-layer-2-pass-softmax",
+    "gist": "- **按 batch 行分 program 是自然粒度**：cumsum 沿 K 轴向串行（K ≤ 1024），拆分 K 跨 program 引入同步开销、收益为零；**不要**把 K 维拆到多个 program。"
+   },
+   {
+    "heading": "§1.3 Layer 3 关键技巧（可参考，不可照抄）",
+    "anchor": "1-3-layer-3",
+    "gist": "**L3.1 Kernel 签名（HEAD 版本，无 padding）** **L3.2 `@libentry()` 减少 per-call launch 开销**：小 B case（B=15/18）微弱正向收益，大 B case 影响可忽略。 **L3.3 自适应 topk 分派（1.2× 达标的关键杠杆）**：**最大性能杠杆不在 kernel 内部，而在 wrapper 如何获取排序后的 top-k**。Ascend 上 `torch.topk(..., sorted=True)` 内部全排序开销大，`sor"
+   },
+   {
+    "heading": "§1.4 性能基准 / 优化记录表（Ascend950PR_9579）",
+    "anchor": "1-4-ascend950pr-9579",
+    "gist": "| 方案 | 几何平均 | 目标 1.2× | | 仅 `torch.topk(sorted=True)` | ~1.14× | 未达 | | **自适应 topk 分派 + `sorted_logits` 原地写输出（L3.3）** | **1.297×** | **已达** | - 精度：全 case 通过（`sorted_topk_indices` 逐元素比对）。"
+   },
+   {
+    "heading": "§1.5 陷阱 / 证伪方向（不要重跑）",
+    "anchor": "1-5",
+    "gist": "| 陷阱 | 原因 | 避免方法 | | 索引精度失败 | `sorted_topk_indices` 与 torch 参考逐元素比对 | L1.1 wrapper 保留 `torch.topk`；sorted=False 时 `sort`+`gather` 恢复顺序 | | 概率精度失败 | remove mask 偏移公式错误 | L1.3 闭式公式，勿自行推导 | | 1.2× 目标未达 | `torch.topk` 占总延迟大头 | 先用自适应 topk 分派（L3.3），再考虑 fused kernel"
+   }
+  ],
+  "key_facts": [
+   "**L1.1 ★** 索引与 `torch.topk` 精确一致：wrapper 保留 `torch.topk`，kernel 内不自实现 top-k；`sorted=False` 用 `sort`+`gather` 恢复顺序。",
+   "**L1.2 ★** 数值归约全程 fp32（进 top-k 前 cast；kernel 内 max/exp/sum/cumsum fp32）。",
+   "**L1.3 ★** 移除规则用闭式 `remove_i = ((c_i - p_i) > top_p) & (i >= min_tokens_to_keep)`，勿自行推导。",
+   "**L1.4 ★** forward 热路径禁 `F.softmax` / `masked_fill`。",
+   "**L1.5** `BLOCK_K` 补零可选（非强制）：提交版直接 `TOP_K=top_k` + `tl.arange(0, TOP_K)`。",
+   "**按 batch 行分 program 是自然粒度**：cumsum 沿 K 轴向串行（K ≤ 1024），拆分 K 跨 program 引入同步开销、收益为零；**不要**把 K 维拆到多个 program。",
+   "两条路径产生**完全一致**的降序 (values, indices)——topk 无论 `sorted` 取值都返回相同 k 个值；`sort`+`gather` 仅恢复顺序，**bit-for-bit 等价**。",
+   "分界点 512 是当前 shape（k ∈ {100, 1000}）的经验值；workload 的 k 分布变化时需重新测定。"
+  ],
+  "implementation": {
+   "snippet": "```python\n@libentry()\n@triton.jit\ndef _top_p_filter_kernel(sorted_logits_ptr, output_ptr, top_p, filter_value,\n                         min_tokens_to_keep, stride_logits_b, stride_logits_k,\n                         stride_out0_b, stride_out0_k, TOP_K: tl.constexpr):\n    pid = tl.program_id(0)\n    row_logits_ptr = sorted_logits_ptr + pid * stride_logits_b\n    row_out_ptr = output_ptr + pid * stride_out0_b\n    offsets = tl.arange(0, TOP_K)\n    logits = tl.load(row_logits_ptr + offsets * stride_logits_k)\n    x_max = tl.max(logits, 0); e = tl.exp(logits - x_max); p = e / tl.sum(e, 0)\n    c = tl.cumsum(p, 0)\n    remove = ((c - p) > top_p) & (offsets >= min_tokens_to_keep)\n    filtered = tl.where(remove, filter_value, logits)\n    f_max = tl.max(filtered, 0); fe = tl.exp(filtered - f_max); f_p = fe / tl.sum(fe, 0)\n    tl.store(row_out_ptr + offsets * stride_out0_k, f_p)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/sampling__top_p_filter.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

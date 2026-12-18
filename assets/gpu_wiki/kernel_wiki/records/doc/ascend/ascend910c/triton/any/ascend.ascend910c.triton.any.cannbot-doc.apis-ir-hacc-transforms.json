@@ -1,0 +1,133 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hacc-transforms",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hacc-transforms|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hacc-transforms",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HACC 变换 Pass（hacc-rename-func / hacc-append-device-spec）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HACC 变换 Pass（hacc-rename-func / hacc-append-device-spec）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HACC 方言两个变换 Pass：按 hacc.rename_func 属性重命名函数并更新引用，以及按 NPU 型号向 module 附加"
+  },
+  "title": "HACC 变换 Pass（hacc-rename-func / hacc-append-device-spec）",
+  "summary": "HACC 方言两个变换 Pass：按 hacc.rename_func 属性重命名函数并更新引用，以及按 NPU 型号向 module 附加",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HACC 提供两个变换 Pass，为后续代码生成与运行时调度补齐信息。定义于 `bishengir/include/bishengir/Dialect/HACC/Transforms/Passes.td`。 | Pass | 作用域 | 构造函数 | | `hacc-rename-func` | `FuncOp` | `mlir::hacc::createRenameFuncPass()` | | `hacc-append-device-spec` | `ModuleOp` | `mlir::hacc::creat"
+   },
+   {
+    "heading": "hacc-rename-func",
+    "anchor": "hacc-rename-func",
+    "gist": "按 `hacc.rename_func` 属性重命名函数，并更新模块内所有对该函数的调用引用。 约束：目标函数名不得与模块中已有函数名冲突。"
+   },
+   {
+    "heading": "hacc-append-device-spec",
+    "anchor": "hacc-append-device-spec",
+    "gist": "按 `--target` 指定的 NPU 型号，向 module 附加 `#hacc.target_device_spec`（DLTI 机制存储），供 Tiling、内存规划等 Pass 查询。依赖 `hacc::HACCDialect` 与 `mlir::DLTIDialect`。 | 选项 | 类型 | 默认值 | 说明 | | `target` | `::mlir::hacc::TargetDevice` | `Unknown` | 目标设备名称 | 变换效果： 支持的型号清单与各型号精确规格值分别见 [de"
+   },
+   {
+    "heading": "在编译流程中的位置",
+    "anchor": "item",
+    "gist": "相关：overview card、device_specification card"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HACC/Transforms/Passes.td)"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n// 输入\nfunc.func @bar() attributes {hacc.rename_func = # hacc.rename_func<@foo>} { return }\nfunc.func @caller() { func.call @bar() : () -> (); return }\n\n// 输出\nfunc.func @foo() { return }\nfunc.func @caller() { func.call @foo() : () -> (); return }\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hacc/transforms.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

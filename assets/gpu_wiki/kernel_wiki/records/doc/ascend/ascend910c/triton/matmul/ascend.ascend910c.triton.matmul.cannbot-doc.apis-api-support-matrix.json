@@ -1,0 +1,179 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-api-support-matrix",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-api-support-matrix|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-api-support-matrix",
+   "ascend",
+   "cannbot-doc",
+   "compute-reduction",
+   "implementation-atomic",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector",
+   "quality-compatibility-version_migration"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton API 在 Ascend NPU 上的支持矩阵"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton API 在 Ascend NPU 上的支持矩阵",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "全部 Triton Python API 在 Ascend NPU 上的支持状态与 dtype 矩阵（内存/数学/归约/线性代数/原子/形状/索引/扫描排序/随机数），含通用约束。"
+  },
+  "title": "Triton API 在 Ascend NPU 上的支持矩阵",
+  "summary": "全部 Triton Python API 在 Ascend NPU 上的支持状态与 dtype 矩阵（内存/数学/归约/线性代数/原子/形状/索引/扫描排序/随机数），含通用约束。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "状态标记：✓ 完全支持；✓* 部分支持（有 dtype 或使用限制）；× 不支持；A Ascend 扩展。 dtype 列：i8=int8, i16=int16, i32=int32, i64=int64, f16=fp16, f32=fp32, bf16=bfloat16。uint8/16/32/64 与 fp64 在 Ascend 上普遍不支持（硬件限制），不单独列出。"
+   },
+   {
+    "heading": "内存/指针操作",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | i64 | f16 | f32 | bf16 | bool | 限制说明 | | `tl.load` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | | `tl.store` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | cache_modifier/eviction_policy 对 NPU 无效 | | `tl.make_block_ptr` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | × | 不"
+   },
+   {
+    "heading": "算术运算",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | i64 | f16 | f32 | bf16 | bool | 限制说明 | | `+ (add)` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓* | - | | `- (sub)` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓* | - | | `* (mul)` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓* | - | | `/ (div)` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓"
+   },
+   {
+    "heading": "位运算",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | i64 | f16 | f32 | bf16 | bool | 限制说明 | | `& (and)` | ✓ | ✓ | ✓ | ✓ | × | × | × | ✓ | - | | `\\| (or)` | ✓ | ✓ | ✓ | ✓ | × | × | × | ✓ | - | | `^ (xor)` | ✓ | ✓ | ✓ | ✓ | × | × | × | ✓ | - | | `~ (invert)` | ✓ | ✓ | ✓ | ✓ | × | × | × | ✓"
+   },
+   {
+    "heading": "比较运算",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | i64 | f16 | f32 | bf16 | bool | | `>` `>=` `<` `<=` `==` `!=` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓* |"
+   },
+   {
+    "heading": "浮点数学函数",
+    "anchor": "item",
+    "gist": "| API | f16 | f32 | bf16 | 限制说明 | | `tl.abs` | ✓ | ✓ | ✓ | 整数类型也支持 | | `tl.ceil` | ✓ | ✓ | ✓ | - | | `tl.clamp` | ✓ | ✓ | ✓ | - | | `tl.cos` | ✓ | ✓ | ✓ | - | | `tl.div_rn` | ✓ | ✓ | ✓ | - | | `tl.erf` | ✓ | ✓ | ✓ | - | | `tl.exp` | ✓ | ✓ | ✓ | 近似计算 | | `tl.ex"
+   },
+   {
+    "heading": "逻辑运算",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | i64 | f16 | f32 | bf16 | bool | 限制说明 | | `tl.where` | ✓ | ✓ | ✓ | × | ✓ | ✓ | ✓ | ✓* | - | | `logical_and` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | | `logical_or` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - |"
+   },
+   {
+    "heading": "归约操作",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | i64 | f16 | f32 | bf16 | bool | 限制说明 | | `tl.sum` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓* | - | | `tl.max` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓* | - | | `tl.min` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓* | - | | `tl.argmax` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ×"
+   },
+   {
+    "heading": "线性代数操作",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | f16 | f32 | bf16 | bool | 限制说明 | | `tl.dot` | ✓ | × | × | ✓ | ✓ | ✓ | × | acc 不支持 fp16；max_num_imprecise_acc 暂不支持；out_dtype 缺乏 int8/fp16 | | `tl.dot_scaled` | × | × | × | × | × | × | × | fp4/fp8 在 A2/A3 不支持；910_95 支持 fp8 的 dot_scaled；s"
+   },
+   {
+    "heading": "原子操作",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | i64 | f16 | f32 | bf16 | 限制说明 | | `tl.atomic_add` | ✓ | ✓ | ✓ | × | ✓ | ✓ | ✓ | 不支持多核 add+保存中间结果 | | `tl.atomic_and` | ✓ | ✓ | ✓ | ✓ | × | × | × | 不支持在 loop 中使用 | | `tl.atomic_cas` | × | ✓ | ✓ | ✓ | ✓ | ✓ | × | 不支持在 loop 中使用 | | `tl.at"
+   },
+   {
+    "heading": "形状操作",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | i64 | f16 | f32 | bf16 | bool | 限制说明 | | `tl.broadcast` / `tl.broadcast_to` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | | `tl.expand_dims` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | | `tl.interleave` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | | `tl.jo"
+   },
+   {
+    "heading": "创建操作",
+    "anchor": "item",
+    "gist": "| API | i8 | i16 | i32 | i64 | f16 | f32 | bf16 | bool | 限制说明 | | `tl.arange` | × | × | ✓ | × | × | × | × | × | 仅 i32 | | `tl.cat` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 仅 1D 且 can_reorder=True | | `tl.full` / `tl.zeros` / `tl.zeros_like` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |"
+   }
+  ],
+  "key_facts": [
+   "**UB 空间**：A2/A3 系列所有 tensor 总和不能超过 96KB（开启 double buffer）/ 192KB（关闭）；910_95 系列不能超过 128KB（开启）/ 256KB（关闭）",
+   "**Shape 限制**：tensor 任何维度 size 不允许小于 1；默认最高支持 8 维 tensor",
+   "**int8 特殊处理**：int8 占用更大片上空间，编译易造成 UB overflow，通常调整 tiling 即可解决",
+   "**标量 tensor**：不支持使用 shape 为 `[[]]` 的标量 tensor 进行计算"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/api_support_matrix.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

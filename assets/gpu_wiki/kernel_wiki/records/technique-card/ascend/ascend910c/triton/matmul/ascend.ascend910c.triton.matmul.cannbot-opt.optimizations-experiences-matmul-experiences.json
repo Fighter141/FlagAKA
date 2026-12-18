@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-experiences-matmul-experiences",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-experiences-matmul-experiences|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "memory",
+   "optimization",
+   "optimizations-experiences-matmul-experiences",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MatMul/GEMM 优化经验聚合",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "从 38 条 MatMul YAML 经验中蒸馏的核心优化模式：L0 Tiling、对角 Core Mapping、NZ Layout、融合变体与硬件特定优化。"
+  },
+  "technique": "MatMul/GEMM 优化经验聚合",
+  "what": "从 38 条 MatMul YAML 经验中蒸馏的核心优化模式：L0 Tiling、对角 Core Mapping、NZ Layout、融合变体与硬件特定优化。 — 从 38 条 MatMul YAML 经验中蒸馏的核心优化模式。按提升幅度降序排列。",
+  "when": "Optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "**经验类型**：Memory Access Optimization",
+   "**适用条件**：Reduction Operations；RMSNorm + Element-wise Add；data_type: fp16, bf16；hardware: 910b2, 910b3；tensor_shape: nd；core_param: dim=>=1024; batch=>=32；level: advanced",
+   "**operator_fusion**：Fuses the residual addition (hidden_state + residual) and RMSNorm operations into a single kernel. This eliminates the need to write and read back the intermediate addition result from global memory, significantly reducing memory bandwidth pressure.",
+   "**weight_hoisting**：The weight tensor is loaded inside the row processing loop. An optimization is to move the weight loading statement outside the `for row_start` loop. Since weights are constant across the batch, this ensures the data is loaded once and kept in registers or cache, minimizing redundant global memory accesses."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/experiences/matmul_experiences.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

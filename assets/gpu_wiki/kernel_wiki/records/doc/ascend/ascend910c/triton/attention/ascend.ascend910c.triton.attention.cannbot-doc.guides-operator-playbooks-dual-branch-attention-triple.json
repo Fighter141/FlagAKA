@@ -1,0 +1,172 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-dual-branch-attention-triple",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-dual-branch-attention-triple|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "triplet_attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "compute-reduction",
+   "guides-operator-playbooks-dual-branch-attention-triple",
+   "implementation",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): TripletAttention 算子（triplet_attention） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): TripletAttention 算子（triplet_attention） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: CH/CW/HW 三分支两两交互 zpool(mean/max)→门控 conv→BN→sigmoid，out=(o1+o2+o3)/3，permute 全消解为索引映射。"
+  },
+  "title": "TripletAttention 算子（triplet_attention） 实现手册",
+  "summary": "典型特征: CH/CW/HW 三分支两两交互 zpool(mean/max)→门控 conv→BN→sigmoid，out=(o1+o2+o3)/3，permute 全消解为索引映射。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../dual_branch_attention_constraints card， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§1 TripletAttention 算子（triplet_attention）",
+    "anchor": "1-tripletattention-triplet-attention",
+    "gist": "**算子类别**: `dual_branch_attention`　**典型特征**: CH/CW/HW 三分支两两交互：zpool(mean/max) → 门控 conv → BN → sigmoid，`out = (o1+o2+o3)/3`；permute 全消解为索引映射（forward 零 host 布局操作）。　**性能基准**: 50/50 verify，几何平均 **2.6433**（ascend910_93 / NPU13）"
+   },
+   {
+    "heading": "Layer 1 设计约束（算子专属）",
+    "anchor": "layer-1",
+    "gist": "全部继承类别卡 L1.1~L1.12（见 ../dual_branch_attention_constraints card）。本算子特判： - **L1.2 → 全 vector 路径禁 `tl.dot`**：门控 conv C_in=2、C_out=1，用 Cube 16×16 阵列浪费 15/16； - L1.10 / L1.11 / L1.12 在本算子均有实测实锤（store 行内仿射 / max `"
+   },
+   {
+    "heading": "Layer 2 算法骨架（8 kernel / 13 launch）",
+    "anchor": "layer-2-8-kernel-13-launch",
+    "gist": "- 每分支 (D1,D2,R,S,S1) 参数化：ch=(C,H,W,1,W)、cw=(C,W,H,W,HW)、hw=(H,W,C,HW,W)。 - K=kernel_size ∈{3,5,7} 由 `tl.constexpr` 特化，单一架构覆盖全部 case（无 host 门控分派）。"
+   },
+   {
+    "heading": "§3.1 ★★ store 行内仿射化（IR 轮，+13.0%，全算子最大单点）",
+    "anchor": "3-1-store-ir-13-0",
+    "gist": "- IR 证据：`last_pass.mlir` 中 `scf.for` 标量循环 + `ExtractedLoadOrStore` + `DiscreteMemAccess`， 每迭代 UB 标量 load + `store_ubuf_to_gm_1d`（1 float）+ 4 次 wait/set_flag——64 值 × 2 通道全部标量 store。 - 修法落点两处（rowreduce / creduce），合计 **+13.0%**。 - **方法论**：Phase 4 常规点耗尽后 dump IR 搜"
+   },
+   {
+    "heading": "§3.2 tap 分组两阶段（+6.5%）",
+    "anchor": "3-2-tap-6-5",
+    "gist": "- `total < 16`（欠并行）时 `TG = min(2k, max(2, cdiv(40, total)))` 自适应分组： 小 B 小 C 的门控 conv 从 ≤16 program 补足 ~40 program；kernel 体零改动，模块级统一三分支分派。 - tap 阈值 40（放宽分组门控）证伪：-1.7%。"
+   },
+   {
+    "heading": "§3.3 宽度自适应 `_bw()` 8 档（+2.9%）",
+    "anchor": "3-3-bw-8-2-9",
+    "gist": "- 小维度（W/H ≤ 23）按 8 档宽度函数选 BLOCK，替代定宽 32；配 `BLOCK_H = next_pow2(H)`。"
+   },
+   {
+    "heading": "§3.4 host 缓冲复用（+4.5%）",
+    "anchor": "3-4-host-4-5",
+    "gist": "- zp 的 pad 环零填充一次（workspace 缓存），每轮只写 interior——省掉每轮整张 zeros 重分配重清零。"
+   },
+   {
+    "heading": "性能基准 / 优化记录表",
+    "anchor": "item",
+    "gist": "| 指标 | 值 | | 算子 | 64_TripletAttention | | 架构 / NPU | ascend910_93 / NPU13 | | geomean | **2.6433**（轨迹 1.0580 → 2.6433） | | verify | **50/50** | | 轮次 | Phase 3×1 + Phase 4×11（含 IR×2 + sim×1） | | 关键路径 | tap 两阶段 +6.5% → IR store 行内仿射化 +13.0% |"
+   },
+   {
+    "heading": "陷阱 / 证伪方向",
+    "anchor": "item",
+    "gist": "- **某 kernel 比同规模慢 10 倍**：store dst 含 div/mod → DiscreteMemAccess 标量循环（L1.10/§3.1）。 - **max 归约结果错（负值输入）**：mask `other=0` 参与 max → 改 `other=-inf`（L1.11）。 - **三分支输出互换/颠倒**：z 平面 cat 顺序与 conv 权重 c2 维不对应（L1.12 plane0=mean / plane1=max）。 - 证伪：BPR=128 行块翻倍 -1.4%；mask"
+   }
+  ],
+  "key_facts": [
+   "**L1.2 → 全 vector 路径禁 `tl.dot`**：门控 conv C_in=2、C_out=1，用 Cube 16×16 阵列浪费 15/16；",
+   "L1.10 / L1.11 / L1.12 在本算子均有实测实锤（store 行内仿射 / max `other=-inf` / z 平面 plane0=mean、plane1=max）。",
+   "每分支 (D1,D2,R,S,S1) 参数化：ch=(C,H,W,1,W)、cw=(C,W,H,W,HW)、hw=(H,W,C,HW,W)。",
+   "K=kernel_size ∈{3,5,7} 由 `tl.constexpr` 特化，单一架构覆盖全部 case（无 host 门控分派）。",
+   "IR 证据：`last_pass.mlir` 中 `scf.for` 标量循环 + `ExtractedLoadOrStore` + `DiscreteMemAccess`，",
+   "修法落点两处（rowreduce / creduce），合计 **+13.0%**。",
+   "**方法论**：Phase 4 常规点耗尽后 dump IR 搜 `DiscreteMemAccess`——凡 dst 含 `//` `%` 跨行跳跃的",
+   "`total < 16`（欠并行）时 `TG = min(2k, max(2, cdiv(40, total)))` 自适应分组："
+  ],
+  "implementation": {
+   "snippet": "```python\n# ❌ dst 含整除/取模，跨行跳跃非仿射 → IR 判 DiscreteMemAccess → scf.for 逐元素标量 store\ndst = (rows // H + PAD) * D2P + (rows % H + PAD)\ntl.store(zp_ptr + dst, val)                       # 每迭代 1 float + 4 次 wait/set_flag\n# ✅ 重构 program=(n, c-block) 逐 c 归约（RPB=2 行 static 展开），dst 行内仿射连续\ndst = (c + PAD) * D2P + hv + PAD                  # c 为 static_range 循环变量\ntl.store(zp_ptr + dst, val)                       # 1D 向量 store\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/dual_branch_attention__triplet_attention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

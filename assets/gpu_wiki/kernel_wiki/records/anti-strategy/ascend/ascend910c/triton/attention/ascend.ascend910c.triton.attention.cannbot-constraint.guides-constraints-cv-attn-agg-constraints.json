@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-constraint.guides-constraints-cv-attn-agg-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-constraints-cv-attn-agg-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-constraint",
+   "compute-composite",
+   "compute-neighborhood-convolution",
+   "compute-normalization",
+   "design",
+   "guides-constraints-cv-attn-agg-constraints",
+   "precision"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'cv_attn_agg 类算子设计约束（CV-Attn-聚合分发）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): cv_attn_agg 类算子设计约束（CV-Attn-聚合分发）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "CV 空间/通道特征经变换聚合（卷积/通道扩展/spatial shift/mean）→ 轻量 attention 分发（逐通道/逐分支/softmax-over-hw）→ 聚合回空间的算子类别：判别特征、聚合-分发结构轴与形态补三问、通用经验 C1~C8（Layer 1 = C1/C2/C3/C6/C7 载入 precheck）与精度闸门、Phase 4 优化点清单与症状驱动陷阱表。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (cv_attn_agg 类算子设计约束（CV-Attn-聚合分发）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "CV 空间/通道特征经变换聚合（卷积/通道扩展/spatial shift/mean）→ 轻量 attention 分发（逐通道/逐分支/softmax-over-hw）→ 聚合回空间的算子类别：判别特征、聚合-分发结构轴与形态补三问、通用经验 C1~C8（Layer 1 = C1/C2/C3/C6/C7 载入 precheck）与精度闸门、Phase 4 优化点清单与症状驱动陷阱表。 **C1 ★★ 〔L1〕必须 低精度中间量在每个舍入点用 RNE 位运算复刻，禁止 `.to(dtype).to(fp32)` round-trip** **Why（59 实锤）**：`triton-ascend` 编译器把 `.to(dt).to(fp32)` 当 no-op 消掉；fp16 用硬件原生乘 MER 方差放大、bf16 原生乘超阈 3 倍；改 RNE 位运算后 38/50 → 50/50。 **How to apply:** bf16：`(u + 0x7FFF + ((u >> 16) & 1)) & 0xFFFF0000`；fp16：13-bit 尾数 RNE + 指数 rebias + FTZ/inf 处理，大 tile",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: CV 空间/通道特征经变换聚合（卷积/通道扩展/spatial shift/mean）→ 轻量 attention 分发（逐通道/逐分支/softmax-over-hw）→ 聚合回空间的算子类别：判别特征、聚合-分发结构轴与形态补三问、通用经验 C1~C8（Layer 1 = C1/C2/C3/C6/C7 载入 precheck）与精度闸门、Phase 4 优化点清单与症状驱动陷阱表。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（`GC-1`~`GC-15`）； 同属 attention 家族：attention 主链约束（KV 分块、online softmax）继承 flash_attention_constraints card，投影/GEMM 段约束继承 mha_constraints card（L1.11/L1.12",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: CV 空间/通道特征经变换聚合（卷积/通道扩展/spatial shift/mean）→ 轻量 attention 分发（逐通道/逐分支/softmax-over-hw）→ 聚合回空间的算子类别：判别特征、聚合-分发结构轴与形态补三问、通用经验 C1~C8（Layer 1 = C1/C2/C3/C6/C7 载入 precheck）与精度闸门、Phase 4 优化点清单与症状驱动陷阱表。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/cv_attn_agg_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

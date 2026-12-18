@@ -1,0 +1,40 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-macro-mix-matmul",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.mix_matmul",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.set_ffts_base_addr %arg0\nhivm.hir.mix_matmul {post_vector_func = \"bishengir_gen_vector_epilogue_func\"}\n  ins(%arg1, %arg2 :\n      memref<1024x1024xf16, #hivm.address_space<gm>>, memref<1024x1024xf16, #hivm.address_space<gm>>)\n  post_vector_func_ins(%arg3 : memref<1024x1024xf16, #hivm.address_space<gm>>)\n  workspace_ins(%arg4 : memref<1024x1024xf16, #hivm.address_space<gm>>)\n  outs(%arg5 : memref<1024x1024xf16, #hivm.address_space<gm>>)\n  block_sizes(%c128_i64, %c256_i64, %c256_i64 : i64, i64, i64)\n  process_sizes(%c128_i64, %c256_i64, %c64_i64 : i64, i64, i64)\n  swizzle_offset = %c1_i64 : i64"
+  ],
+  "semantics": "hivm.hir.mix_matmul 操作语义：GM→GM 矩阵乘 + tile 级 Vector 后处理融合（post_vector_func），支持 workspace 缓冲区与通信参数（AllReduce 等），避免 Cube 结果回 GM 再读出的额外开销。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 宏操作 MixMatmul（hivm.hir.mix_matmul）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_mix_matmul"
+   }
+  ]
+ }
+}

@@ -1,0 +1,150 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-design-fused-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-design-fused-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-indexing",
+   "compute-normalization",
+   "design",
+   "guides-operator-design-fused-ops"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 融合算子综合"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 融合算子综合",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend 多算子融合组合总览：GEMM+Activation、QKV+Norm+RoPE、Flash Attention、MoE Scatter+GEMM 等 8 种融合模式。"
+  },
+  "title": "融合算子综合",
+  "summary": "Triton Ascend 多算子融合组合总览：GEMM+Activation、QKV+Norm+RoPE、Flash Attention、MoE Scatter+GEMM 等 8 种融合模式。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "融合的核心目标：消除中间 tensor 的 HBM 读写。每个融合组合一次性在 kernel 内完成多步计算。"
+   },
+   {
+    "heading": "融合组合速查",
+    "anchor": "item",
+    "gist": "| 融合 | 场景 | 提升 | | **Fusion-1** Linear+GELU/SiLU | FFN 第一层 | 30% | | **Fusion-2** Linear+RMSNorm+RoPE | Attention QKV 投影 | 45% | | **Fusion-3** Skip+LayerNorm | Transformer 残差块 | 30% | | **Fusion-4** RMSNorm+Quantization | 量化推理归一化 | 50% | | **Fusion-5** Flash"
+   },
+   {
+    "heading": "GEMM + Activation (Fusion-1)",
+    "anchor": "gemm-activation-fusion-1",
+    "gist": "- 激活在 L0C 寄存器上操作，无额外 HBM 读写 - `dl.async_task` 分离 Cube/Vector 调度"
+   },
+   {
+    "heading": "QKV + Norm + RoPE (Fusion-2)",
+    "anchor": "qkv-norm-rope-fusion-2",
+    "gist": "- 三合一单 kernel，消除 3 次 HBM 写 - 向量化 cos/sin 旋转"
+   },
+   {
+    "heading": "Flash Attention (Fusion-5)",
+    "anchor": "flash-attention-fusion-5",
+    "gist": "- Online softmax 维护 running max/sum，O(S) 内存"
+   },
+   {
+    "heading": "MoE Scatter + GEMM (Fusion-6)",
+    "anchor": "moe-scatter-gemm-fusion-6",
+    "gist": "- Binned dispatch 减少随机 scatter"
+   }
+  ],
+  "key_facts": [
+   "激活在 L0C 寄存器上操作，无额外 HBM 读写",
+   "`dl.async_task` 分离 Cube/Vector 调度",
+   "三合一单 kernel，消除 3 次 HBM 写",
+   "向量化 cos/sin 旋转",
+   "Online softmax 维护 running max/sum，O(S) 内存",
+   "Binned dispatch 减少随机 scatter"
+  ],
+  "implementation": {
+   "snippet": "```python\nGEMM (Cube) → [L0C 寄存器] → GELU/SiLU (Vector) → Store\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/fused_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,153 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-compile-error-debug",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-compile-error-debug|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "debugging",
+   "guides-workflows-compile-error-debug",
+   "implementation-debugging"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 编译错误排查（MLIRCompileError）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 编译错误排查（MLIRCompileError）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "编译错误分阶段定位法（dump 文件判定）、TTIR/TTAdapter IR 识读要点、十大常见编译错误的报错-原因-修复三元组与 bishengir-compile 手动编译命令。"
+  },
+  "title": "编译错误排查（MLIRCompileError）",
+  "summary": "编译错误分阶段定位法（dump 文件判定）、TTIR/TTAdapter IR 识读要点、十大常见编译错误的报错-原因-修复三元组与 bishengir-compile 手动编译命令。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "最常见编译错误是 `MLIRCompileError`，多发生在 TTIR → TTAdapter 转换阶段。"
+   },
+   {
+    "heading": "分阶段定位法",
+    "anchor": "item",
+    "gist": "检查 `~/.triton/dump/`： | 文件状态 | 失败阶段 | 下一步 | | 无 `kernel.ttir.mlir` | Python Kernel → TTIR | 检查 kernel 语法 | | 有 ttir 无 ttadapter | TTIR → TTAdapter | 检查操作是否受 NPU 支持 | | 有 ttadapter | TTAdapter → 二进制 | `MLIR_ENABLE_DUMP=1` 定位失败 Pass | 查看 Pass 详情：`MLIR_ENABLE_DUM"
+   },
+   {
+    "heading": "IR 识读要点",
+    "anchor": "ir",
+    "gist": "- **TTIR**（平台无关）：`tt.func` kernel 定义、`tt.get_program_id`、`tt.make_range`、`tt.load`/`tt.store`、`arith.*`。 - **TTAdapter IR**（面向 Ascend）：`memref.alloc`（UB buffer，过大即 UB 溢出）、`memref.copy`（MTE2/MTE3 搬运）、`linalg.fill`、`scf.if`、`bufferization.*`。检查是否存在纯 scalar 搬运/计算"
+   },
+   {
+    "heading": "十大常见编译错误",
+    "anchor": "item",
+    "gist": "| # | 报错信息 | 原因 | 修复 | | 1 | `ub overflow, requires 3072256 bits while 1572864 bits available!` | 单核数据量超 UB（A2/A3 192KB=1572864 bits；910_95 256KB） | 减小 BLOCK_SIZE / 核内 Tiling；关 multibuffer；int8 占 2 倍空间；double buffer 时总和 ≤96KB | | 2 | `coreDim=524288 can't be g"
+   },
+   {
+    "heading": "UB 规划失败：对照归约宽度与列步长",
+    "anchor": "ub",
+    "gist": "若同一内核在较窄输入上报 `ub overflow`，较宽输入却通过，先固定 dtype、归约宽度和 tile，每次只改变一个输入的列步长，再比较同一 PlanMemory 阶段的 IR。记录失败时的申请量与预算；编译通过的组合还要同步设备并核对精度。 在 Ascend 910B3 的 [Indexed RMSNorm 实现](https://github.com/argtarg/mojo_opset/blob/76fa08914d8faf45bb9c6f1a18e777d8c520b536/mojo_opset/"
+   },
+   {
+    "heading": "Python 层错误与 IR 手动分析",
+    "anchor": "python-ir",
+    "gist": "调用栈指向 Triton-Ascend Python 层时，在源文件插 `import pdb; pdb.set_trace()` 交互调试（`l`/`p`/`n`/`s`/`c`）。 IR 手动分析流程：dump IR → 查 TTIR（kernel/操作/形状类型）→ 查 TTAdapter（memref.alloc 大小、不支持的操作、搬运合理性）→ bishengir-compile 手动编译 → 对比 HIVM IR 确认操作映射为 SIMD 指令。"
+   },
+   {
+    "heading": "要点",
+    "anchor": "item",
+    "gist": "1. UB 溢出最常见，优先查 BLOCK_SIZE/Tiling；coreDim 超限次之。 2. `MLIR_ENABLE_DUMP` 是定位 Pass 失败首选，90% 编译问题可由此定位。 3. `TRITON_ENABLE_LLVM_DEBUG` 仅怀疑 LLVM 后端 bug 时用，日志量极大。 4. dump 未生成 → 缓存命中，`TRITON_DISABLE_CACHE=1` 或清缓存。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - debugging card"
+   }
+  ],
+  "key_facts": [
+   "**TTIR**（平台无关）：`tt.func` kernel 定义、`tt.get_program_id`、`tt.make_range`、`tt.load`/`tt.store`、`arith.*`。",
+   "**TTAdapter IR**（面向 Ascend）：`memref.alloc`（UB buffer，过大即 UB 溢出）、`memref.copy`（MTE2/MTE3 搬运）、`linalg.fill`、`scf.if`、`bufferization.*`。检查是否存在纯 scalar 搬运/计算。"
+  ],
+  "implementation": {
+   "snippet": "```bash\nexport TRITON_DEBUG=1\nexport TRITON_DISABLE_CACHE=1   # 必须，否则缓存命中不生成 dump\npython your_program.py\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/compile_error_debug.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

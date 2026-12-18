@@ -1,0 +1,136 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-triton-compile-options",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-triton-compile-options|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-triton-compile-options",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 编译选项与环境变量（NPUOptions 全集）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 编译选项与环境变量（NPUOptions 全集）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "NPUOptions 全字段表（基础/线程/编译模式/Ascend 特定/精度/内存/CV 流水线/向量化/SIMT）、compile_mode 三值语义、SIMT 优化位掩码解析、环境变量参考与常用配置组合。"
+  },
+  "title": "Triton-Ascend 编译选项与环境变量（NPUOptions 全集）",
+  "summary": "NPUOptions 全字段表（基础/线程/编译模式/Ascend 特定/精度/内存/CV 流水线/向量化/SIMT）、compile_mode 三值语义、SIMT 优化位掩码解析、环境变量参考与常用配置组合。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Python 侧 `NPUOptions` 字段经 `triton.Config(...)` / autotune / `triton.compile(options={...})` 传入，最终映射为 bishengir-compile 命令行参数（映射结果见 linalg_to_binary card；BiShengIR 内部 pipeline 选项见 pipeline_options card）。"
+   },
+   {
+    "heading": "NPUOptions 字段全集",
+    "anchor": "npuoptions",
+    "gist": "基础：`debug`(False，调试输出)、`sanitize_overflow`(True，溢出检查)、`llvm_version`(15)、`kernel_name`(\"triton_\"，名称前缀)、`arch`(\"\"，自动填充)。 线程与并行： | 选项 | 默认 | 语义 | | `cluster_dims` | (1,1,1) | 集群维度 | | `num_warps` | 4 | warp 数；SIMD 下影响 HFusion 向量化策略，SIMT 下控制线程数（4/8/16） | | `num_c"
+   },
+   {
+    "heading": "SIMT 优化位掩码（enable_bishengir_simt_optimization）",
+    "anchor": "simt-enable-bishengir-simt-optimization",
+    "gist": "整数十进制按位解析（`getPassColumnDigit`），默认 `900101`： | 位 | Pass | 默认位值 | | 个位 | `decompose-reduction` | 1（启用） | | 十位 | `optimize-layouts` | 0 | | 百位 | `convert-triton-gpu-to-llvm` | 1 | | 千位 | `reduce-op` | 0 | | 万位 | `optimize-loads` | 0 | | 十万位 | `loop-restructure-a"
+   },
+   {
+    "heading": "环境变量",
+    "anchor": "item",
+    "gist": "| 类别 | 变量（默认 → 语义） | | 调试 | `TRITON_DEBUG`(0→1 调试输出)、`MLIR_ENABLE_DUMP`(0/1/kernelName dump MLIR)、`LLVM_IR_ENABLE_DUMP`、`TRITON_KERNEL_DUMP`(1=dump 各阶段 IR)、`TRITON_DUMP_DIR`、`MLIR_ENABLE_REMARK`、`USE_IR_LOC`(IR 带位置)、`TRITON_FRONT_END_DEBUGGING`(保留完整 traceback)"
+   },
+   {
+    "heading": "常用配置组合",
+    "anchor": "item",
+    "gist": "`compile_mode` 是最关键选项（决定整条路径）；SIMT 位掩码需谨慎（错误组合可能编译失败）；部分选项仅特定平台生效；推荐用 autotune 搜索组合。"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n# SIMT 纯线程\ntriton.Config({\"BLOCK_SIZE\": 1024}, compile_mode=\"simt_only\", num_warps=8,\n              enable_bishengir_simt_optimization=900101)\n# 混合路径\ntriton.Config({\"BLOCK_SIZE\": 1024}, compile_mode=\"unstructured_in_simt\", add_auto_scheduling=True)\n# CV 流水线（matmul）\ntriton.Config({\"BLOCK_M\": 128, \"BLOCK_N\": 128, \"BLOCK_K\": 64}, num_stages=2,\n              multibuffer=True, enable_hivm_auto_cv_balance=True, sync_solver=True)\n# AutoBlockify（需 os.environ[\"TRITON_ALL_BLOCKS_PARALLEL\"] = \"1\"）\ntriton.Config({\"BLOCK_SIZE\": 1024}, auto_blockify_size=4)\n# 调试\nos.environ.update(TRITON_KERNEL_DUMP=\"1\", MLIR_ENABLE_DUMP=\"1\", TRITON_ALWAYS_COMPILE=\"1\")\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/triton_compile_options.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

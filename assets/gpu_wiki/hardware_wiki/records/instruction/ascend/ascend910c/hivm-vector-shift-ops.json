@@ -1,0 +1,45 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-shift-ops",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.vshl",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "%r = hivm.hir.vshl ins(%x, %n : tensor<16xi32>, i32) outs(%dst : tensor<16xi32>) -> tensor<16xi32>\n%r = hivm.hir.vshr ins(%x, %n : tensor<16xi32>, i32) outs(%dst : tensor<16xi32>)\n                   round = true -> tensor<16xi32>"
+  ],
+  "semantics": "hivm.hir.vshl 与 hivm.hir.vshr 移位操作语义：仅整数 I16/I32/I64、移位量为统一标量、vshr 的 round 属性（四舍五入算术右移）、arith.shli/shrsi 降级。",
+  "constraints": [
+   "`round = true`：四舍五入算术右移，`dst ≈ (src + (1 << (shift-1))) >> shift`，等价于除以 2^shift 后四舍五入，常用于定点量化回缩。",
+   "`round = false`：普通算术右移（符号位扩展）。",
+   "移位量必须标量；若需要逐元素不同移位量，硬件不直接支持，需展开为乘除或多路选择。",
+   "仅整数类型；浮点缩放应使用 `hir.vmul`（vector_binary_ops card）乘 2 的幂。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 移位运算（hivm.hir.vshl / hivm.hir.vshr）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_shift_ops"
+   }
+  ]
+ }
+}

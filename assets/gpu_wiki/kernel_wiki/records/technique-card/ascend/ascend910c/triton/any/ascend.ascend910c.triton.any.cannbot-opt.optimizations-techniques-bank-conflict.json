@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-techniques-bank-conflict",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-techniques-bank-conflict|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "ascend",
+   "cannbot-optimization",
+   "data_movement",
+   "memory",
+   "optimization",
+   "optimizations-techniques-bank-conflict",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Bank Conflict 消除",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend Bank Conflict 诊断与消除：对角线遍历、Padding 对齐与 L2 Cache 局部性优化。"
+  },
+  "technique": "Bank Conflict 消除",
+  "what": "Triton Ascend Bank Conflict 诊断与消除：对角线遍历、Padding 对齐与 L2 Cache 局部性优化。 — Bank Conflict 发生在多个 AI Core 同时访问同一 bank 的 L2/UB 时，导致访存串行化。大矩阵（M,N≥512）场景下性能损失可达 25-35%。",
+  "when": "Optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "`aiv_mte2_time` 远高于理论值（>2×）",
+   "M,N 越大性能退化越严重",
+   "Profiling 显示大量 MTE2 停顿"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 对角线 PID 映射\nnum_pid_m = tl.cdiv(M, BLOCK_M)\nnum_pid_n = tl.cdiv(N, BLOCK_N)\ngroup_id = pid // (GROUP_SIZE * num_pid_n)\npid_m = group_id * GROUP_SIZE + (pid % GROUP_SIZE)\npid_n = (pid % (GROUP_SIZE * num_pid_n)) // GROUP_SIZE\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/bank_conflict.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

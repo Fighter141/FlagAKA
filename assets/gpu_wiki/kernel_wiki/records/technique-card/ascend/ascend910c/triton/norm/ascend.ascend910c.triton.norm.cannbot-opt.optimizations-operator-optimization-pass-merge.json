@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-opt.optimizations-operator-optimization-pass-merge",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|optimizations-operator-optimization-pass-merge|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "compute-normalization",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-pass-merge",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 减少遍历优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "减少数据遍历次数是 Triton 性能优化的核心手段。"
+  },
+  "technique": "减少遍历优化",
+  "what": "减少数据遍历次数是 Triton 性能优化的核心手段。 — - **适用条件**：多次遍历相同数据计算不同统计量 - **命中条件**：可通过自适应 `BLOCK_SIZE` 消除循环，或可合并多次遍历",
+  "when": "- **适用条件**：多次遍历相同数据计算不同统计量 - **命中条件**：可通过自适应 `BLOCK_SIZE` 消除循环，或可合并多次遍历",
+  "caveats": [
+   "**适用条件**：多次遍历相同数据计算不同统计量",
+   "**命中条件**：可通过自适应 `BLOCK_SIZE` 消除循环，或可合并多次遍历",
+   "**即使当前固定 BLOCK_SIZE 已 ≥ N，也必须执行此调整**：固定 BLOCK_SIZE 在 N 较小时会产生大量无效 mask 计算，浪费 Vector 周期",
+   "若 `BLOCK_SIZE=1024` 而 `N=64` 时，`tl.arange(0, 1024)` 会产生 960 个无效 mask 位置"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 根据实际维度 N 自适应计算最小覆盖 BLOCK_SIZE\nBLOCK_SIZE = triton.next_power_of_2(N)  # 或 1 << (N - 1).bit_length()\n\n# UB 安全检查（以 float32 为例）\nmax_elements = 192 * 1024 // dtype_size // (input + output + 中间变量峰值)\nif BLOCK_SIZE > max_elements:\n# UB 溢出，回退到 Pass 合并\n    use_pass_merge = True\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/pass_merge.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

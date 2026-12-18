@@ -7,33 +7,52 @@
   "vendor": "cambricon",
   "arch": "mlu590",
   "product": "mlu590",
-  "sm_arch": null,
-  "compute_capability": null
+  "compute_capability": null,
+  "sm_arch": "bang"
  },
  "facts": {
-  "summary": "Cambricon MLU590 accelerator featuring multi-Cluster IPU cores and explicit on-chip NRAM/WRAM scratchpads queried via BangUtils.",
+  "summary": "Cambricon MLU590 SIMD accelerator featuring multi-Cluster IPU cores with explicit on-chip Neuron RAM (NRAM) and Weight RAM (WRAM) queried dynamically via BangUtils.",
   "peak_compute": [],
   "memory": {
+   "capacity_gb": null,
+   "kind": "HBM + On-Chip Per-Core NRAM & WRAM + Per-Cluster SRAM",
+   "bandwidth_tb_s": null,
+   "bus_width_bits": null,
+   "l2_cache_mb": null,
+   "scratchpad_query_api": "triton.backends.mlu.driver.BangUtils (MAX_NRAM_SIZE)",
    "provenance": "architecture-analysis"
   },
   "compute_units": {
+   "torch_device_namespace": "mlu",
+   "torch_extension": "torch_mlu",
+   "dispatch_keys": [
+    "PrivateUse1",
+    "AutogradPrivateUse1"
+   ],
+   "core_query_api": "TOTAL_CORE_NUM, TOTAL_CLUSTER_NUM, MAX_GRID_SIZE_X/Y/Z",
+   "fp64_supported": false,
    "provenance": "architecture-analysis"
   },
   "unavailable": {
-   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+   "peak_compute": "Query active MLU590 SKU configuration via cnmon and vendor datasheet rather than hardcoding peak TFLOPS.",
+   "capacity_gb": "Query total HBM capacity at runtime via cnmon or torch.mlu.get_device_properties.",
+   "bandwidth_tb_s": "Measure sustained HBM bandwidth on the target MLU590 card.",
+   "bus_width_bits": "Not exposed by BangUtils runtime queries.",
+   "l2_cache_mb": "Query via cnmon / torch.mlu.get_device_properties."
   },
   "usage_notes": [
-   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+   "Size per-program Triton tiles dynamically against MAX_NRAM_SIZE and clamp launch grid dimensions to MAX_GRID_SIZE_X/Y/Z and TOTAL_CORE_NUM multiples."
   ]
  },
  "provenance": {
   "evidence_class": "architecture-analysis",
   "sources": [
    {
-    "title": "mlu590 backend specification",
+    "title": "FlagOS-OP mlu590 device profile & FlagGems _cambricon BangUtils",
     "kind": "third-party-analysis",
-    "ref": "FlagOS-OP/configs/devices/mlu590.yaml & FlagGems/_cambricon"
+    "ref": "FlagGems/src/flag_gems/runtime/backend/_cambricon/utils"
    }
-  ]
+  ],
+  "last_verified": "2026-12-16"
  }
 }

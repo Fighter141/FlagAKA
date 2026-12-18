@@ -7,33 +7,48 @@
   "vendor": "ppu",
   "arch": "zwm890p",
   "product": "zwm890p",
-  "sm_arch": null,
-  "compute_capability": null
+  "compute_capability": "8.9-sail-compat",
+  "sm_arch": "zwm890p"
  },
  "facts": {
-  "summary": "T-Head Zhenwu M890P PPU accelerator supported across ATREX PPU kernels and SAIL CUDA-compatible Triton toolchain.",
+  "summary": "Alibaba T-Head Zhenwu M890P PPU accelerator supported across ATREX PPU reference kernels and the SAIL CUDA-compatible Triton/TLE toolchain.",
   "peak_compute": [],
   "memory": {
+   "capacity_gb": null,
+   "kind": "HBM",
+   "bandwidth_tb_s": null,
+   "bus_width_bits": null,
+   "l2_cache_mb": null,
    "provenance": "architecture-analysis"
   },
   "compute_units": {
+   "torch_device_namespace": "cuda",
+   "runtime_stack": "SAIL (PPU_SDK=1, GEMS_VENDOR=thead)",
+   "tle_supported": true,
+   "fp64_supported": true,
+   "fp8_supported": true,
    "provenance": "architecture-analysis"
   },
   "unavailable": {
-   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+   "peak_compute": "Query ZWM890P SKU clocks via ppu-smi or measure back-to-back GEMM microbenchmark.",
+   "capacity_gb": "Query at runtime via ppu-smi or torch.cuda.get_device_properties(0).total_memory.",
+   "bandwidth_tb_s": "Measure sustained HBM bandwidth via SAIL event timing.",
+   "bus_width_bits": "Not published in public ATREX kernel repository.",
+   "l2_cache_mb": "Query at runtime via torch.cuda.get_device_properties(0).L2_cache_size."
   },
   "usage_notes": [
-   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+   "Reference Triton/SAIL operator implementations for ZWM890P live in alibaba-atrex-kernels/src/ppu."
   ]
  },
  "provenance": {
   "evidence_class": "architecture-analysis",
   "sources": [
    {
-    "title": "zwm890p backend specification",
+    "title": "alibaba-atrex-kernels PPU reference corpus & AKA hardware_identity",
     "kind": "third-party-analysis",
-    "ref": "alibaba-atrex-kernels/src/ppu & AKA hardware_identity.py"
+    "ref": "alibaba-atrex-kernels/src/ppu"
    }
-  ]
+  ],
+  "last_verified": "2026-12-16"
  }
 }

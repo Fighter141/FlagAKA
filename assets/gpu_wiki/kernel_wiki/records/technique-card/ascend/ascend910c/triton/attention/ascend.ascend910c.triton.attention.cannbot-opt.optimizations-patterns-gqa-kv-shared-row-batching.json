@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-opt.optimizations-patterns-gqa-kv-shared-row-batching",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|optimizations-patterns-gqa-kv-shared-row-batching|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-optimization",
+   "optimization",
+   "optimizations-patterns-gqa-kv-shared-row-batching",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton attention kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): GQA/MQA KV 共享行批处理",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "把共享同一 KV head 的独立 query 行批入同一 program，使只读 K/V tile 每份只加载一次。"
+  },
+  "technique": "GQA/MQA KV 共享行批处理",
+  "what": "把共享同一 KV head 的独立 query 行批入同一 program，使只读 K/V tile 每份只加载一次。 — Batch independent query-row computations that share one KV head into the same program, so each read-only K or V tile is loaded once while every row keeps its own scores, normalization state, accumulator, and output. In attention this can be decode row folding",
+  "when": "Your operator is GQA/MQA attention: `N_q` query heads share `N_kv` KV heads with group size `G = N_q / N_kv > 1` (Q is `[B, S, N_q, D]`, K/V are `[B, S_kv, N_kv, D]`), and the kernel runs one program per query head (or per query position and query head). The `",
+  "caveats": [
+   "**Decode fold**: decode or other small-`S` shapes, where query positions and",
+   "**Separate-stage grouping**: QK, normalization, and PV are already separate",
+   "Prefill or large `S` in one online-softmax kernel: at a fixed row budget, folding may not reduce K/V reads, and multiple live max/sum/accumulator states can force a narrower key tile and more serialized recurrence iterations. Prefer the ordinary per-query-head kernel or the separate-stage variant below.",
+   "`G == 1` (MHA) with `S * GT < 16`: padded rows waste most of the dot."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nhead_kv = (pid % N_q) // G    # G sibling programs share this KV head\nk = tl.load(K + head_kv * skh + kv_offs[:, None] * sks + d_offs[None, :])\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/gqa_kv_shared_row_batching.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

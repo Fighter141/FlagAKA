@@ -1,0 +1,182 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-doc.guides-operator-playbooks-matrix-compute-ffn",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|guides-operator-playbooks-matrix-compute-ffn|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-elementwise-activation",
+   "compute-quantization",
+   "guides-operator-playbooks-matrix-compute-ffn",
+   "implementation",
+   "mixture_of_experts",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton moe reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FFN（Feed-Forward Network）两级 GEMM 算子实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FFN（Feed-Forward Network）两级 GEMM 算子实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: matrix_compute。out = act(x@W1+b1)@W2+b2，含标准 fp16/bf16、门控激活(geglu/swiglu/reglu)、int8 量化、MoE expert 四类路径。"
+  },
+  "title": "FFN（Feed-Forward Network）两级 GEMM 算子实现手册",
+  "summary": "算子类别: matrix_compute。out = act(x@W1+b1)@W2+b2，含标准 fp16/bf16、门控激活(geglu/swiglu/reglu)、int8 量化、MoE expert 四类路径。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 matrix_compute_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§8 FFN 算子（feed-forward-network）",
+    "anchor": "8-ffn-feed-forward-network",
+    "gist": "**算子类别**: `matrix_compute`（两级 GEMM + 非线性激活） **典型特征**: `out[M,N2] = act(x[M,K1]@W1[K1,N1]+b1)@W2[K2,N2]+b2`。53 case 覆盖： - 标准路径（fp16/bf16，inner_precise=1）：K2 = N1，h 以 x.dtype 物化 - 门控激活（geglu/swiglu/reglu）：K2 = N1//2，h = act(gate)*up - int8 量化（scale/offset/deq_sc"
+   },
+   {
+    "heading": "L1.1 ★★★ npu_ffn 门控拆分方向 = up 在前",
+    "anchor": "l1-1-npu-ffn-up",
+    "gist": "- **必须** gate = W1 后半列 `[K2:2K2]`，up = W1 前半列 `[0:K2]`，`h = act(gate)*up`。 - 与 docstring `gate, up = x.chunk(2)`（gate 在前）**相反**。纯 torch 链 gate-first 对 geglu 有 18.3% 违规，up-first 后 0%。 - reglu 两种方向都过（relu 语义下差异被容差吸收），但为一致统一用 up-first。 - **Why**: npu_ffn 实证口径；bia"
+   },
+   {
+    "heading": "L1.2 ★★★ int8 量化数值链（与 docstring 完全不同，必须按此链）",
+    "anchor": "l1-2-int8-docstring",
+    "gist": "- dequant：`out1_fp = acc.to(f32) * deq1.to(f32)`（**fp32 乘积**，非 bf16 乘积） - deq1 重映射：`c_idx = (n//DEQ_BLOCK)*DEQ_BLOCK + (n%256)`，`DEQ_BLOCK = 768 if N1==8192 else 256` - activation 在 fp32：fastgelu 常数 **1.702**（`x/(1+exp(-1.702x))`）、silu=`x/(1+exp(-x))` - requan"
+   },
+   {
+    "heading": "L1.3 两段 GEMM 结构（禁止单 kernel 融合）",
+    "anchor": "l1-3-gemm-kernel",
+    "gist": "- activation 非线性阻止两级 GEMM 按 K 融合；隐藏维最大 16384 无法驻留 UB(192KB)，必须物化 h 到 HBM。 - hidden kernel（GEMM1 + 激活）+ output kernel（GEMM2）两段；h 以 x.dtype(fp16/bf16) 物化（inner_precise=1）。"
+   },
+   {
+    "heading": "L1.4 910B2 基线 tiling（激进改动实测回退）",
+    "anchor": "l1-4-910b2-tiling",
+    "gist": "- 标准非门控：**BM=64, BN=256, BK=128**（acc[64,256]fp32=64KB，UB 160KB） - 门控：BM=32, BN=256, BK=64（双 acc [32,256]×2=64KB） - int8 量化：BM=64, BN=128, BK=256（epilogue dequant+activation+requant 临时缓冲多，BN=256 触发 UB overflow 2105344 bits） - ⛔ 已证伪：BM=128/BN=128/BK=64（小 M 反噬，1"
+   },
+   {
+    "heading": "L1.5 scale/offset 维度独立判定",
+    "anchor": "l1-5-scale-offset",
+    "gist": "- scale 可 [N] 或 [1]，offset 同理；**必须**分别判定（SCALE_PER_COL / OFFSET_PER_COL）。 - ⛔ per-column scale [8192] + scalar offset [1] 时若 offset 按列读 → 越界读垃圾 → 99.4% 违规。"
+   },
+   {
+    "heading": "L1.6 归约维 K-mask 必加（BK 升级后）",
+    "anchor": "l1-6-k-mask-bk",
+    "gist": "- 任何 load 都要带 `k_mask = offs_k < K`，尤其 BK 不是 K 因子时。 - ⛔ BK=128 时因全部 K 恰为 128 倍数而\"侥幸正确\"；BK 升 256 后 K=128 的 shape 立即越界读到下一行垃圾 → AccuracyError（matched_ratio=0）。 - 这是 GC-7（归约维 padding 显式排除）的硬要求，不是可选项；aligned 时全 true mask 开销 ~7% 仍划算。"
+   },
+   {
+    "heading": "§8.2 Layer 2: 算法骨架（首次生成就要写对）",
+    "anchor": "8-2-layer-2",
+    "gist": "1. **host 路径分派**（GC-14）：MoE(expert_tokens) → per-expert 标准两段；quant(scale/deq_scale1) → int8 两段；标准 → fp16/bf16 两段。 2. **hidden kernel**：1D grid + 核内交织；k 循环 native fp16/bf16/int8 dot + fp32/int32 acc；epilogue = matmul 输出按 op dtype 舍入 → bias → activation(fp32) →"
+   },
+   {
+    "heading": "§8.3 Layer 3: 关键技巧",
+    "anchor": "8-3-layer-3",
+    "gist": "- **load 重排序**（w1 先于 x 发射）微幅提升 +0.22%（掩盖 L1→L0 2D transpose 慢搬运）；全 kernel 应用后全量 ~+0.9%（2026-09-01 实测）。 - **shape 分派（host）**：BM 按 M 分派（M≥128→128 否则 64）；MoE 按 max_nt 分派（≥128→128 否则 64）。合计再 +5~9%。 - **int8 bias 顺序**：bias1/bias2 先加到 int32 acc 再 dequant（`(acc+bias)"
+   },
+   {
+    "heading": "§8.4 常见陷阱",
+    "anchor": "8-4",
+    "gist": "| 陷阱 | 原因 | 避免方法 | | 门控 gate-first | docstring 误导 | npu_ffn 实证 up-first (L1.1) | | int8 dequant bf16 乘积 | docstring 说 bf16 | fp32 乘积 + deq 重映射 (L1.2) | | requant fp32 / round-half-away | 直觉 | fp16 算术 + nearbyint RNE (L1.2) | | fastgelu 用 1.7 | docstring | 量化路径"
+   },
+   {
+    "heading": "§8.5 融合搜索基因经验（fusion-search，2026-09-01）",
+    "anchor": "8-5-fusion-search-2026-09-01",
+    "gist": "来源：`triton-optimizer-multi-agent` fusion-search 10 轮进化（基因池 G001–G026）。两段 GEMM 融合后（F1：hidden+output）核心瓶颈为 GEMM1/GEMM2 的 **HBM 重读流量（traffic）** 与 **激活 epilogue 的 UB 占用**，tiling 选择从\"固定 shape 经验\"进化为\"**逐 case 流量最小化 + 硬约束防护**\"。"
+   }
+  ],
+  "key_facts": [
+   "标准路径（fp16/bf16，inner_precise=1）：K2 = N1，h 以 x.dtype 物化",
+   "门控激活（geglu/swiglu/reglu）：K2 = N1//2，h = act(gate)*up",
+   "int8 量化（scale/offset/deq_scale）：int8 dot + int32 acc + 两级 dequant/requant",
+   "MoE 专家（expert_tokens Python list）：W1/W2 3D [E,K,N]，per-expert 复用标准两段",
+   "**必须** gate = W1 后半列 `[K2:2K2]`，up = W1 前半列 `[0:K2]`，`h = act(gate)*up`。",
+   "与 docstring `gate, up = x.chunk(2)`（gate 在前）**相反**。纯 torch 链 gate-first 对 geglu 有 18.3% 违规，up-first 后 0%。",
+   "reglu 两种方向都过（relu 语义下差异被容差吸收），但为一致统一用 up-first。",
+   "**Why**: npu_ffn 实证口径；bias 对应也要交换（gate 用 bias[K2+n]，up 用 bias[n]）。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/matrix_compute__ffn.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

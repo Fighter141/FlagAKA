@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-constraint.guides-constraints-global-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-constraints-global-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compilation",
+   "design",
+   "guides-constraints-global-constraints",
+   "implementation-masking",
+   "implementation-memory_management",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'Triton Ascend 全局设计约束' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton Ascend 全局设计约束",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "跨全部算子类别复用的 16 条设计期硬约束，覆盖并行配置、编译期常量化、精度提升、访存与平台限制；各类别约束卡只写本类别特有条款并链接引用本卡。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (Triton Ascend 全局设计约束) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "跨全部算子类别复用的 16 条设计期硬约束，覆盖并行配置、编译期常量化、精度提升、访存与平台限制；各类别约束卡只写本类别特有条款并链接引用本卡。 **必须** 运行时读取实际核数，elementwise / reduction 用 `num_vectorcore`， **禁止** 硬编码 `num_cores = 8` / `48` / `40`。 **必须** 在 `__init__` 中查询一次并缓存，**禁止** 在 `forward()` 中重复查询。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 跨全部算子类别复用的 16 条设计期硬约束，覆盖并行配置、编译期常量化、精度提升、访存与平台限制；各类别约束卡只写本类别特有条款并链接引用本卡。"
+  },
+  "observed": "本卡收敛原先散落在 13 个算子类别文件 `§1 通用经验` 中的跨类别重复条款。 每条约束在原始语料中至少被 2 个类别独立提出（括号内为命中的类别文件数）。 **引用方式**：类别约束卡与算子 playbook 卡引用本卡条款时写 `见 GC-N`（相对链接指向本卡对应锚点），不复制原文。 **编号纪律**：原语料中 `G1-G8` 被 `tensor-transform` / `index-computation` / `matrix-compute-merged` / `transformer-traini",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 跨全部算子类别复用的 16 条设计期硬约束，覆盖并行配置、编译期常量化、精度提升、访存与平台限制；各类别约束卡只写本类别特有条款并链接引用本卡。",
+  "implementation": {
+   "snippet": "```python\nimport torch_npu\nimport triton.runtime.driver as driver\n\ndevice = torch_npu.npu.current_device()\nproperties = driver.active.utils.get_device_properties(device)\nvectorcore_num = properties[\"num_vectorcore\"]\naicore_num = properties[\"num_aicore\"]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/global_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

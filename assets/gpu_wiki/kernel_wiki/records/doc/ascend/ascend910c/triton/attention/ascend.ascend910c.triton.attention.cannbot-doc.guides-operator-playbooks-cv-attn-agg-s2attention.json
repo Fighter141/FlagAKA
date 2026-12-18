@@ -1,0 +1,157 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-cv-attn-agg-s2attention",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-cv-attn-agg-s2attention|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "s2attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "compute-normalization",
+   "guides-operator-playbooks-cv-attn-agg-s2attention",
+   "implementation",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): S2Attention 算子（s2attention） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): S2Attention 算子（s2attention） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: 通道扩展-分支分发——通道先扩 3x（Linear C→3C）拆 3 分支做 spatial shift，mean 归约到 [B,C] 后经 MLP3+GeLU+softmax 逐通道加权，加权结果经 MLP2 聚合回空间。"
+  },
+  "title": "S2Attention 算子（s2attention） 实现手册",
+  "summary": "典型特征: 通道扩展-分支分发——通道先扩 3x（Linear C→3C）拆 3 分支做 spatial shift，mean 归约到 [B,C] 后经 MLP3+GeLU+softmax 逐通道加权，加权结果经 MLP2 聚合回空间。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../cv_attn_agg_constraints card， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§3.1 S2Attention 算子（s2attention）",
+    "anchor": "3-1-s2attention-s2attention",
+    "gist": "**算子类别**: `cv_attn_agg`　**典型特征**: 通道扩展-分支分发——通道先扩 3x（`Linear C→3C`）拆 3 分支做 spatial shift，`mean([B,C])` 归约后经 MLP3+GeLU→MLP4+softmax 逐通道加权，加权结果经 MLP2 聚合回空间（§0.2-(a)）。 **性能基准**: 50/50 精度通过，几何平均加速比 **2.2702x**（NPU4，2026-08-18，framework 3.1446ms / impl 1.3852ms；种子确"
+   },
+   {
+    "heading": "§3.1.1 Layer 1 设计约束（算子专属）",
+    "anchor": "3-1-1-layer-1",
+    "gist": "本算子逐条适用 ../cv_attn_agg_constraints card 的 C1~C8。算子级要点： - **C1 ★★ 低精度 RNE 位运算复刻**：fp16/bf16 中间量每处舍入点用 `_rne_lowp`/`_rne_fp16_fast` 位运算复刻；fp16 大 tile 用 4-op 变体避免标量降级（38/50 → 50/50）。 - **C2 ★ Kahan 补偿 mean**：`mean(xa, di"
+   },
+   {
+    "heading": "§3.1.2 Layer 2 算法骨架（8 kernel 纯 Triton 流水线）",
+    "anchor": "3-1-2-layer-2-8-kernel-triton",
+    "gist": "形态：`x[B,C,H,W]` → permute → MLP1(C→3C) → 3 分支 spatial shift → `mean([B,C])` → MLP3+GeLU → MLP4+softmax → apply → MLP2 → permute back。4 Linear + 2 permute + shift + mean/softmax/apply。**每个 kernel 单一职责、精度可控**："
+   },
+   {
+    "heading": "§3.1.3 Layer 3 关键技巧（可参考不可照抄）",
+    "anchor": "3-1-3-layer-3",
+    "gist": "- **T1 复用已验证多 kernel 流水线**（+50/50 精度基础）：同算子历史资产存在且经完整精度迭代修复时直接复用（0811 终版）——比从 0 重写稳。 - **T2 标杆种子确定性修复（crc32 + 偏移）**（49/50 → 50/50，可复现）：标杆 `torch.manual_seed(hash((channels, device, dtype)))` 中 `hash(torch.float16)` 是地址派生漂移；锁步改 `(zlib.crc32(repr(key).encode())"
+   },
+   {
+    "heading": "§3.1.4 性能基准 / 优化记录表（target 2.27x 下的主成本画像）",
+    "anchor": "3-1-4-target-2-27x",
+    "gist": "| Kernel | 占比 | 说明 | | `_gemm_bias_kernel` | **56%** | MLP1(C→3C) + MLP2(C→C)，发射 2 次 | | `_shift_kernel` | 11% | spatial shift 融合 | | `_permute_in/out_kernel` | 9.8%/7.9% | 两次 permute | | `_mean_kernel` | 7.6% | Kahan 归约 | | `_apply_kernel` | 6.9% | att × xa 三"
+   },
+   {
+    "heading": "§3.1.5 陷阱 / 证伪方向（省下你的时间）",
+    "anchor": "3-1-5",
+    "gist": "| 方向 | 结果 | 来源 | | 压缩 mlp3/mlp4/softmax | **没空间**（合计 <6%） | C4 | | apply 合并成单 dot | **不可行**（k=3 非矩阵乘形态） | C-Q1 | | mean 普通顺序累加 | **精度崩**（fp32 尘埃 ~2e-5 边界翻转） | C2 | | GeLU erf 精确式 | **偏差 4.7e-4**（NPU 是 tanh 近似） | C3 | | apply 用硬件原生乘 | **MER 方差放大**（NPU fp16 mul"
+   }
+  ],
+  "key_facts": [
+   "**C1 ★★ 低精度 RNE 位运算复刻**：fp16/bf16 中间量每处舍入点用 `_rne_lowp`/`_rne_fp16_fast` 位运算复刻；fp16 大 tile 用 4-op 变体避免标量降级（38/50 → 50/50）。",
+   "**C2 ★ Kahan 补偿 mean**：`mean(xa, dims=(1,2))` 用 Kahan，fp32 尘埃 2e-5 → 3e-8。",
+   "**C3 ★ tanh 近似 GeLU**：匹配 NPU F.gelu，非 erf 精确式（erf 偏差 4.7e-4）。",
+   "**C5 ★ 投影 GEMM 主成本**：tile 按 (M,N,K) 分档；fp32 大 tile 会 UB overflow，fp32 档用更小 BLOCK_K。",
+   "**C4 ★ 小聚合量 kernel（mlp3/4/softmax）别优化**（合计 <6%）。",
+   "**标杆种子**若用 `hash()` 必须先修（crc32+偏移，§2）。",
+   "**T1 复用已验证多 kernel 流水线**（+50/50 精度基础）：同算子历史资产存在且经完整精度迭代修复时直接复用（0811 终版）——比从 0 重写稳。",
+   "**T2 标杆种子确定性修复（crc32 + 偏移）**（49/50 → 50/50，可复现）：标杆 `torch.manual_seed(hash((channels, device, dtype)))` 中 `hash(torch.float16)` 是地址派生漂移；锁步改 `(zlib.crc32(repr(key).encode()) + 4)`，k=4 经预扫选定（case 5/23/42 余量最大）。"
+  ],
+  "implementation": {
+   "snippet": "```python\n_permute_in_kernel     # [B,C,H,W] → 布局变换（9.8%）\n_gemm_bias_kernel      # MLP1(C→3C) + MLP2(C→C)，发射 2 次（56%，主成本）\n_shift_kernel          # 3 分支 spatial shift 融合（11%）\n_mean_kernel           # mean(xa, dims=(1,2))，Kahan 归约（7.6%）\n_mlp3_gelu_kernel      # 聚合量 [B,C]（<0.3%）\n_mlp4_softmax_kernel   # 逐通道 softmax 加权（<0.3%）\n_apply_kernel          # att × xa 三分支加权求和（6.9%）\n_permute_out_kernel    # 还原空间布局（7.9%）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/cv_attn_agg__s2attention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

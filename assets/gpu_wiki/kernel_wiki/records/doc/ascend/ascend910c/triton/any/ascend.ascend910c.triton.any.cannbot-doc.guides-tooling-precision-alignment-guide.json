@@ -1,0 +1,177 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-tooling-precision-alignment-guide",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-tooling-precision-alignment-guide|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "debugging",
+   "guides-tooling-precision-alignment-guide",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton-Ascend 精度对齐调试完整案例 —— DynamicQuant"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton-Ascend 精度对齐调试完整案例 —— DynamicQuant",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "精度对齐调试的完整端到端案例（DynamicQuant）：从逐位比对到定位分叉点、复刻参考算术路径的完整方法。"
+  },
+  "title": "Triton-Ascend 精度对齐调试完整案例 —— DynamicQuant",
+  "summary": "精度对齐调试的完整端到端案例（DynamicQuant）：从逐位比对到定位分叉点、复刻参考算术路径的完整方法。",
+  "sections": [
+   {
+    "heading": "问题背景",
+    "anchor": "item",
+    "gist": "DynamicQuant 算子在 Ascend 910B1 上前期经历 22 轮迭代全部精度失败，典型特征： - 误差分布广泛，不是局部 shape 问题 - 误差量级极小（1-2 ULP），但在 int8 量化场景中经 round + clamp 放大后足以让 MARE 越界 - 逐个排查 `tl.max`、`tl.abs`、`nearbyint`、`clamp`、`变量除法` 均声称\"无偏差\" - 真正的凶手隐藏在最不起眼的常量除法 `scale = max_abs / 127.0` 中"
+   },
+   {
+    "heading": "核心根因",
+    "anchor": "item",
+    "gist": "**Triton-Ascend 编译器对 scalar 浮点除法和 vector 浮点除法走不同代码生成路径**： | 路径 | 触发条件 | 精度行为 | | Scalar | 标量变量直接运算；或 BLOCK_SIZE=1 被编译器优化回标量 | 与 torch `aclnnDiv` 存在 1-2 ULP 偏差 | | Vector | `tl.load(vector_offsets) / 127.0`，且 BLOCK_SIZE >= 2 | 与 torch `aclnnDiv` 完全一致 | **关键陷阱**"
+   },
+   {
+    "heading": "Stage 0：前置检查（排除低级错误）",
+    "anchor": "stage-0",
+    "gist": "在怀疑编译器之前，先确认以下基础项："
+   },
+   {
+    "heading": "Stage 1：端到端差异定位",
+    "anchor": "stage-1",
+    "gist": "先用最小 reproduction 找到差异最大的 case，缩小排查范围。 **判定**：若 diff 存在且原始输入值差异为 0（即差异纯由量化引入），则进入 Stage 2。"
+   },
+   {
+    "heading": "Stage 2：逐操作隔离微基准测试",
+    "anchor": "stage-2",
+    "gist": "将算子拆分为独立原子操作，每个操作写一个最小 Triton kernel，与 torch 一对一比对。 **检查清单（DynamicQuant 为例）**： | # | 操作 | Triton 代码 | Torch 参考 | 预期结果 | | 1 | `abs` | `tl.abs(x)` | `x.abs()` | 0 diff | | 2 | `max` | `tl.max(abs_x, axis=0)` | `x.abs().max(dim=1)[0]` | 0 diff | | 3 | 常量除法 | `ma"
+   },
+   {
+    "heading": "Stage 3：Scalar vs Vector 路径判定",
+    "anchor": "stage-3-scalar-vs-vector",
+    "gist": "当 Stage 2 发现某个操作存在差异时，用以下矩阵测试确定是否为 scalar/vector 编译器行为差异： | 测试 | BLOCK_SIZE | Grid | 预期 | | A | 1 | (M,) | **可能失败**（scalar 优化） | | B | 2 | (M/2,) | 应通过（vector） | | C | 4 | (M/4,) | 应通过（vector） | | D | 2048 | (1,) | 应通过（vector loop） | | E | scalar loop in kerne"
+   },
+   {
+    "heading": "Stage 4：验证修复方案",
+    "anchor": "stage-4",
+    "gist": "确诊后，将算子中对应操作改为 vector 路径，然后做**两级验证**： **Level 1 — 单操作验证**：仅修改目标操作，其余仍用 torch，确认该操作单独通过。 **Level 2 — 全链路验证**：将修改后的操作放回完整 pipeline，跑全量 case 验证。"
+   },
+   {
+    "heading": "修复前（失败版本）",
+    "anchor": "item",
+    "gist": "问题代码片段："
+   },
+   {
+    "heading": "修复后（通过版本）",
+    "anchor": "item",
+    "gist": "将 scale 计算拆分为独立 kernel，强制 vector 路径： 调用链： **BLOCK_SIZE 选择**： - `BLOCK_SIZE=2048` 是安全值，覆盖绝大多数场景下的 M - 若 M 较小（如 < 2），可用 `BLOCK_SIZE=2` + 相应 grid 数 - **底线**：`BLOCK_SIZE` 绝不能为 1"
+   },
+   {
+    "heading": "AST 结构适配",
+    "anchor": "ast",
+    "gist": "`validate_triton_impl.py` 要求 `forward()` 只能直接启动一次 Triton kernel。多 kernel 场景下，使用 `_route()` 包装器： AST 校验器明确允许 `self._route()` 作为合法的 kernel dispatch 包装器。"
+   },
+   {
+    "heading": "扩展检查清单",
+    "anchor": "item",
+    "gist": "以下是在其他算子中排查 ULP 级差异时的通用检查项："
+   },
+   {
+    "heading": "运算类",
+    "anchor": "item",
+    "gist": "- [ ] **常量除法**：`a / 127.0`、`a * 0.5` 等是否走了 scalar 路径？尝试改为 vector load 后再运算 - [ ] **常量乘法**：与除法同理，`a * inv_127` 和 `a / 127.0` 可能生成不同指令序列，需分别测试 - [ ] **整数除法 vs 浮点除法**：确认分子分母均为浮点类型，无隐式整数除法 - [ ] **减法顺序**：`a - b` 与 `b - a` 在浮点中不等价，确认与参考实现顺序一致 - [ ] **累加顺序**：reduce/"
+   }
+  ],
+  "key_facts": [
+   "误差分布广泛，不是局部 shape 问题",
+   "误差量级极小（1-2 ULP），但在 int8 量化场景中经 round + clamp 放大后足以让 MARE 越界",
+   "逐个排查 `tl.max`、`tl.abs`、`nearbyint`、`clamp`、`变量除法` 均声称\"无偏差\"",
+   "真正的凶手隐藏在最不起眼的常量除法 `scale = max_abs / 127.0` 中",
+   "若 A/E 失败但 B/C/D 通过 → **确诊 scalar/vector 编译器差异**",
+   "若全部失败 → 差异来源不是 scalar/vector，需继续排查（如 `127.0` 字面量精度、div 指令选型等）",
+   "`BLOCK_SIZE=2048` 是安全值，覆盖绝大多数场景下的 M",
+   "若 M 较小（如 < 2），可用 `BLOCK_SIZE=2` + 相应 grid 数"
+  ],
+  "implementation": {
+   "snippet": "```python\n# 在失败 case 上对比 Triton 输出与 torch 输出\ntriton_out, triton_scale = model_new(x, smooth)\ntorch_out, torch_scale = model_ref(x, smooth)\n\ndiff = (triton_out.float() - torch_out.float()).abs()\nprint(f\"max_diff={diff.max().item():.2e}\")\nprint(f\"diff>0 count={(diff > 0).sum().item()}\")\n\n# 如果 diff 存在，打印前几处差异的原始值和量化值\nindices = torch.where(diff > 0)\nfor i in range(min(10, len(indices[0]))):\n    idx = tuple(t[i].item() for t in indices)\n    print(f\"idx={idx}: triton={triton_out[idx].item()}, torch={torch_out[idx].item()}\")\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/tooling/precision_alignment_guide.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

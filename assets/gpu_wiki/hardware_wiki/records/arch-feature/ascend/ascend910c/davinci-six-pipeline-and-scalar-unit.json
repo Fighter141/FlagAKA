@@ -1,0 +1,55 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.arch-feature.davinci-six-pipeline-and-scalar-unit",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "feature": "davinci-six-pipeline-and-scalar-unit",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950",
+    "ascend950dt"
+   ]
+  }
+ },
+ "facts": {
+  "what": "Ascend AI Cores execute across 6 asynchronous hardware pipelines — CUBE (L0A x L0B -> L0C), VEC (UB <-> VEC ALU), MTE1 (L1 -> L0A/L0B), MTE2 (GM -> L1/UB), MTE3 (UB -> GM/L1), and FIXP (L0C -> GM/UB/L1 post-processing) — dispatched by an independent out-of-order Scalar Unit.",
+  "why_it_matters": "Inter-pipeline hazards are synchronized via explicit pipe barriers and SetFlag/WaitFlag hardware events rather than implicit cache coherency; reading per-element scalars via Scalar GetValue introduces MTE2_S/S_V serialization compared to keeping vector operands inside UB.",
+  "parameters": {
+   "pipeline_count": 6,
+   "pipelines": [
+    "CUBE",
+    "VEC",
+    "MTE1",
+    "MTE2",
+    "MTE3",
+    "FIXP"
+   ],
+   "scalar_unit": "independent-out-of-order"
+  },
+  "related_instructions": [
+   "hivm.hir.pipe_sync",
+   "hivm.hir.fixpipe"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "davinci-six-pipeline-and-scalar-unit",
+    "kind": "third-party-analysis",
+    "ref": "cannbot-knowledge/common/platforms/concepts/target_ascend950pr"
+   }
+  ]
+ }
+}

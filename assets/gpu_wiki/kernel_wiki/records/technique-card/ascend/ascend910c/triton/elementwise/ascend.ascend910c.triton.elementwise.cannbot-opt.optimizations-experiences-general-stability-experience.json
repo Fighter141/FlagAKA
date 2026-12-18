@@ -1,0 +1,114 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-opt.optimizations-experiences-general-stability-experience",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|optimizations-experiences-general-stability-experience|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "implementation-debugging",
+   "optimization",
+   "optimizations-experiences-general-stability-experience",
+   "precision"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton elementwise kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 数值稳定性与调试经验聚合",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "从 14 条数值稳定性/调试/API YAML 经验中蒸馏：exp 溢出防护、fp32 累加器、除零防护与编译错误快速定位。"
+  },
+  "technique": "数值稳定性与调试经验聚合",
+  "what": "从 14 条数值稳定性/调试/API YAML 经验中蒸馏：exp 溢出防护、fp32 累加器、除零防护与编译错误快速定位。 — 从 14 条数值稳定性/调试/API 规范 YAML 经验中蒸馏。这些是保证 kernel 正确性（而不仅是性能）的基石。",
+  "when": "Optimizing Triton elementwise kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "Verify UB and L0C tile footprint on target Ascend SKU (192 KB UB / 128 KB L0C on 910B & 910C; 256 KB on 950)."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/experiences/general_stability_experiences.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

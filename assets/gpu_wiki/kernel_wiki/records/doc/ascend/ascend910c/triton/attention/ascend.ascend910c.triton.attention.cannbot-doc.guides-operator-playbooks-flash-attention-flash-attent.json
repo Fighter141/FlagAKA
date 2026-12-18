@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-flash-attention-flash-attent",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-flash-attention-flash-attent|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "flash_attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-normalization",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-flash-attention-flash-attent",
+   "implementation",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Flash Attention 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Flash Attention 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "FA 形态的设计约束、算法骨架与关键技巧；含与朴素 attention 的差异声明。"
+  },
+  "title": "Flash Attention 实现手册",
+  "summary": "FA 形态的设计约束、算法骨架与关键技巧；含与朴素 attention 的差异声明。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 flash_attention_constraints card。 类别约束见 flash_attention_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 Layer 1: 设计约束（Agent 必须遵守，首次生成就要全部满足）",
+    "anchor": "2-layer-1-agent",
+    "gist": "**本节共 16 条（L1.1 ~ L1.16），全部是 Phase 2 的硬性边界。** Phase 2 Step 1 产出 `precheck.json` 时**必须逐条载入全部 16 条**，不得只取前 N 条或按篇幅截断—— 实测出现过只载入到 L1.12、把 L1.13（BLOCK 面积预算）漏掉，导致 `BLOCK` 保持硬编码、 性能与不带该约束时完全相同的情况。 带 ★★★ 的四条（**L1.12 投影权重布局**、**L1.13 BLOCK 面积预算**、**L1.15 输入变换外提**）是收益最"
+   },
+   {
+    "heading": "L1.1 ★ `tl.dot` 契约：原生 dtype 操作数 + fp32 累加器；**fp32 输入同样必须用 `tl.dot`**",
+    "anchor": "l1-1-tl-dot-dtype-fp32-fp32-tl-dot",
+    "gist": "- **必须** `tl.dot(q, k_t)`，两操作数**保持原生 dtype**，累加器 fp32（`tl.dot` 默认 `out_dtype=tl.float32`）。 - **禁止** 把操作数升到 fp32 再 dot（`tl.dot(q.to(fp32), k.to(fp32))`）——那会走异构路径，是\"fp32 禁用 `tl.dot`\"这条流传约束的**真正来源**。 - **禁止** 用逐维标量循环（`for d in range(D): scores += q[:,None]*k[None"
+   },
+   {
+    "heading": "L1.2 `tl.dot` 两操作数必须显式 cast 到同一 dtype",
+    "anchor": "l1-2-tl-dot-cast-dtype",
+    "gist": "- **必须** 两侧都 `.to(<统一 dtype>)`——`tl.load(..., other=0.0)` 会把结果推成 fp32。 - **Why**：否则 `semantic.dot` 断言 `Both operands must be same dtype. Got fp32 and fp16`。实测该错误导致 33/50 个非 fp32 case 全部编译失败。"
+   },
+   {
+    "heading": "L1.3 online softmax 必须同步缩放 `acc` 与 `l`",
+    "anchor": "l1-3-online-softmax-acc-l",
+    "gist": "- **必须** 每轮 KV tile：`m_new = max(m, rowmax(scores))`；`alpha = exp(m - m_new)`；`l = l*alpha + sum(p)`；`acc = acc*alpha + tl.dot(p, v)`；`m = m_new`。 - **禁止** 漏掉 `acc *= alpha`（结果偏大）或漏掉 `m = m_new`（下一轮基准错）。 - `m` 用**有限极小值**初始化（`-1e30`），不用 `-inf`（见 F2）。"
+   },
+   {
+    "heading": "L1.4 ★ 精度契约先钉死，再谈性能",
+    "anchor": "l1-4",
+    "gist": "- **必须** 在写 kernel 前先确认**参考实现的算术路径**：attention 是写作 `q.float() @ k.float().T`（fp32 归约），还是在**原生 dtype** 上算。 - **两套契约不可混用**： - 参考在 fp32 上算 ⇒ `scores`/`p`/`acc`/`l` 全程 fp32，最后 cast 回输出 dtype； - 参考在原生 dtype 上算 ⇒ **必须逐位复刻低精度路径**，\"算得更准\"是错的。四条逐位契约见 `@../../../ops/trit"
+   },
+   {
+    "heading": "L1.5 `p`（softmax 输出）不能直接降到输入 dtype",
+    "anchor": "l1-5-p-softmax-dtype",
+    "gist": "- **禁止** `tl.dot(p.to(in_dtype), v)`：`p` 是真 fp32 量，降到 fp16 相对误差 ~5e-4，顶穿 fp16 阈值 9.77e-4。实测 27/50 越阈，**失败集合严格等于全部 fp16/bf16 case**。 - **可选替代**（仅低精度输入）：二段拆分 ~22 bit，见 §4.6。**fp32 输入不要开。**"
+   },
+   {
+    "heading": "L1.6 host 端不做 permute / contiguous / pad",
+    "anchor": "l1-6-host-permute-contiguous-pad",
+    "gist": "- **必须** 直接把原始布局的 stride 传进 kernel（最内轴 D 本来就连续），输出按原布局分配；D 的补齐用 `BLOCK_D=ceil16(D)` 的 masked load（`other=0.0`）。 - **禁止** `q.permute(...).contiguous()`、`torch.zeros`+`copy_` 补齐、输出再 permute 回来。 - **Why**：实测每次调用多出 ~4 个纯搬移 kernel（`Transpose` 占 14.39%），删掉后 **+16%（保"
+   },
+   {
+    "heading": "L1.7 mask 属性作为 `tl.constexpr` 传入，禁止运行时标量分支",
+    "anchor": "l1-7-mask-tl-constexpr",
+    "gist": "- **必须** `HAS_UPPER` / `HAS_LOWER` / `HAS_SOFTCAP` / `IS_CAUSAL` 以 `tl.constexpr` 传入，让编译器把不适用的整段 DCE 掉。 - **禁止** 把 `causal` / `window_left` / `window_right` / `softcap` 作为运行时标量在 kernel 内构造多个 `[BQ,BKV]` 比较再 `or`。 - **Why**：实测 **+21%**。代价是每种组合一个特化版本（~8 种），编译只发生一"
+   },
+   {
+    "heading": "L1.8 `kv_lo` **不做** `BLOCK_KV` 对齐",
+    "anchor": "l1-8-kv-lo-block-kv",
+    "gist": "- **禁止** `kv_lo = ... // BLOCK_KV * BLOCK_KV`。 - **Why**：扫描区间常只有 1~3 个 block，对齐平均多出 `BKV/2` 个 key ⇒ **凭空多一整次迭代**，每次迭代要付 8 个跨核握手。实测与 tile 放大**成对**做时 +21%，单独放大 tile 只有 +1.2%。"
+   },
+   {
+    "heading": "L1.9 Grid 收缩到 `min(核数, tasks)` + 核内步长循环，且 grid 与步长必须一致",
+    "anchor": "l1-9-grid-min-tasks-grid",
+    "gist": "三种写法的实测差异：`grid=(total_tasks,)` 在 `total > 核数` 时**任务被重复计算**（实测某 case 的 task 被 3 个 pid 各算一遍）； `grid=(核数,)` 在 `total < 核数` 时小 shape 白付启动开销；只有 `min()` 两头都对，实测 **+5.8%**。 - ⚠️ `NUM_CORES` 必须保持**常量 `constexpr`**——做成随 case 变化的值会触发编译爆炸（实测 verify 超时、0 个用例启动）。`grid` 是启"
+   },
+   {
+    "heading": "★ 本条适用于算子内的**每一个** `@triton.jit` kernel，不只 attention 主 kernel",
+    "anchor": "triton-jit-kernel-attention-kernel",
+    "gist": "**禁止**把辅助 kernel（RoPE / 位置编码 / bias 预处理 / layout 变换 / 归一化等）的 grid 按元素数或行数**直接展开**——`grid = (B*N*S,)` 这类写法在大 shape 上会撞硬上限： **必须**所有 kernel 统一用同一套写法： - **判别信号**：失败集合**严格按 `B*N*S`（或该 kernel 的 grid 维）是否 ≥ 65536 划分**， 且报的是 `RuntimeError` 而**不是**精度不匹配 ⇒ 直接查 grid，不要去"
+   }
+  ],
+  "key_facts": [
+   "**必须** `tl.dot(q, k_t)`，两操作数**保持原生 dtype**，累加器 fp32（`tl.dot` 默认 `out_dtype=tl.float32`）。",
+   "**禁止** 把操作数升到 fp32 再 dot（`tl.dot(q.to(fp32), k.to(fp32))`）——那会走异构路径，是\"fp32 禁用 `tl.dot`\"这条流传约束的**真正来源**。",
+   "**禁止** 用逐维标量循环（`for d in range(D): scores += q[:,None]*k[None,:]`）或 `tl.where(d_offs==d, ...)` 逐维散写 `acc` 代替矩阵乘。",
+   "**Why**：逐维外积让 Cube 完全空转（`aic_mac_ratio` 7.5%），实测 benchmark 直接超时无有效数据；换 `tl.dot` 后**不可测量 → 2.3554**，是全链路最大的一笔。fp32 输入下精度实测 **50/50 全过**。",
+   "**判别信号**：`aic_mac_ratio < 10%` 且代码里有 `for d in range(head_dim)` ⇒ 立即重写，不用扫参。",
+   "**必须** 两侧都 `.to(<统一 dtype>)`——`tl.load(..., other=0.0)` 会把结果推成 fp32。",
+   "**Why**：否则 `semantic.dot` 断言 `Both operands must be same dtype. Got fp32 and fp16`。实测该错误导致 33/50 个非 fp32 case 全部编译失败。",
+   "**必须** 每轮 KV tile：`m_new = max(m, rowmax(scores))`；`alpha = exp(m - m_new)`；`l = l*alpha + sum(p)`；`acc = acc*alpha + tl.dot(p, v)`；`m = m_new`。"
+  ],
+  "implementation": {
+   "snippet": "```python\n# host\nNUM_CORES = 24                                            # 必须是常量 constexpr\ntotal_tasks = B * H * cdiv(S_Q, BLOCK_Q)\ngrid = (min(NUM_CORES, total_tasks),)                     # ✅ 两头都对\n# kernel\nfor task in range(tl.program_id(0), total_tasks, NUM_PROG): ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/flash_attention__flash_attention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

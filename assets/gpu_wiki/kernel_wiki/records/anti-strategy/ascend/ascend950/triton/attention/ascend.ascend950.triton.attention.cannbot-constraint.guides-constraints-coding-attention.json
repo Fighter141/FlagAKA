@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.attention.cannbot-constraint.guides-constraints-coding-attention",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|attention|guides-constraints-coding-attention|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-constraint",
+   "compute-normalization",
+   "design",
+   "guides-constraints-coding-attention",
+   "implementation-masking",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 950 (Atlas A5) (triton-ascend) risks the 'Attention 算子优化' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 950 (Atlas A5) (triton-ascend): Attention 算子优化",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "标准的 Scaled Dot-Product Attention"
+  },
+  "attempted": "Violating Ascend Triton design constraint (Attention 算子优化) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "标准的 Scaled Dot-Product Attention 需要存储 `(seq_len, seq_len)` 的注意力矩阵 内存占用: O(seq_len²) 对于长序列（seq_len = 4096），内存占用巨大",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 标准的 Scaled Dot-Product Attention"
+  },
+  "observed": "标准的 Scaled Dot-Product Attention:",
+  "root_cause": "On Huawei Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 标准的 Scaled Dot-Product Attention",
+  "implementation": {
+   "snippet": "```python\n# 朴素实现（内存开销大）\nscores = (Q @ K.T) / sqrt(d_k)  # (seq_len, seq_len)\nattn_weights = softmax(scores)   # 需要存储完整注意力矩阵\noutput = attn_weights @ V\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/coding_attention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

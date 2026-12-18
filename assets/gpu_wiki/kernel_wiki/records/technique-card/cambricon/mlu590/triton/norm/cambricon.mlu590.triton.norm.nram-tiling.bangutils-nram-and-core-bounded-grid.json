@@ -92,8 +92,8 @@
     "usage_bonus": 0.0,
     "recency": 1.0
    },
-   "computed_at": "2026-12-16T00:00:00",
-   "builder_version": "1.1"
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
   },
   "gain": {
    "basis": "qualitative",

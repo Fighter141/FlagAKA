@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-patterns-single-launch-fusion",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-patterns-single-launch-fusion|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement",
+   "implementation-pipeline",
+   "memory",
+   "optimization",
+   "optimizations-patterns-single-launch-fusion"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): 单 Launch 融合（多 kernel 基线 → 单 launch）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "在已优化并验证过的多 kernel 基线上，把阶段融合为单次 device launch；覆盖阶段边界分类、跨 program 的到达与数据可见性验证、舍入点保持与 fusion tax 回退。"
+  },
+  "technique": "单 Launch 融合（多 kernel 基线 → 单 launch）",
+  "what": "在已优化并验证过的多 kernel 基线上，把阶段融合为单次 device launch；覆盖阶段边界分类、跨 program 的到达与数据可见性验证、舍入点保持与 fusion tax 回退。 — 单 launch 的阶段门、交接形态谱与失败归因见 单 kernel 单 launch 的可行性体系。",
+  "when": "- The delivery contract requires one device launch (or a hard launch-count cap of one), while the natural implementation needs several phases. - A multi-kernel baseline already passes accuracy and has per-case latency and launch-count evidence, so the fusion c",
+  "caveats": [
+   "The delivery contract requires one device launch (or a hard launch-count cap",
+   "A multi-kernel baseline already passes accuracy and has per-case latency and",
+   "Stage boundaries are **row-local**: the data a phase consumes was produced by",
+   "Outputs that must be shared across programs are **commutative"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nfor i in range(replays):\n    x.copy_(x0 * (1 + 0.03125 * i) + 0.0625 * i)\n    phi.copy_(roll(phi0, shifts=i, dims=0))\n    graph.replay()\n    compare_three_outputs(captured_outputs, reference(x, phi))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/single_launch_fusion.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,165 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.matmul.cannbot-doc.apis-ir-hivm-dma-fixpipe",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|matmul|apis-ir-hivm-dma-fixpipe|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-dma-fixpipe",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): HIVM DMA Fixpipe（hivm.hir.fixpipe）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): HIVM DMA Fixpipe（hivm.hir.fixpipe）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "hivm.hir.fixpipe 操作语义：L0C→GM/UB/L1 的 FIX Pipeline 搬运，随路支持布局转换（NZ2ND/NZ2DN/NZ2NZ）、量化（F322F16/S322I8/F322BF16/QF322F32_PRE）、激活（ReLU/LeakyReLU/PReLU）与双目标拆分。"
+  },
+  "title": "HIVM DMA Fixpipe（hivm.hir.fixpipe）",
+  "summary": "hivm.hir.fixpipe 操作语义：L0C→GM/UB/L1 的 FIX Pipeline 搬运，随路支持布局转换（NZ2ND/NZ2DN/NZ2NZ）、量化（F322F16/S322I8/F322BF16/QF322F32_PRE）、激活（ReLU/LeakyReLU/PReLU）与双目标拆分。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`hivm.hir.fixpipe` 把数据从 L0C（Cube 累加器缓存）搬运到 GM/UB/L1，走 FIX Pipeline，属 Cube 核心类型，是矩阵乘结果写出的核心操作，也是 HIVM 中最复杂的 DMA 操作。随路（on-the-fly）功能在搬运同时完成，省去额外向量计算：布局转换、量化、激活、双目标输出。对应扩展 Python API `al.fixpipe`。"
+   },
+   {
+    "heading": "操作数与核心参数",
+    "anchor": "item",
+    "gist": "| 参数 | 类型 | 说明 | | `src` | AnyShaped | 源缓冲区（L0C，地址空间 `cc`） | | `dst` | AnyShaped | 目标（GM/UB/L1；dst=UB 仅 Ascend950） | | `quant_scale` | AnyFloat | 量化缩放因子，仅 QF322F32_PRE 模式使用 | | `unit_flag_cond` / `unit_flag_mode` | Variadic<I1>/UnitFlagArrayAttr | Unit-flag 模式"
+   },
+   {
+    "heading": "dma_mode（HIVM_FixpipeDMAModeAttr，默认 NZ2NZ）",
+    "anchor": "dma-mode-hivm-fixpipedmamodeattr-nz2nz",
+    "gist": "| 字面量 | 值 | 说明 | | `nz2nd` | 0 | NZ→ND 布局转换后搬运 | | `nz2dn` | 1 | NZ→DN 转换（仅 Ascend950） | | `normal` | 2 | NZ2NZ 保持 NZ 直搬（默认） |"
+   },
+   {
+    "heading": "pre_quant（HIVM_FixpipePreQuantModeAttr，默认 NO_QUANT）",
+    "anchor": "pre-quant-hivm-fixpipeprequantmodeattr-n",
+    "gist": "| 字面量 | 值 | 源→目标 | | `NO_QUANT` | 0 | 不量化 | | `F322F16` | 1 | F32→F16 | | `S322I8` | 9 | F32→I8 | | `QF322F32_PRE` | 15 | F32→F32 带 scale（需 quant_scale） | | `F322BF16` | 16 | F32→BF16 |"
+   },
+   {
+    "heading": "pre_relu（HIVM_FixpipePreReluModeAttr，默认 NO_RELU）",
+    "anchor": "pre-relu-hivm-fixpipeprerelumodeattr-no",
+    "gist": "| 字面量 | 值 | 公式 | | `NO_RELU` | 0 | — | | `NORMAL_RELU` | 1 | max(0, x) | | `LEAKY_RELU` | 2 | x>0 ? x : alpha·x | | `P_RELU` | 3 | x>0 ? x : p·x |"
+   },
+   {
+    "heading": "dual_dst_mode（HIVM_FixpipeDualDstModeAttr，默认 NO_DUAL，仅 Ascend950 且 dst=UB）",
+    "anchor": "dual-dst-mode-hivm-fixpipedualdstmodeatt",
+    "gist": "| 字面量 | 值 | 说明 | | `NO_DUAL` | 0 | 单目标 | | `ROW_SPLIT` | 1 | 按 M 维拆到两个 UB（M 须为 2 的倍数） | | `COLUMN_SPLIT` | 2 | 按 N 维拆（N 须为 32 的倍数） |"
+   },
+   {
+    "heading": "随路功能执行顺序与组合约束",
+    "anchor": "item",
+    "gist": "量化+激活可叠加（先量化后激活）；NZ2DN 与双目标互斥；双目标要求 dma_mode 为 NZ2ND 或 NZ2NZ 且 dst=UB。完整支持矩阵见 dma_padding_quantization card。随路量化与显式向量类型转换（vector_cast_ops card 的 vcast）是两条路径：fixpipe 随路零额外指令开销，应优先。"
+   },
+   {
+    "heading": "验证器约束",
+    "anchor": "item",
+    "gist": "1. NZ2DN、dst=UB、双目标模式均仅 Ascend950 支持。 2. 双目标时 dma_mode 不得为 NZ2DN，且通路必须 L0C→UB。 3. Pipeline 固定 FIX，Core Type 固定 CUBE，无 rank 上限（`NoMaxRankTrait`）。 4. `getFixpipeState()` 状态机：`Init`(-1) / `QuantOrActivation`(0，有随路量化或激活) / `End`(1，含存储已完成)。"
+   },
+   {
+    "heading": "流水线位置与选型",
+    "anchor": "item",
+    "gist": "- 数据源是 L0C → fixpipe（可利用随路量化/激活）；数据源是 L1 的 NZ 数据 → hir.nz2nd。 - 库函数命名：`fixpipe_{dma_mode}_{dual?}{src_type}_to_{dst_type}_{src_rank}d_to_{dst_rank}d_{dst_space}`。 - 双目标模式服务于 Mix（Cube+Vector）混合核心下把 L0C 矩阵拆给两个 UB 做 Cube-Vector 协同。 相关：[dma_nd2nz.m"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMDMAOps.td#L246-L326](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMDMAOps.td#L246-L326) - [HIVMAttrs.td#L847-L"
+   }
+  ],
+  "key_facts": [
+   "数据源是 L0C → fixpipe（可利用随路量化/激活）；数据源是 L1 的 NZ 数据 → hir.nz2nd。",
+   "库函数命名：`fixpipe_{dma_mode}_{dual?}{src_type}_to_{dst_type}_{src_rank}d_to_{dst_rank}d_{dst_space}`。",
+   "双目标模式服务于 Mix（Cube+Vector）混合核心下把 L0C 矩阵拆给两个 UB 做 Cube-Vector 协同。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\nhivm.hir.fixpipe ins(%l0c : memref<256x128xf16>)\n                 outs(%dst : memref<256x128xf16, strided<[2048, 1], offset: 0>>)\n\nhivm.hir.fixpipe {dma_mode = # hivm.dma_mode<nz2nd>} ins(...) outs(...)\n\n%r = hivm.hir.fixpipe {pre_quant = # hivm.fixpipe_pre_quant_mode<F322F16>,\n                       pre_relu = # hivm.fixpipe_pre_relu_mode<NORMAL_RELU>}\n                      ins(%l0c : tensor<256x128xf32>)\n                      outs(%dst : tensor<256x128xf16>) -> tensor<256x128xf16>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_fixpipe.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

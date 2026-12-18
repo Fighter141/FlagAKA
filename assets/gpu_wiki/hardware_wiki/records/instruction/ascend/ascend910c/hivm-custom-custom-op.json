@@ -1,0 +1,41 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-custom-custom-op",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.custom",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "def CustomOp : HIVM_CustomOp<\"custom\", [SinglePipeOpTrait]> {\n  let arguments = (ins StrAttr:$name,\n                       Variadic<AnyType>:$inputs,\n                       Variadic<AnyType>:$outputs);\n  let results = (outs Variadic<AnyType>:$results);\n}",
+   "// 自定义操作（显式属性）\n%0 = hivm.hir.custom\n     { hivm.tcore_type = #hivm.tcore_type<VECTOR>,\n       hivm.pipe = #hivm.pipe<PIPE_V>,\n       hivm.vf_mode = #hivm.vf_mode<SIMD> }\n     \"my_custom_op\"\n     ins(%arg0, %arg1, ... : memref<?xf32>, tensor<3x3xi64>, ...)\n     outs(%empty : tensor<3x3xf32>) -> tensor<3x3xf32>\n// 内置 __builtin_index_select（SIMT 模式 + 自定义 extra_attr）"
+  ],
+  "semantics": "hivm.hir.custom 操作语义：单 Pipeline 自定义扩展操作，name 属性标识（__builtin 前缀内置），tcore_type/pipe/vf_mode 必需属性，DestinationStyle 输出，gm_addr_args_indices 地址参数标记。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 自定义单 Pipe 操作（hivm.hir.custom）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/custom_custom_op"
+   }
+  ]
+ }
+}

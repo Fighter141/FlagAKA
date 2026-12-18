@@ -1,0 +1,171 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-hivm-attr-traits",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-hivm-attr-traits|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-attr-traits",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM Trait 定义（Rank / Elementwise / Pipe / CoreType 四类）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM Trait 定义（Rank / Elementwise / Pipe / CoreType 四类）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM Trait 体系：Rank 系（SameRank/StaticMaxRank/InferMaxRank/NoMaxRank 及适用操作）、ElementwiseNaryOpTrait、BroadcastableOTF/TransposableOTF 内联语义与约束、SinglePipeOpTrait/OpPipeTrait 与 MacroOpTrait/MacroOpPipeTrait、CoreTypeTrait 三变体及依赖关系图。"
+  },
+  "title": "HIVM Trait 定义（Rank / Elementwise / Pipe / CoreType 四类）",
+  "summary": "HIVM Trait 体系：Rank 系（SameRank/StaticMaxRank/InferMaxRank/NoMaxRank 及适用操作）、ElementwiseNaryOpTrait、BroadcastableOTF/TransposableOTF 内联语义与约束、SinglePipeOpTrait/OpPipeTrait 与 MacroOpTrait/MacroOpPipeTrait、CoreTypeTrait 三变体及依赖关系图。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Trait 是附加在操作上的行为约束标记，用于 Pass 中的操作分类与验证。"
+   },
+   {
+    "heading": "Rank 相关 Trait",
+    "anchor": "rank-trait",
+    "gist": "- **HIVMOpSameOperandsAndResultRank**：所有操作数与结果 rank 相同（临时缓冲区除外）；依赖 HIVMStructuredOpInterface；适用大多数 Elementwise 操作。 - **OpLibraryMaxRankTrait\\<MaxRank\\>**：库函数最大 rank。MaxRank>0 静态已知；=0 静态未知（需推断）；=-1 无限制。 - **StaticMaxRankTrait\\<MaxRank\\>**（继承 OpLibraryMaxRankTra"
+   },
+   {
+    "heading": "Elementwise Trait",
+    "anchor": "elementwise-trait",
+    "gist": "**ElementwiseNaryOpTrait\\<N\\>**：N 输入逐元操作产单结果。约束：实现 DPS 接口；输入数 = N；shaped 操作数与结果 rank 相同；buffer 语义时最终维 stride 相等。依赖 HIVMStructuredOpInterface + HIVMOpSameOperandsAndResultRank。"
+   },
+   {
+    "heading": "BroadcastableOTF",
+    "anchor": "broadcastableotf",
+    "gist": "约束：DPS 接口；必须有 `DenseI64ArrayAttr` 名 `\"broadcast\"`；broadcast 维唯一且在 `[0, rank(dst))`；broadcast 维上 `dim(src_i,d)=1 或 =dim(dst,d)`；非 broadcast 维上 `dim(src_i,d)=dim(dst,d)`。"
+   },
+   {
+    "heading": "TransposableOTF",
+    "anchor": "transposableotf",
+    "gist": "约束：DPS 接口；`DenseI64ArrayAttr` 名 `\"transpose\"`；transpose 是 `range(rank(dst))` 的排列；`transpose[rank(dst)-1] = rank(dst)-1`（末维不动）；`dim(dst,d) = dim(src_i, transpose[d])`。"
+   },
+   {
+    "heading": "Pipe 相关 Trait",
+    "anchor": "pipe-trait",
+    "gist": "- **SinglePipeOpTrait**：单 Pipe 操作标记。 - **OpPipeTrait\\<Pipe\\>**（依赖 SinglePipeOpTrait）：声明单个执行 Pipe。embedding_gather / indirect_load / indirect_store / gatherT / scatterT / index_put = PIPE_V；custom 由属性指定。 - **MacroOpTrait**：跨 Pipeline 宏操作标记。 - **MacroOpPipeTrait"
+   },
+   {
+    "heading": "Core Type Trait（CoreTypeTrait\\<CoreType\\> 三变体）",
+    "anchor": "core-type-trait-coretypetrait-coretype",
+    "gist": "| Trait | CoreType | 适用操作 | | VectorCoreTypeTrait | VECTOR | 大多数 Vector 操作 | | CubeCoreTypeTrait | CUBE | mmadL1、batchMmadL1 | | CubeVectorCoreTypeTrait | CUBE_OR_VECTOR | get_block_idx、pointer_cast、set_ffts_base_addr |"
+   },
+   {
+    "heading": "其他 Trait",
+    "anchor": "trait",
+    "gist": "- **NoLibraryFunctionTrait**：无预定义库函数实现（batchMmadL1，见 macro_batch_mmad_l1 card）。 - **CommutativeOpTrait**：输入可交换。 - **VectorOnlyTrait\\<idx\\> / ScalarOnlyTrait\\<idx\\>**：操作数仅 Vector / 标量。 - **OperElemTypeConstraints\\<indices, types\\>**：元素类型"
+   },
+   {
+    "heading": "Trait 依赖关系",
+    "anchor": "trait",
+    "gist": "相关：attr_overview card、attr_interfaces card、attr_type_system card"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMTraits.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMTraits.td)"
+   }
+  ],
+  "key_facts": [
+   "**HIVMOpSameOperandsAndResultRank**：所有操作数与结果 rank 相同（临时缓冲区除外）；依赖 HIVMStructuredOpInterface；适用大多数 Elementwise 操作。",
+   "**OpLibraryMaxRankTrait\\<MaxRank\\>**：库函数最大 rank。MaxRank>0 静态已知；=0 静态未知（需推断）；=-1 无限制。",
+   "**StaticMaxRankTrait\\<MaxRank\\>**（继承 OpLibraryMaxRankTrait）：debug=4D、embedding_gather=3D、indirect_load/indirect_store/gatherT/scatterT/index_put=5D。",
+   "**InferMaxRankTrait** = OpLibraryMaxRankTrait\\<0\\>。",
+   "**NoMaxRankTrait** = OpLibraryMaxRankTrait\\<-1\\>：mmadL1、matmul、mix_matmul、mix_group_matmul、fixpipe 等。",
+   "**SinglePipeOpTrait**：单 Pipe 操作标记。",
+   "**OpPipeTrait\\<Pipe\\>**（依赖 SinglePipeOpTrait）：声明单个执行 Pipe。embedding_gather / indirect_load / indirect_store / gatherT / scatterT / index_put = PIPE_V；custom 由属性指定。",
+   "**MacroOpTrait**：跨 Pipeline 宏操作标记。"
+  ],
+  "implementation": {
+   "snippet": "```python\nfor i            // <- broadcast dim\n  for j\n    dst[i, j] = some_op(src1[0, j], ..., srcN[0, j])\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_traits.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

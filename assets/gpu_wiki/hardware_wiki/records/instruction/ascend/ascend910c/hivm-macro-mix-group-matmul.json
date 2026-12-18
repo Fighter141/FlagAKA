@@ -1,0 +1,40 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-macro-mix-group-matmul",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.mix_group_matmul",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.mix_group_matmul\n   ins(%A_gm, %B_gm, %tokens_per_expert_gm:\n       memref<16x16x16xf16, #hivm.address_space<gm>>,\n       memref<16x16xf16, #hivm.address_space<gm>>,\n       memref<16xi64, #hivm.address_space<gm>>)\n   post_vector_func_ins(%pv_ins : memref<1024x1024xf16, #hivm.address_space<gm>>)\n   post_vector_func_outs(%pv_outs : memref<1024x1024xf16, #hivm.address_space<gm>>)\n   outs(%res_gm : memref<16x16xf16, #hivm.address_space<gm>>)\n   tiling_params = %tiling_gm : memref<16xf16, #hivm.address_space<gm>>\n   comm_params = %comm_gm : memref<16xi64, #hivm.address_space<gm>>"
+  ],
+  "semantics": "hivm.hir.mix_group_matmul 操作语义：MoE 场景分组矩阵乘，3D 专家权重 [num_experts,K,N] × 2D token 矩阵 [total_tokens,K]，由 tokens_per_expert 指定每个 expert 的 token 数，支持 Vector 后处理输入/输出与通信融合。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 宏操作 MixGroupMatmul（hivm.hir.mix_group_matmul）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_mix_group_matmul"
+   }
+  ]
+ }
+}

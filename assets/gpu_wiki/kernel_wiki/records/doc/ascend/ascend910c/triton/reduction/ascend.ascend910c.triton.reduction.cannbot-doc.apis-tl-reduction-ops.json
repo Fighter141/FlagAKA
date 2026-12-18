@@ -1,0 +1,151 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.apis-tl-reduction-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|apis-tl-reduction-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-tl-reduction-ops",
+   "ascend",
+   "cannbot-doc",
+   "compute-reduction",
+   "lookup",
+   "precision",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 归约操作 API（reduce / sum / max / argmax / xor_sum）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 归约操作 API（reduce / sum / max / argmax / xor_sum）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend 归约 API 签名与参数语义；NPU 上窄整数不提升 int32 避免 UB 溢出、bf16 提升 fp32、argmax NaN 行为等适配差异。"
+  },
+  "title": "归约操作 API（reduce / sum / max / argmax / xor_sum）",
+  "summary": "Triton-Ascend 归约 API 签名与参数语义；NPU 上窄整数不提升 int32 避免 UB 溢出、bf16 提升 fp32、argmax NaN 行为等适配差异。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "NPU 上归约由 Vector 单元硬件归约指令执行，数据与中间结果均在 UB 中，归约范围过大可能 UB 溢出。"
+   },
+   {
+    "heading": "tl.reduce",
+    "anchor": "tl-reduce",
+    "gist": "| 参数 | 说明 | | `input` | 张量或张量元组（多输出归约） | | `axis` | 归约轴；None 归约所有维度；支持负数轴 | | `combine_fn` | 必须 `@triton.jit`，接受两组标量返回组合结果；**必须满足结合律**（不要求交换律） | | `keep_dims` | 归约维度保留为长度 1，默认 False |"
+   },
+   {
+    "heading": "tl.sum / tl.max / tl.min",
+    "anchor": "tl-sum-tl-max-tl-min",
+    "gist": "| 参数 | 说明 | | `return_indices` | 同时返回最值索引，返回 `(值, 索引)` 元组 | | `return_indices_tie_break_left` | 多个相等最值时返回最左索引（默认 True；False 为快速模式不保证索引） | | `propagate_nan` | True 时底层用 `maximum`（传播 NaN）；False 用 `maxnumf`（NaN 不参与比较） | **NPU 类型提升**： - bf16 输入自动提升 fp32 执行 - **窄整数"
+   },
+   {
+    "heading": "tl.argmax / tl.argmin",
+    "anchor": "tl-argmax-tl-argmin",
+    "gist": "`axis` 必须指定。实现为 `max(input, axis, return_indices=True)[1]`。NaN 行为：`propagate_nan=False`（max 默认）时 NaN 不会被选为最值。"
+   },
+   {
+    "heading": "tl.xor_sum",
+    "anchor": "tl-xor-sum",
+    "gist": "**仅支持整数类型**，浮点输入抛 `ValueError`。"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **int8/int16 溢出风险**：NPU 跳过了窄整数到 int32 的提升（GPU 会提升防溢出，NPU 为省 UB 不提升）。安全做法：`tl.sum(x.to(tl.int32), axis=0)`。 2. **归约仅在单 program 内**：跨 block 归约需两阶段 kernel（局部归约 store → 二次归约）或用 atomic 操作。 3. **fp32 累加器**：归约中间结果用 fp32 避免精度损失。 4. **UB 容量**：归约数据先加载到 UB，大张量归约需关注 UB"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [standard.py#L136-L302](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/triton/language/standard.py#L136-L302) - [core.py#L2047-L2096](https://gitcode.com/As"
+   }
+  ],
+  "key_facts": [
+   "bf16 输入自动提升 fp32 执行",
+   "**窄整数 int8/int16 不提升 int32**（避免 UB 溢出），结果可能溢出，需用户保证数值范围或先 `x.to(tl.int32)`",
+   "位宽 < 32 的浮点类型提升 fp32"
+  ],
+  "implementation": {
+   "snippet": "```python\ntriton.language.reduce(input, axis, combine_fn, keep_dims=False) -> tensor\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/tl_reduction_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

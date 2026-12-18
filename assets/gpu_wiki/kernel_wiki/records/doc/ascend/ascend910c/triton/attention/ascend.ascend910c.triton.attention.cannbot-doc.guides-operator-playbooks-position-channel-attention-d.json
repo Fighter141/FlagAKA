@@ -1,0 +1,163 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-position-channel-attention-d",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-position-channel-attention-d|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "damodule"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "compute-normalization",
+   "guides-operator-playbooks-position-channel-attention-d",
+   "implementation",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): DAModule（DANet 双重注意力模块） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): DAModule（DANet 双重注意力模块） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: 无投影位置/通道双分支——Q=K=V 同一 Y（conv 输出），position 分支 (B,N,C) 与 channel 分支 (B,C,N) 各做一次 softmax(Y·Yᵀ)·Y 三段式，out=out_pos+out_ch 残差相加；4 kernel + host 门控双路径分派，Phase 3 一轮 2.4313x、50/50。"
+  },
+  "title": "DAModule（DANet 双重注意力模块） 实现手册",
+  "summary": "典型特征: 无投影位置/通道双分支——Q=K=V 同一 Y（conv 输出），position 分支 (B,N,C) 与 channel 分支 (B,C,N) 各做一次 softmax(Y·Yᵀ)·Y 三段式，out=out_pos+out_ch 残差相加；4 kernel + host 门控双路径分派，Phase 3 一轮 2.4313x、50/50。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 position_channel_attention_constraints card（L1.1~L1.8、S1~S3、§5 优化点/证伪表）， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§3.2 双路径判据的出处",
+    "anchor": "3-2",
+    "gist": "路径 A 的 UB 瓶颈在 `acc[BQ, BD]`：D>256 时 96KB 预算装不下有意义的 BQ。但实测 shape 空间里 **T·D 此消彼长**——D>256 只在 T≤128 时出现（position 分支 D=C 大则 N 小；channel 分支 D=N 大则 C 小）， 此时 `T×T ≤ 128²` 的 P 可物化（fp32 ≤64KB），把 online softmax 换成\"S 全量 + 单趟 softmax + PV GEMM\"： S 内积维分块累加（D 可达数千），阶段 b 再沿"
+   },
+   {
+    "heading": "§3.3 launch 计数与小 case 画像",
+    "anchor": "3-3-launch-case",
+    "gist": "conv 每分支 1 次 + 路径 A 每分支 1 次（路径 B 2 次）⇒ 全算子 **4~6 次 launch**。 小 case（B=1, N 仅十几）launch 串行占比高，是本类小 case speedup<1 的结构原因之一，与 FA 小 case 画像一致；**不接受** host 侧合并两分支 conv（权重不同），小 case 回退属结构固有，写入报告画像即可。"
+   },
+   {
+    "heading": "§4.1 ★★★ ADD_OUT kernel 内融合残差相加（省一路 kernel + 一遍 out 流量）",
+    "anchor": "4-1-add-out-kernel-kernel-out",
+    "gist": "position 分支先写（ADD_OUT=false），channel 分支 kernel 内加（ADD_OUT=true）。 **前提是 L1.1 布局统一**——两分支 stride 算出同一批地址，融合才成立。 顺带把\"两分支在 dtype_in 上相加\"的契约（L1.7）天然落实。"
+   },
+   {
+    "heading": "§4.2 ★★★ p hi+lo 二段拆分（见约束卡 L1.2 代码块）",
+    "anchor": "4-2-p-hi-lo-l1-2",
+    "gist": "p∈[0,1] 先 `p_hi = p.to(dtype)`，再 `p_lo = (p − p_hi.float()).to(dtype)`，两次原生 dtype dot 共享 fp32 累加器。仅非 fp32 输入需要（fp32 case 参考本来就 fp32 算）。⚠️ 与 FA 卡 L1.5\"禁降\"不冲突： 拆分不是降精度，是用两次原生 dot 还原 fp32 乘积。**不要复制变量名/结构**——按语义重新实现。"
+   },
+   {
+    "heading": "§4.3 ★★ k×k conv implicit GEMM 配方（k² 移位 dot + halo mask）",
+    "anchor": "4-3-k-k-conv-implicit-gemm-k-dot-halo-ma",
+    "gist": "3×3 conv 的 tile 实测最优 **BM=64(n) / BN=128(co) / BC=64(ci)**——两个方向的收缩都已证伪。 halo 用静态索引 + 边界 where（不动态 gather），other=0 即 padding 零填充语义。"
+   },
+   {
+    "heading": "§4.4 ★ 路径 B 的 Q=K=V 共享 load",
+    "anchor": "4-4-b-q-k-v-load",
+    "gist": "无投影自注意力的访存红利：阶段 a 同一 `a` tile 自乘 `tl.dot(a, tl.trans(a))`，K/V 零额外访存； 内积维分块循环累加（D 可达数千，BDC=128/64 分档）。"
+   },
+   {
+    "heading": "§4.5 scale host 预计算",
+    "anchor": "4-5-scale-host",
+    "gist": "`C**-0.5` / `N**-0.5` 在 host 算成 fp32 标量传入，kernel 内只做一次 s*scale。"
+   },
+   {
+    "heading": "§5 证据基础（DAModule，2026-08，910B2 24 CubeCore）",
+    "anchor": "5-damodule-2026-08-910b2-24-cubecore",
+    "gist": "- 覆盖：B∈[1,4]、C∈[8,1024]、H·W∈[16,5041]、fp16 为主 + 少量 fp32/bf16。 - **Phase 3 一轮通过**（轮内修 3 个 A 类：PV 异构 dot / UB 面积 / 双分支布局），首版即 geomean **2.4313**、 精度 **50/50**、target 2.0 达标；Phase 4 三轮优化（tile 分档 / conv tile 收缩 / launch 常量 constexpr 化） **全部实测无提升**，IR 无新建议，终局以 Phas"
+   }
+  ],
+  "key_facts": [
+   "覆盖：B∈[1,4]、C∈[8,1024]、H·W∈[16,5041]、fp16 为主 + 少量 fp32/bf16。",
+   "**Phase 3 一轮通过**（轮内修 3 个 A 类：PV 异构 dot / UB 面积 / 双分支布局），首版即 geomean **2.4313**、",
+   "本类**没有投影段 GEMM 可吃**，收益全部在结构（双分支统一 kernel + ADD_OUT + 双路径分派）；tile 级微调已全部证伪（约束卡 §5.2）。"
+  ],
+  "implementation": {
+   "snippet": "```python\nif ADD_OUT:\n    prev = tl.load(out_ptr + base, mask=msk, other=0.0)\n    ov = ov + prev          # dtype_in add，对齐参考 out_pos + out_ch 的语义\ntl.store(out_ptr + base, ov, mask=msk)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/position_channel_attention__damodule.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

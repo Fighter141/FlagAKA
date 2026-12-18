@@ -1,0 +1,112 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.akg-opt.elementwise-reduce-fused",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|elementwise-reduce-fused|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "akg",
+   "ascend",
+   "elementwise-reduce-fused",
+   "guide"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Elementwise + Reduce 融合算子指南",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "适用于同时包含逐元素计算和全局归约两个阶段的复合算子。典型算子包括：损失函数（MSELoss, HuberLoss, HingeLoss, SmoothL1Loss, CrossEntropyLoss, KLDivLoss, CosineSimilarityLoss, TripletMarginLoss 等）、以及自定义的先逐元素变换再全局聚合的算子。这类算子的计算模式是：第一步对张量每个元素独立执行变换（差值、平方、clamp 等），第二步对变换结果做全局或按维度归约（sum/mean）得到标量或低维结果。与纯 elementwise 或纯 reduce 不同，这类算子需要在同一个 kernel 中融合两个阶段以避免中间结果的额外 GM 读写。"
+  },
+  "technique": "Elementwise + Reduce 融合算子指南",
+  "what": "适用于同时包含逐元素计算和全局归约两个阶段的复合算子。典型算子包括：损失函数（MSELoss, HuberLoss, HingeLoss, SmoothL1Loss, CrossEntropyLoss, KLDivLoss, CosineSimilarityLoss, TripletMarginLoss 等）、以及自定义的先逐元素变换再全局聚合的算子。这类算子的计算模式是：第一步对张量每个元素独立执行变换（差值、平方、clamp 等），第二步对变换结果做全局或按维度归约（sum/mean）得到标量或低维结果。与纯 elementwise 或纯 reduce 不同，这类算子需要在同一个 kernel 中融合两个阶段以避免中间结果的额外 GM 读写。 — 适用于先逐元素计算、再全局归约的复合算子（损失函数等）",
+  "when": "Designing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "Keep active UB live tensors within 192 KB per AIV on Atlas A2 / Atlas A3."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef fused_loss_kernel(\n    pred_ptr, target_ptr, output_ptr,\n    n_elements,\n    BLOCK_SIZE: tl.constexpr, CORE_NUM: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    num_blocks = tl.cdiv(n_elements, BLOCK_SIZE)\n    local_sum = tl.zeros((1,), dtype=tl.float32)\n\n    for block_id in range(pid, num_blocks, CORE_NUM):\n        offsets = block_id * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n        mask = offsets < n_elements\n        pred = tl.load(pred_ptr + offsets, mask=mask, other=0.0)\n        target = tl.load(target_ptr + offsets, mask=mask, other=0.0)\n\n# Elementwise 阶段\n        diff = pred - target\n        loss_elem = diff * diff  # MSELoss 为例\n\n# 块内归约\n        local_sum += tl.sum(loss_elem, axis=0)\n\n# 跨块归约\n    tl.atomic_add(output_ptr, local_sum / n_elements)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "akg/triton-ascend/triton-ascend-elementwise-reduce-fused",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

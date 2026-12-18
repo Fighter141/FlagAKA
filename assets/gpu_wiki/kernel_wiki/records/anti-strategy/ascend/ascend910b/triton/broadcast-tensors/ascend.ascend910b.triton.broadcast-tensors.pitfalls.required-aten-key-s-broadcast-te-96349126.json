@@ -10,7 +10,8 @@
    "vendor": "ascend",
    "arch": "ascend910b",
    "architectures": [
-    "ascend910b"
+    "ascend910b",
+    "ascend910c"
    ],
    "product": "ascend910b",
    "dsl": "triton",

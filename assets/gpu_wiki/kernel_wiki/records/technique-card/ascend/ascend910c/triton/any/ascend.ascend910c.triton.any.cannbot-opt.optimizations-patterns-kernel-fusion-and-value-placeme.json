@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-kernel-fusion-and-value-placeme",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-kernel-fusion-and-value-placeme|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "data_movement-data_copy",
+   "optimization",
+   "optimizations-patterns-kernel-fusion-and-value-placeme"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Kernel 融合与值放置",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "当可共享计算或省去中间张量写回时合并算子；当分开能保住更快路径或边界时保持独立，并决定值的驻留位置。"
+  },
+  "technique": "Kernel 融合与值放置",
+  "what": "当可共享计算或省去中间张量写回时合并算子；当分开能保住更快路径或边界时保持独立，并决定值的驻留位置。 — Combine operations when they can share computation or avoid writing an intermediate tensor to memory; alternatively, emit a mapping the consumer would otherwise rebuild, as a byproduct while the producer already owns both coordinates. Keep separate kernels whe",
+  "when": "An ordered computation path runs as several kernels or framework operations, within one operator call or across cooperating wrappers. One or more of these shapes is present: - **Large intermediate round trip**: one launch writes a large intermediate tensor to",
+  "caveats": [
+   "**Large intermediate round trip**: one launch writes a large intermediate",
+   "**Sibling or fan-out launches**: several launches reload the same inputs.",
+   "**Repeated dominant work**: multiple launches repeat the same dominant",
+   "**Glue operations**: framework copies, casts, or allocations sit between"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# REPLICATION is a positive tl.constexpr for row-major expanded routes.\ntl.store(forward_ptr + route, destination, mask=selected)\ntl.store(inverse_rows_ptr + destination, route // REPLICATION, mask=selected)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/kernel_fusion_and_value_placement.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

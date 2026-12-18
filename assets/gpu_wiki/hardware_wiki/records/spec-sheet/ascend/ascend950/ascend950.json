@@ -7,33 +7,175 @@
   "vendor": "ascend",
   "arch": "ascend950",
   "product": "ascend950",
-  "sm_arch": null,
-  "compute_capability": null
+  "compute_capability": "DAV_3510",
+  "sm_arch": "arch35"
  },
  "facts": {
-  "summary": "Huawei Ascend 950 (Atlas A5, DAV_3510) NPU architecture supported via FlagGems _ascend/a5 specialization.",
-  "peak_compute": [],
+  "summary": "Huawei Ascend 950PR (Atlas A5, DAV_3510 / arch35) SIMT+SIMD dual-mode NPU with 28 to 32 AICores (56 to 64 AIVs) at 1.65 GHz, 128 GB BaiLu memory at 1.6 TB/s, 256 KiB UB + 128 KB Register File per AIV, and 256 KB L0C per AIC.",
+  "peak_compute": [
+   {
+    "dtype": "mxfp4",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 1730,
+    "accumulate": "fp32",
+    "use_case": "32-AIC full-die Cube peak (combined Cube+Vector 1784; 28-AIC SKU: 1513 Cube / 1561 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "fp8",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 865,
+    "accumulate": "fp32",
+    "use_case": "HiF8/MXFP8/FP8 32-AIC Cube peak (combined 919; 28-AIC SKU: 756 Cube / 804 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "int8",
+    "unit": "TOPS",
+    "unit_kind": "cube-core",
+    "dense": 919,
+    "accumulate": "int32",
+    "use_case": "32-AIC combined Cube+Vector peak (28-AIC SKU: 804 TOPS)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "bf16",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 432,
+    "accumulate": "fp32",
+    "use_case": "32-AIC Cube peak (combined 486; 28-AIC SKU: 378 Cube / 425 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "fp16",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 432,
+    "accumulate": "fp32",
+    "use_case": "32-AIC Cube peak (combined 486; 28-AIC SKU: 378 Cube / 425 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "tf32",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 216,
+    "accumulate": "fp32",
+    "use_case": "32-AIC Cube peak (combined 243; 28-AIC SKU: 189 Cube / 212 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "fp32",
+    "unit": "TFLOPS",
+    "unit_kind": "vector-core",
+    "dense": 27,
+    "accumulate": "fp32",
+    "use_case": "32-AIC (64-AIV) Vector peak (28-AIC SKU: 23 TFLOPS)",
+    "provenance": "vendor-published"
+   }
+  ],
   "memory": {
-   "provenance": "architecture-analysis"
+   "capacity_gb": 128,
+   "kind": "BaiLu On-Package Memory (8 modules, 112 GB on binned SKU)",
+   "bandwidth_tb_s": 1.6,
+   "bus_width_bits": null,
+   "l2_cache_mb": 128,
+   "l2_cacheline_bytes": 512,
+   "l2_read_bandwidth_tb_s": 5.28,
+   "ub_kb_per_aiv": 256,
+   "l1_kb_per_aic": 512,
+   "l0a_kb_per_aic": 64,
+   "l0a_mx_kb_per_aic": 4,
+   "l0b_kb_per_aic": 64,
+   "l0b_mx_kb_per_aic": 4,
+   "l0c_kb_per_aic": 256,
+   "bt_kb_per_aic": 4,
+   "ssbuf_kb_per_aicore": 3,
+   "provenance": "vendor-published"
   },
   "compute_units": {
-   "provenance": "architecture-analysis"
+   "sm_count": 32,
+   "aicore_count_full": 32,
+   "aicore_count_binned": 28,
+   "aiv_per_aicore": 2,
+   "aiv_count_full": 64,
+   "aiv_count_binned": 56,
+   "clock_ghz": 1.65,
+   "warp_size": 32,
+   "max_threads_per_aiv": 2048,
+   "register_file_kb_per_aiv": 128,
+   "regtensor_vl_bytes": 256,
+   "shared_memory_kb_per_sm": 256,
+   "npu_arch": 3510,
+   "programming_model": "SIMT+SIMD",
+   "structured_sparsity_4to2": false,
+   "provenance": "vendor-published"
   },
+  "deltas_vs": [
+   {
+    "product": "ascend910c",
+    "changes": [
+     {
+      "field": "memory.ub_kb_per_aiv",
+      "from": 192,
+      "to": 256,
+      "delta_pct": 33.33,
+      "note": "Physical UB per AIV increased from 192 KB to 256 KiB"
+     },
+     {
+      "field": "memory.l0c_kb_per_aic",
+      "from": 128,
+      "to": 256,
+      "delta_pct": 100.0,
+      "note": "Cube L0C accumulator buffer doubled to 256 KB"
+     },
+     {
+      "field": "compute_units.structured_sparsity_4to2",
+      "from": "supported",
+      "to": "unsupported",
+      "delta_pct": null,
+      "note": "DAV_3510 sets sparsity=0; do not assume 4:2 structured sparsity on A5"
+     }
+    ]
+   },
+   {
+    "product": "ascend950dt",
+    "changes": [
+     {
+      "field": "memory.bandwidth_tb_s",
+      "from": 4.0,
+      "to": 1.6,
+      "delta_pct": -60.0,
+      "note": "950PR targets prefill/recommendation (1.6 TB/s) whereas 950DT delivers 4.0 TB/s"
+     }
+    ]
+   }
+  ],
   "unavailable": {
-   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+   "bus_width_bits": "Proprietary BaiLu 8-module interface bus width is not stated in bits in the Ascend 950 architecture whitepaper."
   },
   "usage_notes": [
-   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+   "SKU core counts (32 vs 28 AICores) must be read from platform_config/<Full_SoC_version>.ini or runtime device attributes rather than assumed from Short_SoC_version.",
+   "DAV_3510 introduces an explicit 128 KB Register File (RegTensor VL=256B, MaskReg 32B) between UB and VEC and disables 4:2 structured sparsity (sparsity=0)."
   ]
  },
  "provenance": {
-  "evidence_class": "architecture-analysis",
+  "evidence_class": "vendor-published",
   "sources": [
    {
-    "title": "ascend950 backend specification",
-    "kind": "third-party-analysis",
-    "ref": "FlagGems/src/flag_gems/runtime/backend/_ascend/__init__.py"
+    "title": "Ascend 950 NPU Architecture Whitepaper (Table 3-1 & Section 4)",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/common/platforms/concepts/ascend950dt_vs_pr_overrides"
+   },
+   {
+    "title": "CANNBot target_ascend950pr verified platform card",
+    "kind": "internal-note",
+    "ref": "cannbot-knowledge/common/platforms/concepts/target_ascend950pr"
    }
-  ]
+  ],
+  "last_verified": "2026-11-26"
  }
 }

@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-window-2d-ub-staging",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-window-2d-ub-staging|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-memory_access",
+   "memory",
+   "optimization",
+   "optimizations-patterns-window-2d-ub-staging"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 2D 窗口 UB Staging",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "2D 采样 kernel（resize/gather-window/pooling 类）为每个输出点读多个重叠输入样本时，先整行 staging 进 UB 再片上取样。"
+  },
+  "technique": "2D 窗口 UB Staging",
+  "what": "2D 采样 kernel（resize/gather-window/pooling 类）为每个输出点读多个重叠输入样本时，先整行 staging 进 UB 再片上取样。 — For 2D sampling kernels (resize, gather-window, pooling-like) whose hot path reads multiple overlapping input samples per output point, stage one rectangular input block from global memory into UB per program, flatten it, and serve all window reads from UB via",
+  "when": "Your kernel samples a 2D input with overlapping windows — resize, gather-window, or pooling-like — so each output point reads several input samples, and the hot loop issues one dynamic-index global load per sample: The rewrite stages one rectangular input bloc",
+  "caveats": [
+   "One input sample per output and access is already row-contiguous — staging may not pay off.",
+   "Input layout is non-contiguous; a rectangular GM→UB copy is invalid without reordering first.",
+   "The profile is dominated by scalar control (select chains), not memory — see `scalar-latency-trap-removal`.",
+   "A larger tile overflows UB or grows the staged block faster than it saves programs."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nfor tap in range(K):\n    acc += w[tap] * tl.load(gm_ptr + row_off[tap] * in_w + col_off[tap])\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/window_2d_ub_staging.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

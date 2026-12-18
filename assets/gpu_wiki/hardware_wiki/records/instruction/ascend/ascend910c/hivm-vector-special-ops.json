@@ -1,0 +1,47 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-special-ops",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.varange",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "value[i0, i1, ..., in] = offset + Σ_k (i_k * strides[k])"
+  ],
+  "semantics": "hivm.hir.varange 序列生成、vmulextended 双输出乘扩展、vmulext 高 32 位乘积的语义与差异：varange 的 offset/strides 语义、vmulextended 仅 I16 双输出、vmulext 恒标量降级。",
+  "constraints": [
+   "`offset`（Optional<Index>，默认 0）；`strides`（Variadic<Index>，≥1，个数应等于 rank）。",
+   "类型：I16, I32, F16, F32, I64；rank ≤ 3。",
+   "降级 → `hfusion.arange`。",
+   "**仅 I16**，rank ≤ 1；2 输入 2 输出。",
+   "输出 1：32 位乘积的**高 16 位**；输出 2：**低 16 位**。",
+   "HIVM_VectorOp 基类，非 ElementwiseBinaryOp。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 特殊向量运算（hivm.hir.varange / vmulextended / vmulext）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_special_ops"
+   }
+  ]
+ }
+}

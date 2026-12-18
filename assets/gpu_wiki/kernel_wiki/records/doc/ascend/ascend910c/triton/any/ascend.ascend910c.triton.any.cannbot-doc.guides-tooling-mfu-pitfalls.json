@@ -1,0 +1,177 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-tooling-mfu-pitfalls",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-tooling-mfu-pitfalls|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "debugging",
+   "guides-tooling-mfu-pitfalls",
+   "performance-analysis"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 坑与解读（MFU 测定）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 坑与解读（MFU 测定）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MFU 测定过程中的已知坑与解读：峰值口径、dtype 修正、profiling 误差、benchmark 漂移等易错点排查。"
+  },
+  "title": "坑与解读（MFU 测定）",
+  "summary": "MFU 测定过程中的已知坑与解读：峰值口径、dtype 修正、profiling 误差、benchmark 漂移等易错点排查。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "下面每一条都是在 `20_FlashAttentionV2`（Triton-Ascend，910B2/B2C）上实测踩到的， 不是推测。 ---"
+   },
+   {
+    "heading": "坑 1：峰值不区分 dtype，fp32 的 MFU 被低估约 4 倍",
+    "anchor": "1-dtype-fp32-mfu-4",
+    "gist": "ops-profiling 的 `_resolve_peak_tflops` 从 cube 规格推峰值： 式子里**没有 dtype**，推出来的是 fp16/bf16 峰值。本机 `peak_calib.py` 实测 （4096³ GEMM，两次测量）： | dtype | 实测上限 | 占标称 353.89 | | float16 | 314~320 TFLOPS | ~89% | | bfloat16 | 317~320 TFLOPS | ~90% | | **float32** | **85 TFLOPS*"
+   },
+   {
+    "heading": "坑 2：自动 top-K 选出的三个 case 会混 dtype",
+    "anchor": "2-top-k-case-dtype",
+    "gist": "`--mfu` 未指定 `--cases`/`--max-cases` 时，`_select_mfu_top_cases` 按 `flops.py` 的返回值降序取 top-K（默认 3）。 **这个启发式本身是有效的，只测三个就够。** 50 case 全量实测验证过：自动选出的 `[36, 46, 48]` 在两种口径下**都命中了全局最大值**（标称口径 max = case 46， 修正口径 max = case 48），而尾部小 shape 全部 ≤0.2%。所以默认流程只跑 top-3， 不必为了\"保险"
+   },
+   {
+    "heading": "坑 3：`__file__` 派生的用例路径（静默失效）",
+    "anchor": "3-file",
+    "gist": "参考实现常这样找用例： 改名成 `model.py` 之后它会去找 `model.json`；被测实现里还可能**硬编码**原始文件名。 找不到时通常不抛异常，而是走兜底路径（返回空 cache / 用随机合成输入）， **采集能跑完，数据是错的**。 `prepare_op_dir.py` 会自动补齐：复制成 `model.json`、原始文件名，再扫描两个实现 源码里所有 `*.json` 字面量各复制一份。代价是目录里有多份同名用例，**改用例时要全部同步**。 ---"
+   },
+   {
+    "heading": "坑 4：解析用的 warmup/repeats 必须和采集时一致",
+    "anchor": "4-warmup-repeats",
+    "gist": "`mfu_decompose.py` 按 `warmup + repeats` 把 kernel 行等分成若干次迭代、丢掉 warmup 份。数字对不上就切不出整数份。 默认它从 `performance.json` 读这两个值（连同每个 case 的 PROF 目录绝对路径）， 所以正常流程不会踩到。只有手工用 `--warmup/--repeats` 覆盖时才需要自己对齐—— 对不上会直接报错而不是给出错误数字： ---"
+   },
+   {
+    "heading": "坑 5：quick 模式对同名 kernel 的多次发射是**求和**",
+    "anchor": "5-quick-kernel",
+    "gist": "`_parse_msprof_duration_quick` 把一次迭代内所有 kernel 的 `task_time` 相加。 本例每次迭代发射 5 个 kernel（4 次 `linear_kernel` + 1 次 `flash_attention_kernel`）， 4 次 linear 全部计入。这对 MFU 是**正确**的口径（分母要覆盖算子的全部执行时间）。 注意别和某些 benchmark 工具\"按 kernel 名分组、同名只计一次\"的口径混起来—— 那种口径下这个算子的时间会少算 3 次投影。"
+   },
+   {
+    "heading": "坑 6：CANN 环境",
+    "anchor": "6-cann",
+    "gist": "编译器/profiler 相关结论对 CANN 版本敏感。采集前确认： 非交互 shell 可能读不到 `set_env.sh`，会静默跑在旧 CANN 上，整片结论作废。 ---"
+   },
+   {
+    "heading": "坑 7：放大 shape 时用例文件名不统一（静默失效）",
+    "anchor": "7-shape",
+    "gist": "各算子 `model.py` 读用例的方式不一样，有的 `os.path.splitext(__file__)[0]+\".json\"` （即 `model.json`），有的硬编码 `\"<OpName>.json\"`。只写其中一个，后一类算子会 **继续跑原始小 shape 且完全不报错**。 症状：**耗时不随数据增长**。实测 43_CoordAtt 数据 ×6561、耗时 ×1.06。 对策：把 case 写进目录下所有候选用例文件（`max_shape_probe.py: case_files()`）。"
+   },
+   {
+    "heading": "坑 8：只验被测实现，不验参考实现",
+    "anchor": "8",
+    "gist": "`ModelNew` 能跑通不代表 shape 合法。等比缩放常破坏参考实现里的形状约束 （卷积权重尺寸、固定 reshape），实测 94 个算子里 26 个出现 \"参考实现拒绝、被测实现照跑\"，同时 FLOPs 也算不出来。 对策：把\"参考实现 FakeTensor 追踪成功且 FLOPs>0\"作为硬闸。纯 CPU，很便宜。"
+   },
+   {
+    "heading": "坑 9：混合实现只统计 triton kernel → MFU 虚高",
+    "anchor": "9-triton-kernel-mfu",
+    "gist": "很多 `ModelNew` 是 triton kernel + torch/aclnn 的混合实现。按 `aclnn` 前缀过滤框架算子， 会导致分子算整个算子、分母只算 triton 部分。实测 26_ViTAttention 因此得到 **102.9%**， 超过 90.4% 的物理上限。 对策：按 `Task Start Time(us)` 排序后做周期检测取最后 N 个周期， setup 的输入生成算子自然排除，混合实现的 torch 算子被正确计入。 **MFU > 90.4% 一律视为口径错误**，不要"
+   },
+   {
+    "heading": "坑 10：采集残缺时静默出数",
+    "anchor": "10",
+    "gist": "算子探测阶段跑通、加 PMU 后仍可能崩（aicore 异常 507015）。若只采到 1 次前向 却仍按 N 次迭代平均，MFU 会大 N 倍。 对策：runner 跑完打印哨兵行，汇总时校验；缺失则不出 MFU 并标注\"采集残缺\"。"
+   },
+   {
+    "heading": "坑 11：PMU 流水占比 > 1",
+    "anchor": "11-pmu-1",
+    "gist": "占比本应 ≤1。实测 1233 行中有 1 个算子的 5 个 `aic_*` 项同时 >1 （`aic_mte2` 加权到 3.170），是 MIX kernel 的 `aicore_time` 被低估、计数不自洽。 对策：任一原始比值 >1.05 时标记\"PMU 计数不自洽\"，**不做 bound 判定**。"
+   }
+  ],
+  "key_facts": [
+   "**数据失真**：同一 shape 同一 kernel，16 路并发下 Task Duration 666 ms、核活跃 52.6%；",
+   "**直接采不到**：12 路队列 × 每算子 3 个精测点时，10 个算子的精测全部返回",
+   "真的 cube-bound → fp32 吞吐应该是 fp16 的 ~1/4",
+   "fp32 和 fp16 **跑出同样的 TFLOPS** → cube 大部分时间在空等，瓶颈在别处",
+   "**块粒度 mask**：`kv_end = min(sq_start + BLOCK_SQ, S)` 只跳过整块，对角块内的",
+   "**两趟 QK dot**（online softmax 求 m/l 一趟、求 w 一趟）—— 两种路径都有",
+   "大 shape GEMM / Attention 类优化良好的 kernel：MFU 40%~60%+",
+   "小 shape（行数少、核铺不满）：个位数很正常，此时该看核切分策略而非 cube 流水"
+  ],
+  "implementation": {
+   "snippet": "```python\njson_path = os.path.splitext(__file__)[0] + \".json\"\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/tooling/mfu_pitfalls.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

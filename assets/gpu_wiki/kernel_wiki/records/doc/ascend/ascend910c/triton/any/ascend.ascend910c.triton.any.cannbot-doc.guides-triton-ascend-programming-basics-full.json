@@ -1,0 +1,177 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-triton-ascend-programming-basics-full",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-triton-ascend-programming-basics-full|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "design",
+   "guides-triton-ascend-programming-basics-full",
+   "programming_model"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton Ascend 基础知识参考手册（全量）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton Ascend 基础知识参考手册（全量）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend 编程基础全量参考手册：API、编程模式、优化策略与调试技巧（对应 programming_basics 提炼卡的 verbatim 全量版）。"
+  },
+  "title": "Triton Ascend 基础知识参考手册（全量）",
+  "summary": "Triton Ascend 编程基础全量参考手册：API、编程模式、优化策略与调试技巧（对应 programming_basics 提炼卡的 verbatim 全量版）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "本文档汇集 Triton Ascend 编程的基础知识，包括 API 参考、编程模式、优化策略和调试技巧。 ---"
+   },
+   {
+    "heading": "1.1 核心概念",
+    "anchor": "1-1",
+    "gist": "Triton Ascend 采用与 Triton GPU 类似的执行模型： - **Kernel（内核）**：用 `@triton.jit` 装饰的函数，在 NPU 上并行执行 - **Grid（网格）**：启动的并行程序总数，由 `kernel[grid](args)` 指定 - **Block（块）**：每个程序处理的数据块，由 `tl.program_id(0)` 区分"
+   },
+   {
+    "heading": "内存层次",
+    "anchor": "item",
+    "gist": "- **全局内存**: 主内存，所有程序可访问，延迟高 - **共享内存**: 块内共享，延迟低，容量有限 - **寄存器**: 每个线程私有，最快访问"
+   },
+   {
+    "heading": "1.4 边界处理（Mask）",
+    "anchor": "1-4-mask",
+    "gist": "使用 mask 防止越界访问，确保只处理合法范围内的数据："
+   },
+   {
+    "heading": "1.5.1 向量操作模式",
+    "anchor": "1-5-1",
+    "gist": "适用于元素级运算：加法、乘法、激活函数等。"
+   },
+   {
+    "heading": "1.5.2 归约模式",
+    "anchor": "1-5-2",
+    "gist": "适用于求和、最大值、最小值等聚合操作。"
+   },
+   {
+    "heading": "1.5.3 矩阵乘法模式",
+    "anchor": "1-5-3",
+    "gist": "使用块指针高效处理 2D 数据。"
+   },
+   {
+    "heading": "1.6 Autotune 使用",
+    "anchor": "1-6-autotune",
+    "gist": "Triton 支持 `autotune` 自动调优，但 **Ascend NPU 不支持 `num_warps`、`num_ctas`、`num_stages` 等 CUDA 专用调优参数**。在 Ascend 上主要调优： - `BLOCK_SIZE` / `XBLOCK` / `XBLOCK_SUB` 等分块参数 - `grid` 维度（核数） ---"
+   },
+   {
+    "heading": "2.1 装饰器与启动",
+    "anchor": "2-1",
+    "gist": "| API | 说明 | | `@triton.jit` | 将 Python 函数编译为 Triton 内核 | | `tl.program_id(axis)` | 当前程序在 grid 指定维度上的 ID | | `tl.num_programs(axis)` | grid 在指定维度上的程序总数 | | `triton.cdiv(x, y)` | 向上取整除法：`(x + y - 1) // y` | **@triton.jit 示例**： - **作用**: 将 Python 函数编译为硬件内核 - **约"
+   },
+   {
+    "heading": "2.2 内存访问",
+    "anchor": "2-2",
+    "gist": "| API | 说明 | | `tl.load(ptr, mask=None, other=0.0, boundary_check=None)` | 从全局内存加载数据 | | `tl.store(ptr, value, mask=None, boundary_check=None)` | 将数据写入全局内存 | | `tl.make_block_ptr(base, shape, strides, offsets, block_shape, order)` | 创建块指针，用于 2D/高维块访问 | | `tl.a"
+   },
+   {
+    "heading": "2.3 张量构造与索引",
+    "anchor": "2-3",
+    "gist": "| API | 说明 | | `tl.arange(start, end)` | 创建一维索引张量 | | `tl.zeros(shape, dtype)` | 创建全零张量 | | `tl.full(shape, value, dtype)` | 创建填充指定值的张量 | | `tl.cast(tensor, dtype)` | 类型转换 | **tl.arange 示例:** - **参数**: `start`, `end` - 起始和结束值 - **返回**: 连续整数序列 - **用途**: 创建索引序列"
+   },
+   {
+    "heading": "2.4 数学与归约",
+    "anchor": "2-4",
+    "gist": "| API | 说明 | | `tl.cdiv(a, b)` | 向上取整除法 | | `tl.dot(a, b)` | 矩阵乘法 / 点积 | | `tl.sum(tensor, axis)` | 沿轴求和 | | `tl.max(tensor, axis)` | 沿轴求最大值 | | `tl.where(condition, x, y)` | 条件选择 | **tl.cdiv 示例:** - **参数**: `a`, `b` - 被除数和除数 - **返回**: 向上取整的除法结果 ⌈a/b⌉ - **用途**"
+   }
+  ],
+  "key_facts": [
+   "**Kernel（内核）**：用 `@triton.jit` 装饰的函数，在 NPU 上并行执行",
+   "**Grid（网格）**：启动的并行程序总数，由 `kernel[grid](args)` 指定",
+   "**Block（块）**：每个程序处理的数据块，由 `tl.program_id(0)` 区分",
+   "**全局内存**: 主内存，所有程序可访问，延迟高",
+   "**共享内存**: 块内共享，延迟低，容量有限",
+   "**寄存器**: 每个线程私有，最快访问",
+   "`BLOCK_SIZE` / `XBLOCK` / `XBLOCK_SUB` 等分块参数",
+   "`grid` 维度（核数）"
+  ],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef triton_better_kernel(in_ptr0, out_ptr0, xnumel, XBLOCK: tl.constexpr, XBLOCK_SUB: tl.constexpr):\n# Step 1: 计算当前核的起始偏移（核间切分）\n    xoffset = tl.program_id(0) * XBLOCK\n\n# Step 2: 核内循环（核内切分）\n    for xoffset_sub in range(0, XBLOCK, XBLOCK_SUB):\n# Step 3: 构造数据索引\n        x_index = xoffset + xoffset_sub + tl.arange(0, XBLOCK_SUB)[:]\n\n# Step 4: 边界处理（mask）\n        xmask = x_index < xnumel\n\n# Step 5: 加载 → 计算 → 存储\n        x = tl.load(in_ptr0 + x_index, xmask)\n        ret = x * 0.5 * (1.0 + tl.erf(x / tl.sqrt(2.0)))\n        tl.store(out_ptr0 + x_index, ret, xmask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/triton_ascend/programming_basics_full.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

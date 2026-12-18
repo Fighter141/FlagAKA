@@ -1,0 +1,160 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-compilation-pipeline-hfusion-to-hivm",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-compilation-pipeline-hfusion-to-hivm|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-hfusion-to-hivm",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion → HIVM 转换（ConvertHFusionToHIVM 与 mm-map-mode）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion → HIVM 转换（ConvertHFusionToHIVM 与 mm-map-mode）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "ConvertHFusionToHIVM（convert-hfusion-to-hivm）的语义与 mm-map-mode（core_op / macro_instr）矩阵乘映射策略，ND→Fractal 布局转换、同步插入规则，及 ConvertHFusionToVector / ConvertTensorToHIVM 辅助路径。"
+  },
+  "title": "HFusion → HIVM 转换（ConvertHFusionToHIVM 与 mm-map-mode）",
+  "summary": "ConvertHFusionToHIVM（convert-hfusion-to-hivm）的语义与 mm-map-mode（core_op / macro_instr）矩阵乘映射策略，ND→Fractal 布局转换、同步插入规则，及 ConvertHFusionToVector / ConvertTensorToHIVM 辅助路径。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HFusion→HIVM 是 BiShengIR 流水线的关键一跳：把融合后的高层算子图（命名算子 + linalg.generic + 调度/tiling 信息）转换为硬件指令映射图，决定算子落到 Cube / Vector / DMA 哪个执行单元。HIVM 方言总览见 overview。"
+   },
+   {
+    "heading": "ConvertHFusionToHIVM（`convert-hfusion-to-hivm`，ModuleOp）",
+    "anchor": "converthfusiontohivm-convert-hfusion-to",
+    "gist": "- 构造函数 `mlir::createConvertHFusionToHIVMPass()`。 - 依赖方言：func、hivm、memref、arith、affine、scf、vector、linalg。 - 唯一选项 `mm-map-mode`（默认 `core_op`），控制矩阵乘法如何映射： | 模式 | 说明 | 适用 | | `core_op` | 映射为 HIVM Core 操作（Cube 单元），数据布局转 Fractal（Z 形/N 形） | 大规模矩阵乘 | | `macro_instr` |"
+   },
+   {
+    "heading": "算子映射规则",
+    "anchor": "item",
+    "gist": "| HFusion 算子 | HIVM 侧映射 | 执行单元 | | 矩阵乘法（core_op / macro_instr） | Cube Core 操作 / 宏指令（`hir.matmul`、`hir.mmadL1` 族，见 macro_overview） | Cube | | 逐元素运算 | 向量操作（`hir.vadd` 等，见 vector_overview） | Vector | | 归约"
+   },
+   {
+    "heading": "内存布局转换",
+    "anchor": "item",
+    "gist": "转换把 ND 布局改为硬件特定格式（布局概念见 data_layout）： | 场景 | 输入 | 输出 | | Cube A 矩阵 | ND (M×K) | Fractal (zN) | | Cube B 矩阵 | ND (K×N) | Fractal (nZ) | | Cube C 矩阵 | Fractal (zN) | ND (M×N) | | Vector 运算 | ND | ND（保持） |"
+   },
+   {
+    "heading": "同步插入规则",
+    "anchor": "item",
+    "gist": "转换过程自动插入同步（机制详解见 sync_sync_injection）： 1. **Cube→Vector 依赖**：插同步确保 Cube 计算完成后再被 Vector 消费。 2. **DMA→计算依赖**：插同步确保数据搬运完成后再启动计算。 3. **多缓冲切换**：插同步确保前一个缓冲实例使用完毕（多缓冲机制见 multi_buffer）。"
+   },
+   {
+    "heading": "辅助转换 Pass",
+    "anchor": "pass",
+    "gist": "| Pass | CLI 参数 | 说明 | | ConvertHFusionToVector | `convert-hfusion-to-vector` | HFusion → vector 方言（寄存器模式），SIMT 路径用，跳过 HIVM 的 Cube 映射；依赖 vector、linalg、memref、arith、scf | | ConvertTensorToHIVM | `convert-tensor-to-hivm` | tensor 直接 → HIVM，跳过 HFusion 层 |"
+   },
+   {
+    "heading": "转换后的典型结构",
+    "anchor": "item",
+    "gist": "多缓冲场景下同一逻辑缓冲展开为多个物理实例，DMA 搬运下一片与当前片计算重叠，由 set_flag/wait_flag 维持依赖。"
+   },
+   {
+    "heading": "与后续阶段的衔接",
+    "anchor": "item",
+    "gist": "`ConvertHFusionToHIVM` 完成后进入 HIVM 变换阶段：类型/内存作用域/布局推断、内存规划、同步注入（见 hivm_transforms card），再经 SIMD / SIMT / MIX 三条路径之一 lowering 到后端（见 hivm_to_backend card）。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Conversion/Passes.td)"
+   }
+  ],
+  "key_facts": [
+   "构造函数 `mlir::createConvertHFusionToHIVMPass()`。",
+   "依赖方言：func、hivm、memref、arith、affine、scf、vector、linalg。",
+   "唯一选项 `mm-map-mode`（默认 `core_op`），控制矩阵乘法如何映射："
+  ],
+  "implementation": {
+   "snippet": "```python\n%buf_a = memref.alloc ...                    ; Cube 输入缓冲\n%dma_a = hivm.hir.load/copy ... -> %buf_a    ; DMA 搬运\nhivm.hir.set_flag / wait_flag ...            ; 等 DMA 完成\nhivm.hir.matmul / mmadL1 ...                 ; Cube 矩阵乘\nhivm.hir.set_flag / wait_flag ...            ; 等 Cube 完成\nhivm.hir.vadd ...                            ; Vector 逐元素\nhivm.hir.store ...                           ; DMA 写回\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/hfusion_to_hivm.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

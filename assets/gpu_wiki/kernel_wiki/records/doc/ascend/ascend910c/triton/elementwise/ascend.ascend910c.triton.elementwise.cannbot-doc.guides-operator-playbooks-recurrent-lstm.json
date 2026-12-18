@@ -1,0 +1,177 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.guides-operator-playbooks-recurrent-lstm",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-operator-playbooks-recurrent-lstm|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "lstm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-elementwise-arithmetic",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-recurrent-lstm",
+   "implementation",
+   "implementation-memory_management"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): LSTM 算子（lstm） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): LSTM 算子（lstm） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: recurrentneuralnetwork。"
+  },
+  "title": "LSTM 算子（lstm） 实现手册",
+  "summary": "算子类别: recurrentneuralnetwork。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 recurrent_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 LSTM 算子（lstm）",
+    "anchor": "2-lstm-lstm",
+    "gist": "**算子类别**: `recurrent-neural-network` **典型特征**: 4-gate(i/f/g/o) 递归，cell state c + hidden h 双状态，单层前向；输入 x[S,B,I]、W_ih[4H,I]、W_hh[4H,H]；多 dtype（fp32/fp16/bf16）、多 shape（含 batch_first 翻转）。 **性能基准**: 60/60 pass，几何平均加速比 **13.3673x** vs torch（ascend910b1）"
+   },
+   {
+    "heading": "L1.1 禁止 host 侧 `.t()` / `.transpose()`；权重按原生 `[4H,I]` / `[4H,H]` 布局传入 kernel，kernel 内 coalesced 加载 + `tl.trans`",
+    "anchor": "l1-1-host-t-transpose-4h-i-4h-h-kernel-k",
+    "gist": "- **必须** 以 nn.LSTM 原生布局 `[4H,I]` / `[4H,H]` 直接传入 kernel，**禁止** host 侧 `weight_ih_l0.t().contiguous()`、`weight_hh_l0.t().contiguous()` 或 `output.transpose(0,1).contiguous()`。 - **Why:** host 转置方法在需求上被禁止；同时在 triton-ascend 上，若直接按 `[BK,BN]` tile 交换 stride 读取（`offs"
+   },
+   {
+    "heading": "L1.2 冷编译首次执行稳定性：禁止 kernel 内跨 timestep 循环，必须使用 host-loop 单步 kernel",
+    "anchor": "l1-2-kernel-timestep-host-loop-kernel",
+    "gist": "- **必须** 将跨时间步的 recurrence 放在 **host 侧循环**（`for t in range(S):`），每个 timestep 启动独立的单步 kernel（输入投影 matmul / h@W_hh matmul / gate elementwise-update）。**禁止**在单个 `@triton.jit` kernel 内写 `for t in range(S)` 并配合 double-buffer workspace 完成多步递归。 - **Why:** triton-ascen"
+   },
+   {
+    "heading": "§2.2 Layer 2: 算法骨架",
+    "anchor": "2-2-layer-2",
+    "gist": "当前稳定实现统一走 **host-loop 单步 kernel**（L1.1 + L1.2），所有 shape 共用同一路径，不做 I/H dispatch，也不在 kernel 内做 gate 合并。整体结构如下： **4-gate 处理**：`lstm_input_proj_kernel` 与 `lstm_hh_gemm_kernel` 都输出 4H 宽度的 gate buffer；`lstm_gate_update_kernel` 在 elementwise 阶段拆成 i/f/g/o，分别做 sigmoid/"
+   },
+   {
+    "heading": "§2.3 Layer 3: 关键技巧（可参考，不可照抄）",
+    "anchor": "2-3-layer-3",
+    "gist": "- **bias 合并到输入投影**：`b_ih + b_hh` 在 host 侧相加后一次性加到 `x_proj`，避免在每个 timestep 重复加 bias；bias 为 None 时创建 `torch.zeros(4H)` 占位，避免 kernel 分支。 - **工作区强制 fp32**：`h_ws/c_ws` 与 `x_proj/gbuf` 都用 fp32，只在最终写 output / 返回 h_n/c_n 时 `.to(x.dtype)`，减少递归中 fp16 累放误差。 - **gate buff"
+   },
+   {
+    "heading": "§2.4 LSTM 性能基准（ascend910b1，60-case 几何平均）",
+    "anchor": "2-4-lstm-ascend910b1-60-case",
+    "gist": "| 方案 | 几何平均 | 说明 | | --- | --- | --- | | **host-loop 单步 kernel 重实现 + 原生权重 `tl.trans`（L1.1 + L1.2）** | **13.3673** | **2026-08-07 最终稳定版本，移除 host `.t()`/`.transpose()`，kernel 内 coalesced load + `tl.trans`，60/60 verify + 冷启动稳定性验证** | **host-loop + 原生权重布局**：将 recu"
+   },
+   {
+    "heading": "§2.5 融合搜索基因编码存档（1_LSTM, 910b2, 2026-09-01）",
+    "anchor": "2-5-1-lstm-910b2-2026-09-01",
+    "gist": "来源：`triton-optimizer-multi-agent` fusion-search 模式，R1 构建初始基因池即达收敛，**C1 停止（1 round）**。best_speedup = **14.7686**（route-1，60/60 case 精度 PASS）。torch 基线 = `nn.LSTM` msprof geomean **0.3024ms** → impl **0.0205ms**。final kernel `1_LSTM_final.py`（md5 96160035）。full 9"
+   },
+   {
+    "heading": "active 基因（收敛后保留）",
+    "anchor": "active",
+    "gist": "| 基因 | 类别 | fitness | 编码动作 | 实测结论 | | G001 | structural | 14.7686 | 权重原生布局 + kernel 内 tl.trans：W_ih[4H,I]/W_hh[4H,H] 按 [BN,BK] coalesced 加载，寄存器转置 | 结构性最大杠杆；禁 host .t()/.transpose() | | G005 | compute | 14.7686 | bias 合并到输入投影：b_ih+b_hh host 侧一次相加；None 时 zeros(4"
+   },
+   {
+    "heading": "§3 GRU 算子（gru）",
+    "anchor": "3-gru-gru",
+    "gist": "**待归档**。3-gate(r/z) 递归、单 h 状态（无 cell），递推 `h_t = (1-z)·h_{t-1} + z·r̃`。可复用：§1 R1-R5 全部通用约束；无 cell state → R4 只需一组双缓冲。优化重点在于 host-loop 拆分后的单步 matmul + elementwise 的 tile 与 UB 适配。 ---"
+   },
+   {
+    "heading": "§4 RNN 算子（vanilla rnn）",
+    "anchor": "4-rnn-vanilla-rnn",
+    "gist": "**待归档**。单 gate `h_t = tanh(x_t@W_ih + h_{t-1}@W_hh + b)`。可复用：§1 R1-R4；单 gate 无 multi-load 问题，优化重点回到 UB/tile 形状与 R3 batch 分核的并行度挖掘。 ---"
+   }
+  ],
+  "key_facts": [
+   "**必须** 以 nn.LSTM 原生布局 `[4H,I]` / `[4H,H]` 直接传入 kernel，**禁止** host 侧 `weight_ih_l0.t().contiguous()`、`weight_hh_l0.t().contiguous()` 或 `output.transpose(0,1).contiguous()`。",
+   "**Why:** host 转置方法在需求上被禁止；同时在 triton-ascend 上，若直接按 `[BK,BN]` tile 交换 stride 读取（`offs_k*1 + offs_n*I`），tile 的快速轴 `BN` 会落在内存中非连续的 `4H` 维度上，产生非 coalesced gather load，实测几何平均从 7.2x 暴跌到 **0.12x**。",
+   "**How to apply:** 在 kernel 内先以**原生朝向 `[BN,BK]`** 加载权重（此时 `BK=I/H` 轴连续，coalesced），再在寄存器中用 `tl.trans` 转成 `[BK,BN]` 供 `tl.dot` 使用：",
+   "**batch_first I/O:** 输出按目标布局直接 `torch.empty(B,S,H)` 或 `(S,B,H)`，将逻辑 S/B/H stride 传入 gate-update kernel，避免末尾 `transpose()`；batch_first 输入用每步仿射切片 `x[:, t, :]` 读取（融合 GEMM 无法以仿射 stride 读 `[B,S,I]`）。",
+   "**必须** 将跨时间步的 recurrence 放在 **host 侧循环**（`for t in range(S):`），每个 timestep 启动独立的单步 kernel（输入投影 matmul / h@W_hh matmul / gate elementwise-update）。**禁止**在单个 `@triton.jit` kernel 内写 `for t in range(S)` 并配合 double-buffer workspace 完成多步递归。",
+   "**Why:** triton-ascend 上带有内部 timestep 循环 + double-buffer workspace 的 recurrence kernel，在冷编译后首次 device 执行时存在不稳定的首启路径；表现为 gate 累加异常（`gate_g/o` dot 贡献缺失），`sigmoid(gate_o)=0` → `h_new` 全零，同 shape 第二次执行才正确。该现象与 kernel 内部 recurrence 结构强相关，单纯的 dot 模式修改、grid 调整、kernel 间/内同步均无法可靠消除。**偶发精度",
+   "**How to apply:** 采用三层稳定 kernel 结构：",
+   "**与 R1/R4 的关系**：R1/R4 描述的是\"若必须在 kernel 内做时间串行\"时的约束；L1.2 是更高优先级的**替代方案**——直接把时间串行移出 kernel，用 host 循环保证正确性。当稳定性和 peak 性能冲突时，优先遵守 L1.2。"
+  ],
+  "implementation": {
+   "snippet": "```python\nw_native = tl.load(w_ptr + offs_n[:,None]*stride_w_n + offs_k[None,:]*stride_w_k, ...)\n  acc += tl.dot(x_tile, tl.trans(w_native))   # w_native[n,k] = weight[n,k] == W^T[k,n]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/recurrent__lstm.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

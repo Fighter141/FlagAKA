@@ -45,12 +45,12 @@ class DomesticVendorSpec:
 FOUR_DOMESTIC_VENDORS: Dict[str, DomesticVendorSpec] = {
     "ascend": DomesticVendorSpec(
         canonical_id="ascend",
-        display_name="Huawei Ascend NPU (昇腾)",
+        display_name="Huawei Ascend NPU (昇腾 910B / 910C / 950)",
         flaggems_vendor="ascend",
         wiki_vendor="ascend",
-        default_arch="ascend910b",
-        supported_archs=("ascend910b", "ascend950"),
-        products=("ascend910b", "ascend950"),
+        default_arch="ascend910c",
+        supported_archs=("ascend910b", "ascend910c", "ascend950", "ascend310p"),
+        products=("ascend910c", "ascend910b", "ascend950", "ascend950dt", "ascend310p"),
         device_name="npu",
         torch_import="torch_npu",
         visible_device_envs=("ASCEND_RT_VISIBLE_DEVICES",),
@@ -137,10 +137,40 @@ VENDOR_ALIASES: Dict[str, str] = {
     "cann": "ascend",
     "ascend910": "ascend",
     "ascend910b": "ascend",
+    "ascend910b1": "ascend",
+    "ascend910b2": "ascend",
+    "ascend910b2c": "ascend",
+    "ascend910b3": "ascend",
+    "ascend910b4": "ascend",
+    "910b": "ascend",
+    "atlas-a2": "ascend",
+    "atlasa2": "ascend",
+    "ascend910c": "ascend",
+    "910c": "ascend",
+    "atlas-a3": "ascend",
+    "atlasa3": "ascend",
+    "ascend910-9392": "ascend",
+    "ascend910-9391": "ascend",
+    "ascend910-9382": "ascend",
+    "ascend910-9381": "ascend",
+    "ascend910-9372": "ascend",
+    "ascend910-9362": "ascend",
     "ascend950": "ascend",
+    "ascend950pr": "ascend",
+    "ascend950dt": "ascend",
+    "950": "ascend",
+    "950pr": "ascend",
+    "950dt": "ascend",
+    "atlas-a5": "ascend",
+    "atlasa5": "ascend",
+    "ascend310p": "ascend",
+    "ascend310p3": "ascend",
+    "310p": "ascend",
+    "atlas-300i-duo": "ascend",
     "kunlunxin": "kunlunxin",
     "_kunlunxin": "kunlunxin",
     "xpu": "kunlunxin",
+    "xpu-p800": "kunlunxin",
     "p800": "kunlunxin",
     "p800-kunlunxin": "kunlunxin",
     "xmlir": "kunlunxin",
@@ -155,19 +185,63 @@ VENDOR_ALIASES: Dict[str, str] = {
     "thead-ppu": "thead",
     "zw810e": "thead",
     "zwm890p": "thead",
+    "zw890": "thead",
     "zhenwu": "thead",
 }
 
 
+def resolve_ascend_arch(soc_or_alias: Optional[str]) -> Tuple[str, str]:
+    """Resolve an Ascend SoC string (`Ascend910_9391`, `Ascend910B3`, `Ascend950DT_9582`, `310P`) to `(arch, product)`."""
+    if not soc_or_alias:
+        spec = FOUR_DOMESTIC_VENDORS["ascend"]
+        return spec.default_arch, spec.products[0]
+    tok = soc_or_alias.strip().lower().replace("_", "-")
+    compact = tok.replace("-", "")
+    if any(k in compact for k in ("91093", "910c", "atlasa3", "800ta3", "d803")) or tok == "a3":
+        return "ascend910c", "ascend910c"
+    if any(k in compact for k in ("910b", "atlasa2", "800ta2", "d802")) or tok in ("a2", "ascend910"):
+        return "ascend910b", "ascend910b"
+    if "950dt" in compact:
+        return "ascend950", "ascend950dt"
+    if any(k in compact for k in ("950", "91095", "atlasa5", "dav3510", "arch35")) or tok == "a5":
+        return "ascend950", "ascend950"
+    if any(k in compact for k in ("310p", "300iduo", "dav2002", "davm200", "d500")):
+        return "ascend310p", "ascend310p"
+    spec = FOUR_DOMESTIC_VENDORS["ascend"]
+    return spec.default_arch, spec.products[0]
+
+
 def resolve_vendor(name: str) -> DomesticVendorSpec:
-    """Resolve any vendor, device, or product alias to its canonical DomesticVendorSpec."""
+    """Resolve any vendor, device, SoC string, or product alias to its canonical DomesticVendorSpec."""
     key = name.strip().lower().replace("_", "-")
     raw_key = name.strip().lower()
     canonical = VENDOR_ALIASES.get(raw_key) or VENDOR_ALIASES.get(key)
+    if not canonical:
+        if key.startswith(("ascend910-93", "ascend910b", "ascend950", "ascend310p")):
+            canonical = "ascend"
     if not canonical or canonical not in FOUR_DOMESTIC_VENDORS:
         supported = ", ".join(sorted(FOUR_DOMESTIC_VENDORS))
         raise KeyError(f"Unsupported vendor alias {name!r}; primary 4 domestic targets: {supported}")
     return FOUR_DOMESTIC_VENDORS[canonical]
+
+
+def resolve_vendor_arch(vendor_or_alias: str, arch: Optional[str] = None) -> Tuple[DomesticVendorSpec, str, str]:
+    """Resolve `(vendor_or_alias, optional_arch)` into `(DomesticVendorSpec, canonical_arch, canonical_product)`."""
+    spec = resolve_vendor(vendor_or_alias)
+    target_token = arch or vendor_or_alias
+    if spec.canonical_id == "ascend":
+        arch_id, prod_id = resolve_ascend_arch(target_token)
+        return spec, arch_id, prod_id
+    tok = target_token.strip().lower().replace("_", "-")
+    if spec.canonical_id == "thead":
+        if tok in ("zwm890p", "zw890"):
+            return spec, "zwm890p", "zwm890p"
+        return spec, "zw810e", "zw810e"
+    if spec.canonical_id == "kunlunxin":
+        return spec, "xpu-p800", "p800"
+    if spec.canonical_id == "cambricon":
+        return spec, "mlu590", "mlu590"
+    return spec, spec.default_arch, spec.products[0]
 
 
 def list_target_vendors() -> Tuple[DomesticVendorSpec, ...]:

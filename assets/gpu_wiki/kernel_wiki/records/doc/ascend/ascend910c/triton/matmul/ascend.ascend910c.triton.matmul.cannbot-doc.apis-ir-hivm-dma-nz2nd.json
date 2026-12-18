@@ -1,0 +1,140 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-hivm-dma-nz2nd",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-hivm-dma-nz2nd|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-dma-nz2nd",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM DMA NZ2ND（hivm.hir.nz2nd）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM DMA NZ2ND（hivm.hir.nz2nd）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.nz2nd 操作语义：L1→GM 的 MTE3 搬运并随路做 NZ→ND 布局转换，是 nd2nz 的逆操作；rank≤2 约束、验证规则与库函数命名。"
+  },
+  "title": "HIVM DMA NZ2ND（hivm.hir.nz2nd）",
+  "summary": "hivm.hir.nz2nd 操作语义：L1→GM 的 MTE3 搬运并随路做 NZ→ND 布局转换，是 nd2nz 的逆操作；rank≤2 约束、验证规则与库函数命名。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`hivm.hir.nz2nd` 把数据从 L1 搬运到 GM，同时执行 NZ（Fractal）到 ND（行优先连续）的布局转换，走 MTE3 Pipeline，属 Cube 核心类型。它是 hivm.hir.nd2nz 的逆操作，常用于把 Cube 计算产生的 NZ 格式中间结果从 L1 写回 GM 并恢复 ND 格式，由编译器自动插入，无直接 Python API 对应。"
+   },
+   {
+    "heading": "操作数与属性",
+    "anchor": "item",
+    "gist": "| 参数 | 类型 | 必选 | 说明 | | `src` | TensorOrMemref | 是 | 源缓冲区，memref 语义下必须为 L1（cbuf）地址空间 | | `dst` | TensorOrMemref | 是 | 目标缓冲区，memref 语义下必须为 GM 地址空间 | | `result_tensor` | Optional<AnyRankedTensor> | 结果 | Tensor 语义下的结果 | 无任何额外属性，是最简洁的 DMA 操作之一。"
+   },
+   {
+    "heading": "验证器约束",
+    "anchor": "item",
+    "gist": "1. src 与 dst 元素类型必须一致。 2. memref 语义下 src 必须为 L1、dst 必须为 GM。 3. **最大 rank 为 2**（`StaticMaxRankTrait<2>`）——NZ↔ND 转换在 2D 矩阵上进行，更高维数据需先 reshape 为 2D。 4. Pipeline 固定 MTE3；Core Type 固定 CUBE。"
+   },
+   {
+    "heading": "与其他操作的关系",
+    "anchor": "item",
+    "gist": "- **与 fixpipe NZ2ND 模式的区别**：`hir.nz2nd` 数据源是 L1，仅做布局转换；hir.fixpipe `dma_mode = nz2nd` 数据源是 L0C，且可叠加随路量化/激活。数据源是 L0C 优先 fixpipe，已是 L1 中 NZ 数据才用 nz2nd。 - 典型场景：Cube 中间结果写回 GM；多轮矩阵乘之间把 NZ 部分和暂存 GM。 相关：dma_nd2nz card、[dma_fixpipe card]"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMDMAOps.td#L370-L386](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMDMAOps.td#L370-L386) - [HIVMDMAOps.cpp#L693"
+   }
+  ],
+  "key_facts": [
+   "**与 fixpipe NZ2ND 模式的区别**：`hir.nz2nd` 数据源是 L1，仅做布局转换；hir.fixpipe `dma_mode = nz2nd` 数据源是 L0C，且可叠加随路量化/激活。数据源是 L0C 优先 fixpipe，已是 L1 中 NZ 数据才用 nz2nd。",
+   "典型场景：Cube 中间结果写回 GM；多轮矩阵乘之间把 NZ 部分和暂存 GM。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\nhivm.hir.nz2nd ins(%src : memref<256x128xf16, # hivm.address_space<cbuf>>)\n               outs(%dst : memref<256x128xf16, # hivm.address_space<gm>>)\n\n%res = hivm.hir.nz2nd ins(%src : tensor<256x128xf16>)\n                      outs(%dst : tensor<256x128xf16>)\n                      -> tensor<256x128xf16>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_nz2nd.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

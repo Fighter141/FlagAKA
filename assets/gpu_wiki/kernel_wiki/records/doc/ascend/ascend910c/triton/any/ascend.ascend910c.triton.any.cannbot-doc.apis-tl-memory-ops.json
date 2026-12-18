@@ -1,0 +1,148 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-tl-memory-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-tl-memory-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "apis-tl-memory-ops",
+   "ascend",
+   "cannbot-doc",
+   "data_movement-memory_access",
+   "implementation-masking",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 内存操作 API（tl.load / tl.store / block_ptr）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 内存操作 API（tl.load / tl.store / block_ptr）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend 内存操作 API：tl.load、tl.store、tl.make_block_ptr、tl.advance 的签名、参数语义、dtype 支持与 NPU 特有差异（care_padding、离散访存）。"
+  },
+  "title": "内存操作 API（tl.load / tl.store / block_ptr）",
+  "summary": "Triton-Ascend 内存操作 API：tl.load、tl.store、tl.make_block_ptr、tl.advance 的签名、参数语义、dtype 支持与 NPU 特有差异（care_padding、离散访存）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "NPU 上内存操作负责 GM 与 Unified Buffer（UB）间的数据搬运，由 Vector 单元发起。语义与 GPU 有显著差异：`care_padding` 扩展参数、离散访存性能差、cache 类参数无效。"
+   },
+   {
+    "heading": "tl.load",
+    "anchor": "tl-load",
+    "gist": "| 参数 | 说明 | | `pointer` | 单指针 / 指针张量 / `make_block_ptr` 产出的块指针 | | `mask` | `mask[idx]` 为 False 时不读取。单指针可传标量 mask，指针张量可传可广播的 mask；block_ptr 不可传 | | `other` | mask 为 False 处的填充值，仅在 `mask != None` 时可传 | | `boundary_check` | 需边界检查的维度元组，仅 block_ptr 场景可传 | | `paddi"
+   },
+   {
+    "heading": "tl.store",
+    "anchor": "tl-store",
+    "gist": "- `value` 隐式广播到 `pointer.shape` 并转换为 `pointer.dtype.element_ty` - 不允许向 const 指针 store；block_ptr 场景 `mask` 必须为 None - dtype 支持同 `tl.load`"
+   },
+   {
+    "heading": "tl.make_block_ptr / tl.advance",
+    "anchor": "tl-make-block-ptr-tl-advance",
+    "gist": "| 参数 | 说明 | | `base` / `shape` / `strides` | 父张量基址、形状、步幅 | | `offsets` / `block_shape` | 块偏移量、块形状 | | `order` | 原始数据格式的维度顺序 | `advance(base, offsets)` 按维度推进块指针偏移量。块指针不允许算术运算，不允许通过调整 stride 顺序实现转置。"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **离散访存 vs 连续访存**：离散访存（gather/scatter 模式）导致更多内存事务与更高延迟；离散 mask 的 store 会被拆解为 atomic {load, select, store} 组合，corner case 可能有正确性问题。优先连续访存；`make_block_ptr` + `boundary_check` 通常比指针张量 + mask 更高效。 2. **care_padding 使用条件**：仅在后续计算不依赖 masked 位置的值时（如后续 mask 会过滤）才用 `"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [core.py#L1589-L1652](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/triton/language/core.py#L1589-L1652) - [core.py#L1678-L1726](https://gitcode.com/Ascend"
+   }
+  ],
+  "key_facts": [
+   "单指针：`mask`/`other` 必须标量，不允许 `boundary_check`/`padding_option`",
+   "指针张量：`mask`/`other` 隐式广播到 `pointer.shape`，不允许 `boundary_check`/`padding_option`",
+   "block_ptr：`mask`/`other` 必须为 None，可指定 `boundary_check`/`padding_option`",
+   "`mask=None` 而 `other` 非 None 非法",
+   "`value` 隐式广播到 `pointer.shape` 并转换为 `pointer.dtype.element_ty`",
+   "不允许向 const 指针 store；block_ptr 场景 `mask` 必须为 None",
+   "dtype 支持同 `tl.load`"
+  ],
+  "implementation": {
+   "snippet": "```python\ntriton.language.load(pointer, mask=None, other=None, boundary_check=(),\n                     padding_option=\"\", cache_modifier=\"\", eviction_policy=\"\",\n                     volatile=False, care_padding=True) -> tensor\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/tl_memory_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

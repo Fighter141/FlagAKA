@@ -1,0 +1,46 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-sync-pipe-sync",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.set_flag",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "// 静态 Event ID\nhivm.hir.set_flag [#hivm.pipe<PIPE_MTE1>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\nhivm.hir.wait_flag [#hivm.pipe<PIPE_MTE1>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\n// 动态 Event ID（循环中按迭代复用）\n%eventId = arith.constant 1 : i64\nhivm.hir.set_flag [#hivm.pipe<PIPE_MTE1>, #hivm.pipe<PIPE_M>, %eventId]\nhivm.hir.wait_flag [#hivm.pipe<PIPE_MTE1>, #hivm.pipe<PIPE_M>, %eventId]\n// Pipe 屏障",
+   "hivm.hir.load ins(%src_gm : ...) outs(%dst_l1 : ...)\nhivm.hir.set_flag [#hivm.pipe<PIPE_MTE2>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\nhivm.hir.wait_flag [#hivm.pipe<PIPE_MTE2>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\nhivm.hir.mmadL1 ins(...) outs(...)\nhivm.hir.set_flag [#hivm.pipe<PIPE_M>, #hivm.pipe<PIPE_MTE3>, #hivm.event<EVENT_ID1>]\nhivm.hir.wait_flag [#hivm.pipe<PIPE_M>, #hivm.pipe<PIPE_MTE3>, #hivm.event<EVENT_ID1>]\nhivm.hir.store ins(...) outs(...)"
+  ],
+  "semantics": "hivm.hir.set_flag / wait_flag / pipe_barrier 操作语义：同一 Block 内跨 Pipeline 的 Event Flag 同步，(set_pipe, wait_pipe, event_id) 三元组配对，静态/动态 Event ID，典型 Pipe 组合与完整 Load→Compute→Store 同步模式。",
+  "constraints": [
+   "每个 Pipe 有 **8 个** Event ID（EVENT_ID0~EVENT_ID7）。",
+   "set_flag/wait_flag 必须使用**相同**的 (set_pipe, wait_pipe, event_id) 三元组配对。",
+   "同一 (set_pipe, wait_pipe) 对中，使用中的 Event ID 不得重复（前一对完成 wait 后可复用）。",
+   "复杂场景下 Event ID 的分配与复用由 InjectSync / GraphSyncSolver 自动管理（见 sync_sync_injection card）。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 管道同步操作（set_flag / wait_flag / pipe_barrier）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/sync_pipe_sync"
+   }
+  ]
+ }
+}

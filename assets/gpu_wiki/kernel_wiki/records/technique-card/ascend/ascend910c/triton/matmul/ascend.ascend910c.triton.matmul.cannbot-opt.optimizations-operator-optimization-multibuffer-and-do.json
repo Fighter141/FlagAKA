@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-operator-optimization-multibuffer-and-do",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-operator-optimization-multibuffer-and-do|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "implementation-memory_management",
+   "implementation-pipeline",
+   "optimization",
+   "optimizations-operator-optimization-multibuffer-and-do",
+   "performance-analysis",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Multibuffer / 双缓冲优化（通信-计算重叠）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton kernel 的典型执行流是：。"
+  },
+  "technique": "Multibuffer / 双缓冲优化（通信-计算重叠）",
+  "what": "Triton kernel 的典型执行流是：。 — 把**内存访问（MTE2/MTE3）**与**计算（VECTOR/CUBE）**在时间上重叠，是 Ascend NPU Triton kernel 最常见的通用加速手段之一。本文档集中说明 `multibuffer=True` 与手写双缓冲的用法、适用场景和回退策略。 ---",
+  "when": "- **Elementwise / 激活函数**：`SwiGLU`、`GELU`、`SiluAndMul` 等 load→compute→store 清晰的 kernel。 - **Normalization apply kernel**：LayerNorm/BatchNorm/RMSNorm/Softmax 的 apply 阶段（scale/shift/store）。 - **归约算子**：对 stats kernel，可隐藏 load 到 vector sum 的等待。 - **Memory-bound cop",
+  "caveats": [
+   "**Elementwise / 激活函数**：`SwiGLU`、`GELU`、`SiluAndMul` 等 load→compute→store 清晰的 kernel。",
+   "**Normalization apply kernel**：LayerNorm/BatchNorm/RMSNorm/Softmax 的 apply 阶段（scale/shift/store）。",
+   "**归约算子**：对 stats kernel，可隐藏 load 到 vector sum 的等待。",
+   "**Memory-bound copy / layout transform**：连续的 split/concat/transpose。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nkernel[grid](..., BLOCK_SIZE=BLOCK_SIZE, multibuffer=True)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/multibuffer_and_double_buffering.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,172 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hfusion-attributes-enums",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hfusion-attributes-enums|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hfusion-attributes-enums",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-atomic",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 属性与枚举速查（UnaryFn / BinaryFn / CompareFn / RoundMode / AtomicKind / FusionKind"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 属性与枚举速查（UnaryFn / BinaryFn / CompareFn / RoundMode / AtomicKind / FusionKind",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HFusion 方言全部控制枚举与属性：逐元函数选择（unary/binary/compare/ternary/type_fn）、舍入与无符号模式、原子操作类型、融合类型 FusionKind、FlattenMode/OutputMode/CastMode 及 Padding/Cache/Eviction 访存修饰。"
+  },
+  "title": "HFusion 属性与枚举速查（UnaryFn / BinaryFn / CompareFn / RoundMode / AtomicKind / FusionKind",
+  "summary": "HFusion 方言全部控制枚举与属性：逐元函数选择（unary/binary/compare/ternary/type_fn）、舍入与无符号模式、原子操作类型、融合类型 FusionKind、FlattenMode/OutputMode/CastMode 及 Padding/Cache/Eviction 访存修饰。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "控制逐元操作函数选择、类型转换、舍入、原子类型与融合策略的全部枚举。定义于 HFusionEnums.td / HFusionBase.td / HFusionAttrs.td。使用这些枚举的操作见 elementwise_ops card、memory_ops card、transforms card。"
+   },
+   {
+    "heading": "UnaryFn（unary_fn = <sqrt>，18 个）",
+    "anchor": "unaryfn-unary-fn-sqrt-18",
+    "gist": "| 值 | 整数 | 值 | 整数 | 值 | 整数 | | relu | 0 | sin | 6 | log2 | 12 | | sqrt | 1 | cos | 7 | log10 | 13 | | rsqrt | 2 | atan | 8 | log1p | 14 | | rec | 3 | tan | 9 | exp2 | 15 | | vnot | 4 | absi | 10 | expm1 | 16 | | tanh | 5 | erf | 11 | ilogb | 17 |"
+   },
+   {
+    "heading": "BinaryFn（binary_fn = <vand>，19 个）",
+    "anchor": "binaryfn-binary-fn-vand-19",
+    "gist": "| 值 | 整数 | 说明 | 值 | 整数 | 说明 | | vor | 0 | 按位或 | ldexp | 10 | ldexp | | vand | 1 | 按位与 | ceildivsi | 11 | 有符号向上取整除 | | vxor | 2 | 按位异或 | ceildivui | 12 | 无符号向上取整除 | | minf | 3 | 浮点最小 | floordivsi | 13 | 有符号向下取整除 | | maxf | 4 | 浮点最大 | powi | 14 | 整数幂 | | powf |"
+   },
+   {
+    "heading": "CompareFn（compare_fn = <veq>，10 个）",
+    "anchor": "comparefn-compare-fn-veq-10",
+    "gist": "veq(0), vne(1), vle(2), vlt(3), vge(4), vgt(5)（有符号）；vule(6), vuge(7), vugt(8), vult(9)（无符号）。"
+   },
+   {
+    "heading": "TernaryFn / TypeFn",
+    "anchor": "ternaryfn-typefn",
+    "gist": "- `ternary_fn`：select(0)，条件选择 - `type_fn`：cast_signed(0) 有符号转换 / cast_unsigned(1) 无符号转换 / bitcast(2) 位转换"
+   },
+   {
+    "heading": "RoundMode（round_mode = <RINT>）",
+    "anchor": "roundmode-round-mode-rint",
+    "gist": "| 值 | 整数 | 说明 | | RINT | 0 | 四舍五入到偶数（C rint） | | ROUND | 1 | 四舍五入远离零（C round） | | FLOOR | 2 | 向负无穷取整 | | CEIL | 3 | 向正无穷取整 | | TRUNC | 4 | 向零取整 | | ODD | 5 | 向奇数取整（Von Neumann 舍入） | | TRUNCWITHOVERFLOW | 6 | 截断并检测溢出 |"
+   },
+   {
+    "heading": "UnsignedMode（unsigned_mode = <SI2SI>）",
+    "anchor": "unsignedmode-unsigned-mode-si2si",
+    "gist": "SI2SI(0) / SI2UI(1) / UI2SI(2) / UI2UI(3)，整数有/无符号互转方向。"
+   },
+   {
+    "heading": "AtomicKind（atomic_kind = <add>）",
+    "anchor": "atomickind-atomic-kind-add",
+    "gist": "| 值 | 整数 | 值 | 整数 | | NONE | 0 | XOR | 6 | | ADD | 1 | CAS | 7 | | MAX | 2 | XCHG | 8 | | MIN | 3 | UMAX | 9 | | AND | 4 | UMIN | 10 | | OR | 5 | | | MAX/MIN 为有符号，UMAX/UMIN 为无符号。"
+   },
+   {
+    "heading": "FusionKind（融合类型，hfusion-fuse-ops 的 fusion-mode 选项）",
+    "anchor": "fusionkind-hfusion-fuse-ops-fusion-mode",
+    "gist": "| 值 | 整数 | 助记符 | 说明 | | PureElemwise | 1 | PURE_ELEMWISE | 纯逐元融合 | | AnyPB | 2 | ANY_PB | 任意 Producer-Consumer 融合 | | LastAxisPBR | 3 | LAST_AXIS_PBR | 末轴 PBR 融合 | | AnyPBR | 4 | ANY_PBR | 任意 PBR 融合 | | SingleCube | 5 | SINGLE_CUBE | 单 Cube 融合 | | ShallowCV |"
+   },
+   {
+    "heading": "其他枚举",
+    "anchor": "item",
+    "gist": "| 枚举 | 取值 | | FlattenMode | Greedy(1) 贪心展平 / Tidy(2) 带分析的整洁展平 | | OutputMode | Multiple(1) / Single(2) / SingleAggressive(3) | | ReduceWithIndexKind | min / max | | CastMode | F32TOI8, F32TOI16, F16TOI8, I64TOI32, I64TOI16, I64TOI8, I32TOI16, I32TOI8, I16TOI8"
+   },
+   {
+    "heading": "HFusion 属性列表",
+    "anchor": "hfusion",
+    "gist": "| 属性 | 助记符 | 说明 | | FusionKindAttr | `fusion_kind` | 融合类型 | | StrideAlignDimsAttr | `stride_align_dims` | 步长对齐维度 | | StrideAlignValueInByteAttr | `stride_align_value_in_byte` | 步长对齐字节数 | | MultiBufferAttr | `multi_buffer` | 多缓冲（语义见 [multi_buffer](../memory_man"
+   },
+   {
+    "heading": "PaddingOption / CacheModifier / EvictionPolicy",
+    "anchor": "paddingoption-cachemodifier-evictionpoli",
+    "gist": "| 枚举 | 取值 | | PaddingOption | PAD_ZERO(1, `zero`) / PAD_NAN(2, `nan`) | | CacheModifier | NONE(1) / CA(2) / CG(3) / WB(4) / CS(5) / WT(6) / CV(7) | | EvictionPolicy | NORMAL(1, `evict_normal`) / EVICT_FIRST(2) / EVICT_LAST(3) | HIVM 侧的属性枚举体系见 [attr_overview](."
+   }
+  ],
+  "key_facts": [
+   "`ternary_fn`：select(0)，条件选择",
+   "`type_fn`：cast_signed(0) 有符号转换 / cast_unsigned(1) 无符号转换 / bitcast(2) 位转换"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hfusion/attributes_enums.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

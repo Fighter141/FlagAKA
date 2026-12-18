@@ -20,7 +20,7 @@ description: Kunlunxin XPU P800 (_kunlunxin / torch_xmlir / xpu) Triton adaptati
    - Always restrict `num_warps` in `tune_configs.yaml` to strict powers of 2 (`[2, 4, 8]`) and prefer deterministic heuristic block sizes (`utils/block_size_utils.py`) when autotuning produces non-deterministic best configs.
 3. **XMLIR Loop `PtrState` & Runtime `select` Lowering Failure (Known-Issue #17.1 / #17.6)**:
    - Dynamic pointer reassignment or complex runtime `select` predicates on loop bounds inside `@triton.jit` fail XMLIR rewrite with `Could not find PtrState returned by the loop` / `Unsupported select predicate`. Keep pointer arithmetic affine (`base_ptr + pid * stride + tl.arange(...)`) rather than mutating raw pointers across complex conditional branches.
-4. ** older xtriton `tanh` Symbol Fallback (Known-Issue #13)**:
+4. **Older xtriton `tanh` Symbol Fallback (Known-Issue #13)**:
    - On older XPU libdevice tables (pre-FlagGems 5.0), fp32 `tanh` mapped to `"Unsupported"` (`ld.lld: undefined symbol: Unsupported`). Writing numerically stable rational/exp forms (`1.0 - 2.0 / (tl.exp(2.0 * x) + 1.0)` with clamping for large `|x|`) remains portable across 4.2 and 5.0 stacks.
 5. **Compiler `NameError: sys` Error Unmasking (Known-Issue #14)** & **Async Launch Timing Trap (#17.5)**:
    - Ensure `triton.backends` XPU compiler module has `sys` bound so real `elfconv` errors are not swallowed; during latency measurement, synchronize via `torch_device_fn.synchronize()` and never discard unmaterialized async outputs without completion barriers.
@@ -29,3 +29,7 @@ description: Kunlunxin XPU P800 (_kunlunxin / torch_xmlir / xpu) Triton adaptati
 - **Tuned operators in `tune_configs.yaml`**: `54` entries; `BLOCK` ranges `{'BLOCK_M': [8, 16, 32, 64, 128, 256], 'BLOCK_N': [32, 64, 128, 256, 512, 1024], 'BLOCK_K': [32, 64, 128], 'BLOCK_SIZE_M': [32, 64, 128], 'BLOCK_SIZE_N': [32, 64, 128, 256], 'BLOCK_SIZE_K': [32, 64]}`.
 - **Currently blacklisted ops (`op_black_list.yaml`)**: `['conv1d', 'geglu', 'grouped_topk', 'masked_scatter', 'masked_scatter_', 'moe_sum', 'nll_loss2d', 'per_token_group_quant_fp8', 'reglu', 'scaled_softmax', 'swiglu', 'topk_softmax']` (prime candidates for targeted redesign + self-building Wiki distillation).
 - **Bundled helpers (`references/`)**: `block_size_utils.py`, `bf16_fast_store.py`, `codegen_config_utils.py`, `core_shapes.yaml`, `p800-kunlunxin.yaml`.
+
+## Auto-Distilled Empirical Rules (Verified via Supervisor & Wiki Gate)
+
+- *(No empirical campaign records distilled yet.)*

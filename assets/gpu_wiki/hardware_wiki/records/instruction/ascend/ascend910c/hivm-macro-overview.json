@@ -1,0 +1,43 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-macro-overview",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.macro-overview",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "HIVM_MacroOp (基类)\n├── HIVM_LocalMmadOp（本地 MMAD：数据在 L1→L0C 片上层次流动）\n│   ├── MmadL1Op         -- hir.mmadL1\n│   └── BatchMmadL1Op    -- hir.batchMmadL1\n└── HIVM_GlobalMmadOp（全局 MMAD：数据直接来自 GM）\n    ├── MatmulOp          -- hir.matmul\n    ├── MixMatmulOp       -- hir.mix_matmul\n    └── MixGroupMatmulOp  -- hir.mix_group_matmul"
+  ],
+  "semantics": "HIVM 宏操作体系：MacroOpTrait 与 MacroOpPipeTrait 标记跨 Pipeline 复合计算，本地 MMAD（mmadL1/batchMmadL1，MTE1→M）与全局 MMAD（matmul/mix_matmul/mix_group_matmul，MTE2→MTE3）两大类，UnitFlag 同步与 InjectSync 处理。",
+  "constraints": [
+   "**MacroOpTrait**：标识跨 Pipeline 宏操作。同步注入（InjectSync）、Pipe 分配、GraphSyncSolver 等 Pass 据此特殊处理。",
+   "**MacroOpPipeTrait\\<InOutPipes\\>**：参数化 Trait，声明输入/输出 Pipe 组合，格式 `MacroOpPipeTrait<\"PIPE::PIPE_IN, PIPE::PIPE_OUT\">`。区别于单 Pipe 操作的 `SinglePipeOpTrait + OpPipeTrait`。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 宏操作总览（MacroOpTrait / MacroOpPipeTrait）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_overview"
+   }
+  ]
+ }
+}

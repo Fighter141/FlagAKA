@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-techniques-memory-access-optimization",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-techniques-memory-access-optimization|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "ascend",
+   "cannbot-optimization",
+   "data_movement",
+   "data_movement-memory_access",
+   "implementation-pipeline",
+   "optimization",
+   "optimizations-techniques-memory-access-optimization"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 内存访问优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton Ascend 内存访问优化：连续访问、Block Pointer、对齐、Cache 复用与软件流水线策略。"
+  },
+  "technique": "内存访问优化",
+  "what": "Triton Ascend 内存访问优化：连续访问、Block Pointer、对齐、Cache 复用与软件流水线策略。 — HBM→UB 带宽优化策略，覆盖对齐、连续访问、block_ptr、cache 复用和软件流水线。",
+  "when": "Optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend).",
+  "caveats": [
+   "✅ 一维连续 `ptr + pid*BLOCK + tl.arange(0, BLOCK)`",
+   "❌ 多维 stride 偏移产生离散地址",
+   "视图方案省掉一次 copy 与一份同规模 `[N,K]` bf16 缓冲，端到端 **−13.7%**，relerr 不变（4.0e-3）；省下的时间大于 copy 本身，因为 copy 还要整块写回再读。",
+   "**不是无条件更优**：同一视图在 `one program per tile` 的大 grid 下反而更慢（12.01 vs 物化 9.81 ms），与 grid 形态强相关，落地要连同 grid 一起对比。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\na_block_ptr = tl.make_block_ptr(\n    base=a_ptr, shape=(M, K), strides=(stride_am, stride_ak),\n    offsets=(pid_m*BLOCK_M, 0), block_shape=(BLOCK_M, BLOCK_K), order=(1, 0))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/memory_access_optimization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -41,6 +41,7 @@
    "reduction",
    "softmax",
    "tail-mask",
+   "tail-masked-load-corrupts-tl-sum",
    "tl-sum",
    "xpu"
   ],
@@ -55,7 +56,7 @@
    "statement": "When reduction dimension N is not an exact multiple of BLOCK_N on Kunlunxin P800, masked tl.load values pollute tl.sum even when `other=0.0` or explicit `tl.where` masking is applied."
   },
   "attempted": "Standard Triton tail masking `x = tl.load(ptr + cols, mask=cols < N, other=0.0); s = tl.sum(x, axis=0)` on non-power-of-two N such as 3072 or 5000 with `BLOCK_N=2048`.",
-  "verdict": "compiler-bug",
+  "verdict": "accuracy-gate/ceiling",
   "lesson": "Pad non-multiple reduction axes on Host to an exact multiple of `BLOCK_N` using an identity sentinel (`0.0` for sum/mean, `-60000.0` before `exp` in softmax) so the inner `tl.sum` executes mask-free, and always include non-multiple shapes (`3072`, `5000`, `4099`) in regression tests.",
   "established_fact": {
    "condition": {
@@ -82,11 +83,11 @@
  },
  "worth": {
   "rank": {
-   "score": 0.5,
+   "score": 0.52,
    "tier": "cautionary",
    "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
    "components": {
-    "prior": 0.5,
+    "prior": 0.52,
     "base_rate": -1.0,
     "feedback_signed": 0.0,
     "feedback_confidence": 0.0,
@@ -94,8 +95,8 @@
     "usage_bonus": 0.0,
     "recency": 1.0
    },
-   "computed_at": "2026-12-16T00:00:00",
-   "builder_version": "1.1"
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
   },
   "gain": {
    "basis": "qualitative",

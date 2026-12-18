@@ -1,0 +1,162 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.guides-operator-playbooks-quantization-swigluquant-ker",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-operator-playbooks-quantization-swigluquant-ker|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "swigluquant_kernels"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-elementwise-activation",
+   "compute-quantization",
+   "guides-operator-playbooks-quantization-swigluquant-ker",
+   "implementation",
+   "implementation-masking",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): SwigluQuant 关键 kernel 实现"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): SwigluQuant 关键 kernel 实现",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "SwigluQuant 的 static/dynamic 双 kernel 实现、INT4 打包与 scale 向量除法路径。"
+  },
+  "title": "SwigluQuant 关键 kernel 实现",
+  "summary": "SwigluQuant 的 static/dynamic 双 kernel 实现、INT4 打包与 scale 向量除法路径。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "主卡见 quantization__swigluquant card。"
+   },
+   {
+    "heading": "L3.1 手写 sigmoid 保证精度",
+    "anchor": "l3-1-sigmoid",
+    "gist": "**错误**: **正确**: **可替代方向**: 可尝试 `tl.extra.ascend.libdevice` 中其他 exp 近似，但需逐 case 验证精度。"
+   },
+   {
+    "heading": "L3.2 标量 smooth/offset 的冗余边界合并",
+    "anchor": "l3-2-smooth-offset",
+    "gist": "对标量** smooth/offset 路径，可将边界判断合并到 `tl.load`： **收益**: 实现延时几何平均下降约 2.6%。 **注意**: 对 **2D smooth/offset** 做同样合并会触发 UB overflow，应保持 `tl.where(in_bounds, swiglu * scale_block, swiglu)`。"
+   },
+   {
+    "heading": "L3.3 dynamic 模式 vector scale division",
+    "anchor": "l3-3-dynamic-vector-scale-division",
+    "gist": "**错误（标量路径，ULP 漂移）**: **正确（向量路径，精度对齐 torch）**: **可替代方向**: 可尝试 `BLOCK_ROWS={2,4,6}` autotune，但历史测试显示收益有限。"
+   },
+   {
+    "heading": "L3.4 INT4 打包模板",
+    "anchor": "l3-4-int4",
+    "gist": "**可替代方向**: 可尝试 interleave 而非 split，但当前实现已验证正确。"
+   },
+   {
+    "heading": "L3.5 编译选项",
+    "anchor": "l3-5",
+    "gist": "- `multibuffer=True` 在该算子上有稳定收益，保持开启 - `unit_flag=True` 历史上测得性能下降，应避免"
+   },
+   {
+    "heading": "有效优化点",
+    "anchor": "item",
+    "gist": "| 优化点 | 效果 | 关键代码位置 | | 标量 smooth/offset 边界合并到 `tl.load` | 延时下降约 2.6% | static/dynamic kernel 标量分支 | | vector scale division | 大 fp32 dynamic shape 精度对齐 | dynamic kernel tile 级别 scale 计算 | | `multibuffer=True` | 稳定收益 | `_route` 中 kernel 启动参数 | | 手写 sigmoid | 避"
+   },
+   {
+    "heading": "尝试后无效或劣化的优化点（负面经验/失败方向）",
+    "anchor": "item",
+    "gist": "| 优化点 | 结果 | 原因 | | recompute 核 autotune `BLOCK_ROWS={2,4,6}` | 无提升 | `BLOCK_ROWS=4` 已接近最优 | | 把 int32 `max/min` clip 改为 fp32 clip | 失败 | 增大 fp32 中间结果 live range，case 27 UB overflow | | 把 recompute `BLOCK_ROWS` 从 4 降到 2 | 劣化 | 0.2434 ms > 0.2382 ms | | 静态 `blo"
+   },
+   {
+    "heading": "参考性能数据",
+    "anchor": "item",
+    "gist": "| 指标 | 数值 | | Implementation Avg Latency | 0.2654 ms | | Framework Avg Latency | 0.1239 ms | | 几何平均加速比 | 0.5067x | | 相对 Phase 3 基线 | 0.8990x | **关键结论**: 1. **static/dynamic 分 kernel 是架构基础**：合并会导致控制流复杂、向量利用率低 2. **手写 sigmoid 是精度前提**：`tl.sigmoid` 在该后端有系统性偏差 3. *"
+   }
+  ],
+  "key_facts": [
+   "`multibuffer=True` 在该算子上有稳定收益，保持开启",
+   "`unit_flag=True` 历史上测得性能下降，应避免"
+  ],
+  "implementation": {
+   "snippet": "```python\nsig_left = tl.sigmoid(left)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/quantization__swigluquant_kernels.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-loop-invariant-hoisting",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-loop-invariant-hoisting|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement",
+   "optimization",
+   "optimizations-patterns-loop-invariant-hoisting"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 循环不变量外提",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "外提循环内不变的计算与加载，同时检查存活范围、资源压力和搬运开销。"
+  },
+  "technique": "循环不变量外提",
+  "what": "外提循环内不变的计算与加载，同时检查存活范围、资源压力和搬运开销。 — Apply loop-invariant code motion to source loops and compiler-generated element loops: compute fixed addresses, masks, or reduced block factors and load stable input tiles once at their natural length, then reuse them across iterations or broadcast them over t",
+  "when": "A hot tiled loop rebuilds addresses, masks, or window bounds, or reloads stable input tiles, without dependence on its induction variable. Profiling or IR shows that this repeated transfer, scalar, or control work is a large share of the loop's cost. A second",
+  "caveats": [
+   "Inner loop recomputes expressions of the form:",
+   "`base(pid, offs) + delta(loop_var)`",
+   "e.g. `a_ptr + offs_m*stride_am + k*stride_ak`",
+   "Masks are rebuilt each iteration even when parts are invariant:"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```diff\n- k = 0\n- while k < K:\n-     k_offs = k + offs_k\n-     a_ptrs = a_ptr + (offs_m[:, None] * stride_am + k_offs[None, :] * stride_ak)\n-     b_ptrs = b_ptr + (k_offs[:, None] * stride_bk + offs_n[None, :] * stride_bn)\n+ a_base = a_ptr + offs_m[:, None] * stride_am\n+ b_base = b_ptr + offs_n[None, :] * stride_bn\n+ k = 0\n+ while k < K:\n+     k_offs = k + offs_k\n+     a_ptrs = a_base + k_offs[None, :] * stride_ak\n+     b_ptrs = b_base + k_offs[:, None] * stride_bk\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/loop_invariant_hoisting.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

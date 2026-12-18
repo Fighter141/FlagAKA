@@ -2,7 +2,7 @@
  "schema": "hw-1.0",
  "generated_by": "build_index.py",
  "builder_version": "1",
- "count": 38,
+ "count": 94,
  "records": [
   {
    "id": "amd.cdna3.spec-sheet.mi300x",
@@ -80,9 +80,12 @@
    "sm_arch": null,
    "mnemonic": null,
    "feature": "unified-buffer-and-cube-split",
-   "available_sm_arch": [],
+   "available_sm_arch": [
+    "c220"
+   ],
    "available_products": [
-    "ascend910b"
+    "ascend910b",
+    "ascend910c"
    ],
    "evidence_class": "architecture-analysis"
   },
@@ -94,13 +97,1129 @@
    "vendor": "ascend",
    "arch": "ascend910b",
    "product": "ascend910b",
-   "compute_capability": null,
-   "sm_arch": null,
+   "compute_capability": "DAV_2201",
+   "sm_arch": "c220",
    "mnemonic": null,
    "feature": null,
    "available_sm_arch": [],
    "available_products": [],
    "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "ascend.ascend910c.arch-feature.ascend-physical-core-bound-grid",
+   "type": "arch-feature",
+   "status": "current",
+   "path": "records/arch-feature/ascend/ascend910c/ascend-physical-core-bound-grid.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": null,
+   "feature": "ascend-physical-core-bound-grid",
+   "available_sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950",
+    "ascend950dt"
+   ],
+   "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "ascend.ascend910c.arch-feature.davinci-six-pipeline-and-scalar-unit",
+   "type": "arch-feature",
+   "status": "current",
+   "path": "records/arch-feature/ascend/ascend910c/davinci-six-pipeline-and-scalar-unit.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": null,
+   "feature": "davinci-six-pipeline-and-scalar-unit",
+   "available_sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950",
+    "ascend950dt"
+   ],
+   "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "ascend.ascend910c.arch-feature.davinci-v220-dual-die-simd-package",
+   "type": "arch-feature",
+   "status": "current",
+   "path": "records/arch-feature/ascend/ascend910c/davinci-v220-dual-die-simd-package.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": null,
+   "feature": "davinci-v220-dual-die-simd-package",
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910c"
+   ],
+   "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "ascend.ascend910c.arch-feature.npu-memory-alignment-and-dma-coalescing",
+   "type": "arch-feature",
+   "status": "current",
+   "path": "records/arch-feature/ascend/ascend910c/npu-memory-alignment-and-dma-coalescing.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": null,
+   "feature": "npu-memory-alignment-and-dma-coalescing",
+   "available_sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950",
+    "ascend950dt"
+   ],
+   "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-attr-enumerations",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-attr-enumerations.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.attr-enumerations",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-attr-interfaces",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-attr-interfaces.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.attr-interfaces",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-attr-overview",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-attr-overview.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.attr-overview",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-attr-parameterized-attrs",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-attr-parameterized-attrs.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.attr-parameterized-attrs",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-attr-traits",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-attr-traits.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.attr-traits",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-attr-type-system",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-attr-type-system.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.attr-type-system",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-custom-custom-macro-op",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-custom-custom-macro-op.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.custom_macro",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-custom-custom-op",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-custom-custom-op.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.custom",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-custom-overview",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-custom-overview.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.custom-overview",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-dma-atomic",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-dma-atomic.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.atomic_cas",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-dma-gather-scatter",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-dma-gather-scatter.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.gather_load",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-dma-indirect-access",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-dma-indirect-access.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.indirect_load",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-dma-load",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-dma-load.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.load",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-dma-nd2nz",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-dma-nd2nz.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.nd2nz",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-dma-nz2nd",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-dma-nz2nd.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.nz2nd",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-dma-store",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-dma-store.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.store",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-intrin-overview",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-intrin-overview.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.intrin-overview",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-macro-batch-mmad-l1",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-macro-batch-mmad-l1.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.batchMmadL1",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-macro-matmul",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-macro-matmul.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.matmul",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-macro-mix-group-matmul",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-macro-mix-group-matmul.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.mix_group_matmul",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-macro-mix-matmul",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-macro-mix-matmul.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.mix_matmul",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-macro-mmad-l1",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-macro-mmad-l1.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.mmadL1",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-macro-overview",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-macro-overview.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.macro-overview",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-overview",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-overview.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.overview",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-sync-block-sync",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-sync-block-sync.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.sync_block",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-sync-overview",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-sync-overview.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.sync-overview",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-sync-pipe-sync",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-sync-pipe-sync.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.set_flag",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-sync-sync-injection",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-sync-sync-injection.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.load.sync-sync-injection",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-sync-unit-flag",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-sync-unit-flag.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.mmadL1.sync-unit-flag",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-binary-ops",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-binary-ops.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.vadd",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-cast-ops",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-cast-ops.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.vcast",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-compare-ops",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-compare-ops.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.vcmp",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-cumulative-sort",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-cumulative-sort.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.vcumsum",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-data-movement",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-data-movement.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.vector-data-movement",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-overview",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-overview.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.vector-overview",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-reduction-ops",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-reduction-ops.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.vreduce",
+   "feature": null,
+   "available_sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-scalar-lowering",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-scalar-lowering.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.vector-scalar-lowering",
+   "feature": null,
+   "available_sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-shift-ops",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-shift-ops.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.vshl",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-special-ops",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-special-ops.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.varange",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-ternary-ops",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-ternary-ops.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.vsel",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.instruction.hivm-vector-unary-ops",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend910c/hivm-vector-unary-ops.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.vexp",
+   "feature": null,
+   "available_sm_arch": [
+    "c220"
+   ],
+   "available_products": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend910c.spec-sheet.ascend910c",
+   "type": "spec-sheet",
+   "status": "current",
+   "path": "records/spec-sheet/ascend/ascend910c/ascend910c.json",
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "product": "ascend910c",
+   "compute_capability": "DAV_2201",
+   "sm_arch": "c220",
+   "mnemonic": null,
+   "feature": null,
+   "available_sm_arch": [],
+   "available_products": [],
+   "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "ascend.ascend950.arch-feature.dav3510-simd-register-file-and-ub-banks",
+   "type": "arch-feature",
+   "status": "current",
+   "path": "records/arch-feature/ascend/ascend950/dav3510-simd-register-file-and-ub-banks.json",
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": null,
+   "feature": "dav3510-simd-register-file-and-ub-banks",
+   "available_sm_arch": [
+    "arch35"
+   ],
+   "available_products": [
+    "ascend950",
+    "ascend950dt"
+   ],
+   "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "ascend.ascend950.arch-feature.dav3510-simt-simd-dual-execution",
+   "type": "arch-feature",
+   "status": "current",
+   "path": "records/arch-feature/ascend/ascend950/dav3510-simt-simd-dual-execution.json",
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": null,
+   "feature": "dav3510-simt-simd-dual-execution",
+   "available_sm_arch": [
+    "arch35"
+   ],
+   "available_products": [
+    "ascend950",
+    "ascend950dt"
+   ],
+   "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "ascend.ascend950.arch-feature.stars2-and-cross-core-ssbuf-sync",
+   "type": "arch-feature",
+   "status": "current",
+   "path": "records/arch-feature/ascend/ascend950/stars2-and-cross-core-ssbuf-sync.json",
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": null,
+   "feature": "stars2-and-cross-core-ssbuf-sync",
+   "available_sm_arch": [
+    "arch35"
+   ],
+   "available_products": [
+    "ascend950",
+    "ascend950dt"
+   ],
+   "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "ascend.ascend950.instruction.hivm-dma-copy",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend950/hivm-dma-copy.json",
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.copy",
+   "feature": null,
+   "available_sm_arch": [
+    "arch35"
+   ],
+   "available_products": [
+    "ascend950"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend950.instruction.hivm-dma-fixpipe",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend950/hivm-dma-fixpipe.json",
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.fixpipe",
+   "feature": null,
+   "available_sm_arch": [
+    "arch35"
+   ],
+   "available_products": [
+    "ascend950"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend950.instruction.hivm-dma-overview",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend950/hivm-dma-overview.json",
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.dma-overview",
+   "feature": null,
+   "available_sm_arch": [
+    "arch35"
+   ],
+   "available_products": [
+    "ascend950"
+   ],
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend950.instruction.hivm-dma-padding-quantization",
+   "type": "instruction",
+   "status": "current",
+   "path": "records/instruction/ascend/ascend950/hivm-dma-padding-quantization.json",
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": "hivm.hir.load.dma-padding-quantization",
+   "feature": null,
+   "available_sm_arch": [
+    "arch35"
+   ],
+   "available_products": [
+    "ascend950"
+   ],
+   "evidence_class": "vendor-published"
   },
   {
    "id": "ascend.ascend950.spec-sheet.ascend950",
@@ -110,13 +1229,29 @@
    "vendor": "ascend",
    "arch": "ascend950",
    "product": "ascend950",
-   "compute_capability": null,
-   "sm_arch": null,
+   "compute_capability": "DAV_3510",
+   "sm_arch": "arch35",
    "mnemonic": null,
    "feature": null,
    "available_sm_arch": [],
    "available_products": [],
-   "evidence_class": "architecture-analysis"
+   "evidence_class": "vendor-published"
+  },
+  {
+   "id": "ascend.ascend950.spec-sheet.ascend950dt",
+   "type": "spec-sheet",
+   "status": "current",
+   "path": "records/spec-sheet/ascend/ascend950/ascend950dt.json",
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "product": "ascend950dt",
+   "compute_capability": "DAV_3510",
+   "sm_arch": "arch35",
+   "mnemonic": null,
+   "feature": null,
+   "available_sm_arch": [],
+   "available_products": [],
+   "evidence_class": "vendor-published"
   },
   {
    "id": "cambricon.mlu590.arch-feature.nram-cluster-hierarchy",
@@ -130,7 +1265,9 @@
    "sm_arch": null,
    "mnemonic": null,
    "feature": "nram-cluster-hierarchy",
-   "available_sm_arch": [],
+   "available_sm_arch": [
+    "bang"
+   ],
    "available_products": [
     "mlu590"
    ],
@@ -145,11 +1282,31 @@
    "arch": "mlu590",
    "product": "mlu590",
    "compute_capability": null,
-   "sm_arch": null,
+   "sm_arch": "bang",
    "mnemonic": null,
    "feature": null,
    "available_sm_arch": [],
    "available_products": [],
+   "evidence_class": "architecture-analysis"
+  },
+  {
+   "id": "kunlunxin.xpu-p800.arch-feature.xpu-cluster-smem-xmlir-execution",
+   "type": "arch-feature",
+   "status": "current",
+   "path": "records/arch-feature/kunlunxin/xpu-p800/xpu-cluster-smem-xmlir-execution.json",
+   "vendor": "kunlunxin",
+   "arch": "xpu-p800",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": null,
+   "feature": "xpu-cluster-smem-xmlir-execution",
+   "available_sm_arch": [
+    "xmlir"
+   ],
+   "available_products": [
+    "p800"
+   ],
    "evidence_class": "architecture-analysis"
   },
   {
@@ -161,7 +1318,7 @@
    "arch": "xpu-p800",
    "product": "p800",
    "compute_capability": null,
-   "sm_arch": null,
+   "sm_arch": "xmlir",
    "mnemonic": null,
    "feature": null,
    "available_sm_arch": [],
@@ -627,6 +1784,28 @@
    "evidence_class": "architecture-analysis"
   },
   {
+   "id": "ppu.zw810e.arch-feature.ppu-aiu-tle-and-icn-interconnect",
+   "type": "arch-feature",
+   "status": "current",
+   "path": "records/arch-feature/ppu/zw810e/ppu-aiu-tle-and-icn-interconnect.json",
+   "vendor": "ppu",
+   "arch": "zw810e",
+   "product": null,
+   "compute_capability": null,
+   "sm_arch": null,
+   "mnemonic": null,
+   "feature": "ppu-aiu-tle-and-icn-interconnect",
+   "available_sm_arch": [
+    "zw810e",
+    "zwm890p"
+   ],
+   "available_products": [
+    "zw810e",
+    "zwm890p"
+   ],
+   "evidence_class": "architecture-analysis"
+  },
+  {
    "id": "ppu.zw810e.spec-sheet.zw810e",
    "type": "spec-sheet",
    "status": "current",
@@ -634,8 +1813,8 @@
    "vendor": "ppu",
    "arch": "zw810e",
    "product": "zw810e",
-   "compute_capability": null,
-   "sm_arch": null,
+   "compute_capability": "8.9-sail-compat",
+   "sm_arch": "zw810e",
    "mnemonic": null,
    "feature": null,
    "available_sm_arch": [],
@@ -650,8 +1829,8 @@
    "vendor": "ppu",
    "arch": "zwm890p",
    "product": "zwm890p",
-   "compute_capability": null,
-   "sm_arch": null,
+   "compute_capability": "8.9-sail-compat",
+   "sm_arch": "zwm890p",
    "mnemonic": null,
    "feature": null,
    "available_sm_arch": [],

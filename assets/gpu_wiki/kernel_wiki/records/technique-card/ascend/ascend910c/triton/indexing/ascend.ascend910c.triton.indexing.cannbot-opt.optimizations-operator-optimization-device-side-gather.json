@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-opt.optimizations-operator-optimization-device-side-gather",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|optimizations-operator-optimization-device-side-gather|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "compute-composite",
+   "compute-indexing",
+   "implementation-masking",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-device-side-gather"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton indexing kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Device-side Gather 连续化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "for blk_start in range(0, N, BLOCK_K):。"
+  },
+  "technique": "Device-side Gather 连续化",
+  "what": "for blk_start in range(0, N, BLOCK_K):。 — - **适用条件**：算子内部存在按随机索引重复 gather，离散 gather 限制大 tile 使用 - **命中条件**：可拆分为 device gather kernel + 连续 workspace + 后续 compute kernel",
+  "when": "- **适用条件**：算子内部存在按随机索引重复 gather，离散 gather 限制大 tile 使用 - **命中条件**：可拆分为 device gather kernel + 连续 workspace + 后续 compute kernel",
+  "caveats": [
+   "**适用条件**：算子内部存在按随机索引重复 gather，离散 gather 限制大 tile 使用",
+   "**命中条件**：可拆分为 device gather kernel + 连续 workspace + 后续 compute kernel",
+   "`idx` 来自运行时加载，编译器无法静态分析访存模式，**离散 load** 难以被 MTE2 合并或 L2 预取。",
+   "为了在 UB 内同时容纳 gathered tile、累加器、中间结果，通常被迫使用较小的 `BLOCK_D/BLOCK_DV`，无法使用 full-feature tile。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nfor blk_start in range(0, N, BLOCK_K):\n    idx = tl.load(idx_ptr + idx_base + blk_offs)          # 动态索引\n    x_tile = tl.load(\n        src_ptr + src_base + idx_clamped[:, None] * D + d_offs[None, :],\n        mask=idx_valid[:, None] & d_valid[None, :], other=0.0)\n    ... = f(x_tile)                                         # 基于 x_tile 的计算\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/device_side_gather.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

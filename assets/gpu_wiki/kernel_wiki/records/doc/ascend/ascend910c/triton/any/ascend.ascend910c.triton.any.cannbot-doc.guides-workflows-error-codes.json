@@ -1,0 +1,163 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-error-codes",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-error-codes|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "debugging",
+   "guides-workflows-error-codes",
+   "implementation-debugging"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 错误码参考（报错信息对照表）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 错误码参考（报错信息对照表）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton-Ascend 编译/运行时错误信息到原因与解决方案的对照表，含 MLIRCompilationError、UB 溢出、对齐、死锁、精度错误及 NPU 执行错误码。"
+  },
+  "title": "错误码参考（报错信息对照表）",
+  "summary": "Triton-Ascend 编译/运行时错误信息到原因与解决方案的对照表，含 MLIRCompilationError、UB 溢出、对齐、死锁、精度错误及 NPU 执行错误码。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "编译错误发生在 `ttir.mlir → ttadapter.mlir` 转换阶段；运行时错误发生在 kernel 执行阶段。"
+   },
+   {
+    "heading": "MLIRCompilationError",
+    "anchor": "mlircompilationerror",
+    "gist": "| 错误信息 | 含义 | 解决方案 | | `failed to legalize operation` | 操作无法转换到 Ascend 后端 | 查 API 支持矩阵确认是否支持 | | `unsupported data type` | NPU 不支持的数据类型 | uint8→int32、fp64→fp32 等 | | `failed to lower tt.dot` | dot 降级失败 | 查输入类型；确保 BLOCK_SIZE 对齐 | | `pattern failed to match` | 优"
+   },
+   {
+    "heading": "UB / Shape / 指针 / 数据类型",
+    "anchor": "ub-shape",
+    "gist": "| 错误信息 | 含义 | 解决方案 | | `ub overflow` / `UB space exceeded` | 片上存储超限 | 减小 BLOCK_SIZE；减少中间 tensor；int8 占更多空间，考虑 int32 | | `local memory limit exceeded` | 局部内存超限 | 减少局部变量数量和大小 | | `shape size must be >= 1` | 某维 size < 1 | 确保所有维度 ≥ 1 | | `rank mismatch` | 维度不匹配 |"
+   },
+   {
+    "heading": "内存访问 / 同步 / 精度",
+    "anchor": "item",
+    "gist": "| 错误信息 | 含义 | 解决方案 | | `illegal memory access` / `segfault` | 非法内存访问 | 查 mask；确保指针偏移不越界 | | `misaligned address` | 地址未对齐 | NPU 要求 512B 对齐，BLOCK_SIZE 满足对齐 | | `out of memory` | GM 不足 | 减小 tensor 或 batch size | | `deadlock detected` | 死锁 | 查 `atomic_cas` 自旋锁是否释放"
+   },
+   {
+    "heading": "NPU 执行错误码与超时",
+    "anchor": "npu",
+    "gist": "| 错误码 | 含义 | 解决方案 | | `AICORE_ERROR` | AI Core 执行错误 | 查 kernel 逻辑，解释器模式验证 | | `AIV_ERROR` | AI Vector 执行错误 | 查 Vector 操作数据类型和 shape | | `DMA_ERROR` | 数据搬运错误 | 查地址对齐和数据连续性 | | `CUBE_ERROR` | Cube 矩阵计算错误 | 查 dot 输入格式和类型 | | `kernel execution timeout` | 执行超时 | 查死"
+   },
+   {
+    "heading": "高频错误详解",
+    "anchor": "item",
+    "gist": "1. **`failed to legalize operation 'tt.dot'`**：输入须 fp16/fp32/bf16/int8；加 `al.compile_hint(a, \"dot_pad_only_k\")`；查 BLOCK_M/N 合法性。 2. **`ub overflow`**：kernel 全部 tensor 片上总和超 UB。double buffer 下 A2/A3 ≤96KB×2=192KB、910_95 ≤128KB×2=256KB；int8 改 int32。 3. **`unsupp"
+   },
+   {
+    "heading": "错误关键字 → 排查方向",
+    "anchor": "item",
+    "gist": "- IR 转换：`legalize`（后端不支持）/ `lower`（查数据类型）/ `verify`（操作语义）/ `pattern` / `conversion`。 - 内存布局：`layout` / `encoding` / `allocation` / `padding`。 - 维度 Shape：`broadcast` / `reshape` / `transpose` / `stride`。"
+   },
+   {
+    "heading": "排查流程",
+    "anchor": "item",
+    "gist": "1. 定类型：编译错 → 看完整堆栈 + `MLIR_ENABLE_DUMP=1`；运行时错 → 按内存/同步/精度分支。 2. 启调试：`TRITON_DEBUG=1` + `MLIR_ENABLE_DUMP=1`（或 `=kernel_name`）+ 清缓存 `rm -r ~/.triton/cache`。 3. 解释器验证：`TRITON_INTERPRET=1` 取 CPU 基准。 4. 分层定位：Python 层用 `pdb.set_trace()`；C++ 层用 gdb/core dump。 5. 简化"
+   },
+   {
+    "heading": "调试工具速查",
+    "anchor": "item",
+    "gist": "| 工具 | 用途 | 命令/变量 | | IR 转储 | 编译中间产物 | `MLIR_ENABLE_DUMP=1` | | 解释器 | CPU 验证正确性 | `TRITON_INTERPRET=1` | | 设备打印 | kernel 内打印 | `TRITON_DEVICE_PRINT=1` + `tl.device_print` | | 内存分析 | UB 占用 | `TRITON_MEMORY_DISPLAY=1` | | 编译时间 | 编译瓶颈 | `MLIR_ENABLE_TIMING=1` | |"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - debugging card"
+   }
+  ],
+  "key_facts": [
+   "IR 转换：`legalize`（后端不支持）/ `lower`（查数据类型）/ `verify`（操作语义）/ `pattern` / `conversion`。",
+   "内存布局：`layout` / `encoding` / `allocation` / `padding`。",
+   "维度 Shape：`broadcast` / `reshape` / `transpose` / `stride`。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/error_codes.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

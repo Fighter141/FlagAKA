@@ -1,0 +1,147 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.apis-tl-math-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|apis-tl-math-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-tl-math-ops",
+   "ascend",
+   "cannbot-doc",
+   "compute-elementwise-arithmetic",
+   "lookup",
+   "precision",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 数学运算 API 及 NPU 精度提升规则"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 数学运算 API 及 NPU 精度提升规则",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend 数学运算 API：算术、初等函数、融合运算（fma/sigmoid/softmax）签名与类型提升规则；bf16/fp16 在 NPU 上的精度提升差异。"
+  },
+  "title": "数学运算 API 及 NPU 精度提升规则",
+  "summary": "Triton-Ascend 数学运算 API：算术、初等函数、融合运算（fma/sigmoid/softmax）签名与类型提升规则；bf16/fp16 在 NPU 上的精度提升差异。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "NPU 上数学运算由 Vector 计算单元执行（对应 GPU CUDA Core）。关键差异：bf16 的 FMAX/FMIN/FCMP 不支持需提升 fp32；fp16/bf16 除法自动提升 fp32。"
+   },
+   {
+    "heading": "算术运算",
+    "anchor": "item",
+    "gist": "`sanitize_overflow`（默认 True）控制整数溢出检测。 | 除法变体 | 签名 | 说明 | | `truediv`（`/`） | `x / y` | 真除法：整数自动提升 fp32；fp16/bf16 提升 fp32 | | `fdiv` | `tl.fdiv(x, y, ieee_rounding=False)` | 快速除法，不保证 IEEE 精度 | | `div_rn` | `tl.div_rn(x, y)` | 精确除法，IEEE 四舍五入，支持 bf16/fp16/fp32/fp8"
+   },
+   {
+    "heading": "初等函数",
+    "anchor": "item",
+    "gist": "均支持 bf16/fp16/fp32/fp8e4nv/fp8e5/fp64（NPU 上 fp64/uint 受硬件限制，见支持矩阵）： | 函数 | 说明 | 函数 | 说明 | | `tl.exp` / `tl.exp2` | e^x / 2^x（近似计算） | `tl.log` / `tl.log2` | 自然对数 / log2 | | `tl.sin` / `tl.cos` | 正弦 / 余弦 | `tl.sqrt` / `tl.sqrt_rn` | 快速 / IEEE 精确平方根 | | `tl.rsqrt"
+   },
+   {
+    "heading": "融合与其他运算",
+    "anchor": "item",
+    "gist": "| 函数 | 说明 | | `tl.umulhi(x, y)` | 2N 位乘积高 N 位；仅 int32/int64/uint32/uint64（NPU 上仅 i32 且不支持负数输入） | | `tl.maximum(x, y, propagate_nan=NONE)` / `tl.minimum` | 逐元素最大/最小 | | `tl.clamp(x, min, max, propagate_nan=NONE)` | 限制在 [min, max] |"
+   },
+   {
+    "heading": "类型提升规则（computation_type_impl）",
+    "anchor": "computation-type-impl",
+    "gist": "1. 任一操作数为 fp64 → 结果 fp64 2. 任一操作数为 fp32 → 结果 fp32 3. 任一操作数为 fp16 → 结果 fp16；**除法提升 fp32** 4. 两操作数均 bf16 → 结果 bf16；bf16 与其他类型运算提升 fp32；**bf16 除法提升 fp32** 5. 不同 fp8 类型运算提升 fp16"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **bf16 提升 fp32**：NPU Vector 单元不支持 bf16 的 FMAX/FMIN/FCMP，`maximum`/`minimum`/比较运算自动经 `_promote_bfloat16_to_float32` 提升 fp32。需 bf16 结果时显式 `.to(tl.bfloat16)`。 2. **fp16/bf16 除法提升**：`/`、`fdiv` 自动提升 fp32 执行（Vector 单元不原生支持低精度除法），需低精度结果时计算后显式转回。 3. **精度选择**：`sqrt`"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [math.py](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/triton/language/math.py) - [semantic.py#L46-L109](https://gitcode.com/Ascend/triton-ascend/blob/c22"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\ntl.add(x, y, sanitize_overflow=True)   # +；指针操作数时执行 addptr\ntl.sub(x, y, sanitize_overflow=True)   # -\ntl.mul(x, y, sanitize_overflow=True)   # *\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/tl_math_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

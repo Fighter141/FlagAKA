@@ -1,0 +1,153 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ascend-ext-custom-op",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ascend-ext-custom-op|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ascend-ext-custom-op",
+   "ascend",
+   "cannbot-doc",
+   "compute-indexing",
+   "data_movement-memory_access",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 自定义算子注册与调用（register_custom_op / custom）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 自定义算子注册与调用（register_custom_op / custom）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "通过 @register_custom_op 注册 CANN bitcode 自定义算子并以 al.custom() 调用；含 4 个内置索引算子（index_select/index_put/gather_load/scatter_store）的参数约束。"
+  },
+  "title": "自定义算子注册与调用（register_custom_op / custom）",
+  "summary": "通过 @register_custom_op 注册 CANN bitcode 自定义算子并以 al.custom() 调用；含 4 个内置索引算子（index_select/index_put/gather_load/scatter_store）的参数约束。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Triton-Ascend 自定义算子机制：通过 `@register_custom_op` 注册算子类，在 kernel 中以 `al.custom(name, *args, **kwargs)` 调用，用于将 CANN 自定义算子（bitcode 形式）集成进 Triton kernel。另内置 4 个 `__builtin_*` 索引算子，无需注册直接用。"
+   },
+   {
+    "heading": "注册流程与算子类属性",
+    "anchor": "item",
+    "gist": "| 属性 | 类型 | 必需 | 说明 | | `name` | `str` | 是 | 算子名，全局唯一；未设置时用类名 | | `core` | `CORE` | 是 | 执行核心（VECTOR/CUBE 等） | | `pipe` | `PIPE` | 是 | 执行流水线（PIPE_V/PIPE_M 等） | | `mode` | `MODE` | 是 | 执行模式（SIMD/SIMT/MIX） | | `symbol` | `str` | 非内置必需 | CANN bitcode 中的符号名 | | `bi"
+   },
+   {
+    "heading": "custom 调用与参数类型转换",
+    "anchor": "custom",
+    "gist": "- 输出张量通过 `kwargs` 的 `out` 传入；多输出传 list，返回对应 tuple。 - 参数类型转换：`tl.tensor` 直接用 handle；Python `int` 默认转 **int32**，需 int64 时用 `al.int64(x)` 包装；`float` 默认转 fp32；`tl.constexpr` 自动解包。 - `self.arg_type` 字典可覆盖参数类型推断，如 `self.arg_type['src_stride'] = index.dtype`。 - 注册后 `"
+   },
+   {
+    "heading": "内置自定义算子（SIMT，无需注册）",
+    "anchor": "simt",
+    "gist": "| 算子名 | 方向 | 源/值 rank | 说明 | | `__builtin_index_select` | GM → UB | src 2D-5D | 按索引选择 | | `__builtin_index_put` | UB → GM | value 2D-5D | 按索引写入 | | `__builtin_gather_load` | GM → UB | index 1D-5D | 索引收集加载 | | `__builtin_scatter_store` | UB → GM | index 2D-5D |"
+   },
+   {
+    "heading": "__builtin_index_select 调用形式",
+    "anchor": "builtin-index-select",
+    "gist": "约束：`len(start_offset)==len(src_stride)`；`len(end_offset)==index_rank+len(start_offset)-1`。"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **内置算子无需 bitcode**：`__builtin_` 开头的算子实现由编译器内置提供。 2. **调试**：可设 `source` 属性指定源码路径、`compile` 属性指定编译选项。 3. **bitcode 生成**：需用 CANN 算子开发工具链将 C/C++ 算子编译为 bitcode，参考 CANN 自定义算子开发文档。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [custom_op.py](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/language/cann/extension/custom_op.py) - [builtin_custom_ops.py](https://gitcode.co"
+   }
+  ],
+  "key_facts": [
+   "输出张量通过 `kwargs` 的 `out` 传入；多输出传 list，返回对应 tuple。",
+   "参数类型转换：`tl.tensor` 直接用 handle；Python `int` 默认转 **int32**，需 int64 时用 `al.int64(x)` 包装；`float` 默认转 fp32；`tl.constexpr` 自动解包。",
+   "`self.arg_type` 字典可覆盖参数类型推断，如 `self.arg_type['src_stride'] = index.dtype`。",
+   "注册后 `tl.dtype` 获得 `cname` 属性（C 类型名）：fp16→`half`、bf16→`bfloat16_t`、fp32→`float`、fp64→`double`、fp8e4nv→`float8_e4m3_t`、int8→`int8_t` 等，便于生成 bitcode 声明。"
+  ],
+  "implementation": {
+   "snippet": "```python\n@builtin\ndef custom(name: str, *args, _builder=None, **kwargs) -> tl.tensor | tuple[tl.tensor, ...] | None\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ascend_ext_custom_op.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

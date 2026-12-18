@@ -1,0 +1,161 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.apis-ir-hfusion-special-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|apis-ir-hfusion-special-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hfusion-special-ops",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-synchronization",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 特殊操作（print / assert / barrier / sort / histogram / embedding_gather"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 特殊操作（print / assert / barrier / sort / histogram / embedding_gather",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HFusion 十一个特殊操作：Device 端调试 print/assert、单 Core 全 Pipeline 同步 barrier、尾轴 sort、整数直方图 histogram、嵌入查找 embedding_gather、浮点数值检查 is_*、扩展整数乘 mulext 与符号维引用 symbolic_dim。"
+  },
+  "title": "HFusion 特殊操作（print / assert / barrier / sort / histogram / embedding_gather",
+  "summary": "HFusion 十一个特殊操作：Device 端调试 print/assert、单 Core 全 Pipeline 同步 barrier、尾轴 sort、整数直方图 histogram、嵌入查找 embedding_gather、浮点数值检查 is_*、扩展整数乘 mulext 与符号维引用 symbolic_dim。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "不归入前五类的十一个操作：调试、同步、排序/统计、嵌入查找、数值检查、扩展乘法与符号维。"
+   },
+   {
+    "heading": "调试操作",
+    "anchor": "item",
+    "gist": "| 操作 | 签名要点 | 说明 | | `hfusion.print` | `prefix`(StrAttr), `hex`(BoolAttr), `arg`(整数/浮点/张量) | Device 端打印 | | `hfusion.assert` | `msg`(StrAttr), `cond`(整数/张量) | Device 端断言 |"
+   },
+   {
+    "heading": "barrier",
+    "anchor": "barrier",
+    "gist": "`hfusion.barrier`：无操作数无结果，同步**一个 Core 上所有 Pipeline** 的执行。lowering 到 HIVM 的流水线同步体系，见 sync_overview 与 sync_pipe_sync。"
+   },
+   {
+    "heading": "sort",
+    "anchor": "sort",
+    "gist": "沿 `sort_axis` 排序，输出排序值与对应索引；`descending`(BoolAttr，默认 false) 控制降序。约束：输入输出 rank 相同，当前仅支持尾轴排序。 HIVM 侧排序/累积承载见 vector_cumulative_sort。"
+   },
+   {
+    "heading": "histogram",
+    "anchor": "histogram",
+    "gist": "计算整数张量直方图：输入 I8/UI8/I16/UI16/I32/UI32/I64/UI64，`num_bins`(I64Attr) 指定桶数，可选 `mask`(I1 tensor) 仅统计 mask[i]=true 的元素。输出为 1D 张量（I8/I16/I32/I64），长度等于 num_bins。"
+   },
+   {
+    "heading": "embedding_gather",
+    "anchor": "embedding-gather",
+    "gist": "Gather 语义的嵌入查找：`result[b][i][d] = src[index[b][i]][d]`。 | 操作数 | 类型 | 说明 | | `src` | AnyMemRef | 2D 嵌入表（GM） | | `index` | AnyRankedTensor | 1D/2D 索引张量 | | `dst` | AnyRankedTensor | 目标张量 | | `bound` | I32/I64 | 词汇表大小（边界检查） | | `offsets` / `numels` | Variadic\\<I3"
+   },
+   {
+    "heading": "浮点数值检查（is_inf / is_nan / is_finite）",
+    "anchor": "is-inf-is-nan-is-finite",
+    "gist": "输入 BF16/F16/F32，输出 I1 布尔张量。`isfinite` 带 `BiShengIRAggregatedOpInterface`（支持 decomposeOperation，具体分解形式以实现为准）。"
+   },
+   {
+    "heading": "mulext",
+    "anchor": "mulext",
+    "gist": "扩展有符号整数乘法：返回 2N 位乘积的低半与高半。Traits：`Pure`、`Commutative`、`AllTypesMatch<[lhs, rhs, low, high]>`。"
+   },
+   {
+    "heading": "symbolic_dim",
+    "anchor": "symbolic-dim",
+    "gist": "引用符号维度并返回 index 类型值，配合 symbol 方言做符号化形状推导；`hfusion-fold-symbolic-dim` / `hfusion-unfold-symbolic-dim` Pass 在 tensor.dim 与该操作间互换（见 transforms card）。 相关：overview card、reduction_ops card、memory_ops card"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HFusionOps.td#L48-L269](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HFusion/IR/HFusionOps.td#L48-L269)"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\nhfusion.print \"value:\" hex = true %val : tensor<128xf32>\nhfusion.assert \"index out of range\" %cond : i32\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hfusion/special_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

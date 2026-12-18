@@ -7,33 +7,113 @@
   "vendor": "ascend",
   "arch": "ascend910b",
   "product": "ascend910b",
-  "sm_arch": null,
-  "compute_capability": null
+  "compute_capability": "DAV_2201",
+  "sm_arch": "c220"
  },
  "facts": {
-  "summary": "Huawei Ascend 910B (Atlas A2/A3 series) NPU with decoupled Cube matrix units, Vector SIMD units, and explicit Unified Buffer (UB) hierarchy.",
+  "summary": "Huawei Ascend 910B (Atlas A2, single-die DaVinci V220, NpuArch 2201) SIMD-only NPU with decoupled Cube AIC and Vector AIV (1:2 ratio), 192 KB UB per AIV, and 128 KB L0C per AIC.",
   "peak_compute": [],
   "memory": {
+   "capacity_gb": 64,
+   "kind": "HBM2e (910B2: 64 GB) / HBM3e (910B3: 64 GB, 910B4: 32 GB)",
+   "bandwidth_tb_s": 1.537,
+   "bus_width_bits": null,
+   "l2_cache_mb": 192,
+   "ub_kb_per_aiv": 192,
+   "ub_usable_bytes_910b2": 196352,
+   "l1_kb_per_aic": 512,
+   "l1_usable_bytes_910b2": 524032,
+   "l0a_kb_per_aic": 64,
+   "l0b_kb_per_aic": 64,
+   "l0c_kb_per_aic": 128,
+   "bt_kb_per_aic": 1,
+   "scalar_dcache_kb_per_aiv": 16,
    "provenance": "architecture-analysis"
   },
   "compute_units": {
+   "aicore_count_b2": 24,
+   "aicore_count_b3_b4": 20,
+   "aiv_per_aicore": 2,
+   "aiv_count_b2": 48,
+   "aiv_count_b3_b4": 40,
+   "npu_arch": 2201,
+   "programming_model": "SIMD-only",
+   "structured_sparsity_4to2": true,
+   "soc_variants": [
+    "Ascend910B1",
+    "Ascend910B2",
+    "Ascend910B2C",
+    "Ascend910B3",
+    "Ascend910B4"
+   ],
+   "pipelines": [
+    "CUBE",
+    "VEC",
+    "MTE1",
+    "MTE2",
+    "MTE3",
+    "FIXP"
+   ],
    "provenance": "architecture-analysis"
   },
+  "deltas_vs": [
+   {
+    "product": "ascend910c",
+    "changes": [
+     {
+      "field": "memory.capacity_gb",
+      "from": 128,
+      "to": 64,
+      "delta_pct": -50.0,
+      "note": "Single-die package vs dual-die 910C package"
+     },
+     {
+      "field": "compute_units.aicore_count_b2",
+      "from": 48,
+      "to": 24,
+      "delta_pct": -50.0,
+      "note": "Single V220 die vs dual V220 dies"
+     }
+    ]
+   },
+   {
+    "product": "ascend950",
+    "changes": [
+     {
+      "field": "memory.ub_kb_per_aiv",
+      "from": 256,
+      "to": 192,
+      "delta_pct": -25.0,
+      "note": "192 KB UB on V220 vs 256 KB on DAV_3510"
+     },
+     {
+      "field": "memory.l0c_kb_per_aic",
+      "from": 256,
+      "to": 128,
+      "delta_pct": -50.0,
+      "note": "128 KB L0C on V220 vs 256 KB on DAV_3510"
+     }
+    ]
+   }
+  ],
   "unavailable": {
-   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+   "peak_compute": "Per-SKU B1/B2/B3/B4 clock frequencies vary; query acl.get_soc_name() and benchmark dense Cube MMAD or consult the exact SKU datasheet.",
+   "bus_width_bits": "Not published in CANN platform_config; query HBM bandwidth empirically via multi-AIV 128 KiB DMA sweep."
   },
   "usage_notes": [
-   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+   "bandwidth_tb_s (1.537 TB/s read, 1.495 TB/s write) and l2_cache_mb (192 MiB = 201326592 B) are CANN 9.1.0 board measurements on 48-AIV Ascend910B2; 910B4 carries 32 GB HBM.",
+   "Query active SoC variant via acl.get_soc_name() and physical vector core count via driver device properties before fixing persistent grid size."
   ]
  },
  "provenance": {
   "evidence_class": "architecture-analysis",
   "sources": [
    {
-    "title": "ascend910b backend specification",
-    "kind": "third-party-analysis",
-    "ref": "cannbot-knowledge/ops/triton & FlagGems/_ascend"
+    "title": "CANNBot target_ascend910b & ascend_910b hardware specification cards",
+    "kind": "internal-note",
+    "ref": "cannbot-knowledge/common/platforms/concepts/target_ascend910b"
    }
-  ]
+  ],
+  "last_verified": "2026-11-30"
  }
 }

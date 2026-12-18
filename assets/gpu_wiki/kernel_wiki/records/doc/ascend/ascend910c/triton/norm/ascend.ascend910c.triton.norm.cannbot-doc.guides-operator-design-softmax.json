@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-doc.guides-operator-design-softmax",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|guides-operator-design-softmax|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-normalization",
+   "design",
+   "guides-operator-design-softmax",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton norm reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Softmax / LogSoftmax 算子"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Softmax / LogSoftmax 算子",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend Softmax/LogSoftmax 的 Online 算法、数值稳定性与 Attention 内融合策略。"
+  },
+  "title": "Softmax / LogSoftmax 算子",
+  "summary": "Triton Ascend Softmax/LogSoftmax 的 Online 算法、数值稳定性与 Attention 内融合策略。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Softmax 将实值向量归一化为概率分布：`softmax(x)_i = exp(x_i) / Σ exp(x_j)`。核心挑战：两趟访存开销（标准实现）、数值溢出（fp16/bf16 `exp(x)`）、跨 tile 归约同步。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- PyTorch: `F.softmax(x, dim=...)` / `F.log_softmax(x, dim=...)` - 归约沿指定 dim，输出同 shape - 不含跨 batch 归约"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 提升 | 核心技术 | | 标准 Softmax (inner dim) | exp_softmax_inner_002 | 30% | Online max+sum 单趟 | | 非 inner dim | [exp_softmax_non_inner_001](../../optimizations/experiences/"
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **Online Softmax**：维护 running max `m_i` 和 running sum `l_i`，一次遍历完成 - `m_new = max(m_old, x_tile_max)` - `l_new = l_old * exp(m_old - m_new) + sum(exp(x_tile - m_new))` - **数值稳定**：升 fp32 → 减 max → exp → sum → 归一化 - **反向**：`p * (dy - dot(p, dy))`，利用 softmax 导数"
+   }
+  ],
+  "key_facts": [
+   "PyTorch: `F.softmax(x, dim=...)` / `F.log_softmax(x, dim=...)`",
+   "归约沿指定 dim，输出同 shape",
+   "不含跨 batch 归约",
+   "**Online Softmax**：维护 running max `m_i` 和 running sum `l_i`，一次遍历完成",
+   "`m_new = max(m_old, x_tile_max)`",
+   "`l_new = l_old * exp(m_old - m_new) + sum(exp(x_tile - m_new))`",
+   "**数值稳定**：升 fp32 → 减 max → exp → sum → 归一化",
+   "**反向**：`p * (dy - dot(p, dy))`，利用 softmax 导数性质"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/softmax.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,143 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-other-dialects-hmap-dialect",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-other-dialects-hmap-dialect|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-other-dialects-hmap-dialect",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HMAP 方言（hmap.all_to_allv 集合通信）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HMAP 方言（hmap.all_to_allv 集合通信）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HMAP（Hybrid Mesh Aware Parallelism）方言基于 MLIR Mesh 方言提供多卡集合通信操作，核心是 hmap.all_to_allv——支持不均匀分片的全互联向量通信，与 HACC 的 mesh_arg 参数类型协作完成 Host 编排与 Device 数据交换。"
+  },
+  "title": "HMAP 方言（hmap.all_to_allv 集合通信）",
+  "summary": "HMAP（Hybrid Mesh Aware Parallelism）方言基于 MLIR Mesh 方言提供多卡集合通信操作，核心是 hmap.all_to_allv——支持不均匀分片的全互联向量通信，与 HACC 的 mesh_arg 参数类型协作完成 Host 编排与 Device 数据交换。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HMAP（Hybrid Mesh Aware Parallelism，混合 Mesh 感知并行）方言（方言名 `hmap`，C++ 命名空间 `::mlir::hmap`，依赖 `mesh::MeshDialect`）提供集合通信操作，用于多卡/多设备间数据交换，支持 Mesh 感知的并行策略。"
+   },
+   {
+    "heading": "操作基类",
+    "anchor": "item",
+    "gist": "- `HMAP_Op`：所有 HMAP 操作的基类。 - `HMAP_CollectiveCommunicationOpBase`：集合通信操作基类，自动附加 `SymbolUserOpInterface` 与 `OpAsmOpInterface`。 | 公共参数 | 类型 | 说明 | | `mesh` | `FlatSymbolRefAttr` | Mesh 符号引用 | | `mesh_axes` | `DenseI16ArrayAttr`（默认 `{}`） | 通信使用的 Mesh 轴 |"
+   },
+   {
+    "heading": "hmap.all_to_allv",
+    "anchor": "hmap-all-to-allv",
+    "gist": "在设备间执行全互联向量（All-to-All Vector）通信：将张量分片发送到所有设备并接收来自所有设备的分片。`Pure`，输入/输出均为非 0 秩张量。 | 操作数/结果 | 类型 | 说明 | | `input` | `AnyNon0RankedTensor` | 输入张量 | | `input_splits` | `AnyTensor` | 输入分片大小 | | `output_splits` | `AnyTensor` | 输出分片大小 | | `result` | `AnyNon0RankedTen"
+   },
+   {
+    "heading": "与 MLIR Mesh 方言的关系",
+    "anchor": "mlir-mesh",
+    "gist": "HMAP 在 MLIR Mesh 之上提供更高级抽象：`mesh` 参数引用 Mesh 方言定义的 Mesh 资源，`mesh_axes` 指定通信维度。 | HMAP | Mesh | 差异 | | `hmap.all_to_allv` | `mesh.all_to_all` | HMAP 支持不均匀分片（v = variable），由 input_splits / output_splits 张量描述 |"
+   },
+   {
+    "heading": "与 HACC 方言的协作",
+    "anchor": "hacc",
+    "gist": "HMAP 集合通信操作在 Host 端编排；Mesh 参数通过 `hacc.arg_type = #hacc.arg_type<mesh_arg>` 传递给 Device Kernel 用于多卡数据交换。HACC 参数类型机制见 kernel_args。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HMAPOps.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HMAP/IR/HMAPOps.td) - [HMAPBase.td](https://gitcode.com/Ascend/Ascen"
+   }
+  ],
+  "key_facts": [
+   "`HMAP_Op`：所有 HMAP 操作的基类。",
+   "`HMAP_CollectiveCommunicationOpBase`：集合通信操作基类，自动附加 `SymbolUserOpInterface` 与 `OpAsmOpInterface`。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%result = hmap.all_to_allv %input on @mesh\n  input_splits = %in_splits : tensor<4xi32>\n  output_splits = %out_splits : tensor<4xi32>\n  : tensor<1024xf32> -> tensor<1024xf32>\n\n// 带 mesh_axes\n%result = hmap.all_to_allv %input on @mesh mesh_axes = [0, 1]\n  input_splits = %in_splits : tensor<4xi32>\n  output_splits = %out_splits : tensor<4xi32>\n  : tensor<1024xf32> -> tensor<1024xf32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/other_dialects/hmap_dialect.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

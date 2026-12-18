@@ -1,0 +1,142 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ascend-ext-sub-vec-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ascend-ext-sub-vec-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ascend-ext-sub-vec-ops",
+   "ascend",
+   "cannbot-doc",
+   "lookup",
+   "parallelism",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): sub_vec_id / sub_vec_num 子向量核操作"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): sub_vec_id / sub_vec_num 子向量核操作",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "获取 AI Core 内子 Vector 核编号与数量，用于 CV 融合算子中多 Vector 核心的负载划分（Cube:Vector ="
+  },
+  "title": "sub_vec_id / sub_vec_num 子向量核操作",
+  "summary": "获取 AI Core 内子 Vector 核编号与数量，用于 CV 融合算子中多 Vector 核心的负载划分（Cube:Vector =",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "昇腾 NPU 一个 AI Core 含 1 个 Cube 核心和 2 个 Vector 核心（Cube:Vector = 1:2）。`sub_vec_id()` 返回当前 Vector 核编号（0 或 1），`sub_vec_num()` 返回每 AI Core 的 Vector 核数（通常 2），是多 Vector 核并行计算的基础。"
+   },
+   {
+    "heading": "硬件结构",
+    "anchor": "item",
+    "gist": "CV（Cube-Vector）融合算子中：Cube 负责矩阵乘法，多个 Vector 核并行负责后处理（Softmax、量化、激活），通过 `sub_vec_id()` 区分负载、通过 `sync_block_set/wait` 协调执行。"
+   },
+   {
+    "heading": "sub_vec_id — 当前 Vector 核编号",
+    "anchor": "sub-vec-id-vector",
+    "gist": "返回 `tl.tensor`（int64），值 0 或 1，可参与 kernel 内计算与条件判断。"
+   },
+   {
+    "heading": "sub_vec_num — Vector 核数量",
+    "anchor": "sub-vec-num-vector",
+    "gist": "返回 `tl.constexpr`（编译期常量）。实现上通过 `NPUUtils` 在编译时查询硬件信息：`aivector_core_num / aicore_num`，可适应不同硬件比例平台。"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **仅限 Vector 上下文**：应在 `al.scope(core_mode=\"vector\")` 中调用；Cube 上下文中调用 `sub_vec_id()` 行为未定义。 2. **返回类型差异**：`sub_vec_id()` 返回运行时 `tl.tensor`（int64）；`sub_vec_num()` 返回编译期 `tl.constexpr`。 3. **bind_sub_block 配合 parallel**：`al.parallel(..., bind_sub_block=True)` 让"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [core.py#L166-L171](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/language/cann/extension/core.py#L166-L171) - [core.py#L359-L368](https://gitc"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n@builtin\ndef sub_vec_id(_builder=None) -> tl.tensor:\n    \"\"\"Get the Vector Core index on the AI Core.\"\"\"\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ascend_ext_sub_vec_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

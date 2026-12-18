@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-constraint.guides-constraints-case-index-put",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-constraints-case-index-put|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compute-indexing",
+   "design",
+   "guides-constraints-case-index-put",
+   "implementation-memory_management",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'Index Put 索引赋值优化案例' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Index Put 索引赋值优化案例",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "索引赋值（index_put）优化：批量加载索引数据到UB后循环内通过get_element复用（避免重复访问全局内存），显著降低内存访问延迟，适用于需要在循环中多次访问同一片数据的不规则内存访问场景"
+  },
+  "attempted": "Violating Ascend Triton design constraint (Index Put 索引赋值优化案例) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "索引赋值（index_put）优化：批量加载索引数据到UB后循环内通过get_element复用（避免重复访问全局内存），显著降低内存访问延迟，适用于需要在循环中多次访问同一片数据的不规则内存访问场景 **操作类型**：索引赋值，根据索引映射将数据写入目标缓冲区 **数据尺寸**：输入分数(16384, 4)，组缓冲区(8, 65536) **特点**：不规则内存访问，需逐元素处理以避免写冲突",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 索引赋值（index_put）优化：批量加载索引数据到UB后循环内通过get_element复用（避免重复访问全局内存），显著降低内存访问延迟，适用于需要在循环中多次访问同一片数据的不规则内存访问场景"
+  },
+  "observed": "本卡源自 designer 设计案例，仅含**定性**配置结论（如「性能最优」 「并行度低」），无定量实测数值，故按 SPEC §9 不作为 `perf_card`。 全局约束见 global_constraints card。",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 索引赋值（index_put）优化：批量加载索引数据到UB后循环内通过get_element复用（避免重复访问全局内存），显著降低内存访问延迟，适用于需要在循环中多次访问同一片数据的不规则内存访问场景",
+  "implementation": {
+   "snippet": "```python\nfor i in tl.range(0, BLOCK_SIZE):\n    if start_idx + i < total_elements:\n# 每次循环都从全局内存加载索引\n        unit_idx = tl.load(unit_indices_ptr + start_idx + i)\n        pos_idx = tl.load(position_map_ptr + start_idx + i)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/case_index_put.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

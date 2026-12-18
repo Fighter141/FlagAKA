@@ -1,0 +1,180 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-triton-dialects-tritongpu-encodings",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-triton-dialects-tritongpu-encodings|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-triton-dialects-tritongpu-encodings",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): TritonGPU 布局编码详解（blocked / mma / shared / fractal）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): TritonGPU 布局编码详解（blocked / mma / shared / fractal）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "TritonGPU 布局编码属性语义：分布式布局（blocked、linear、NvidiaMma、AMDMfma/Wmma、slice、dot_op）、共享布局（swizzled_shared、padded_shared、nvmma_shared、amd_rotating_shared、昇腾 fractal_shared）、CTALayout 与布局选择策略。"
+  },
+  "title": "TritonGPU 布局编码详解（blocked / mma / shared / fractal）",
+  "summary": "TritonGPU 布局编码属性语义：分布式布局（blocked、linear、NvidiaMma、AMDMfma/Wmma、slice、dot_op）、共享布局（swizzled_shared、padded_shared、nvmma_shared、amd_rotating_shared、昇腾 fractal_shared）、CTALayout 与布局选择策略。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "布局编码决定张量数据在线程间的分布方式。形式化地，布局是函数 L：多维张量索引 i → 允许访问该元素的线程索引集合 T。两大类：**分布式布局**（数据在寄存器中，每线程持有部分数据）与**共享布局**（数据在共享内存中，全线程可访问）。"
+   },
+   {
+    "heading": "布局编码接口",
+    "anchor": "item",
+    "gist": "- **LayoutEncodingTrait**：所有编码共有，提供 CTA 级信息（`getCTAsPerCGA()` / `getCTAOrder()` / `getCTASplitNum()` / `getRank()`）。 - **DistributedEncodingTrait**：分布式布局扩展，描述 4 级计算层次 CTAs Per CGA → Warps Per CTA → Threads Per Warp → Values Per Thread；方法 `getRepOrder()`、`getTo"
+   },
+   {
+    "heading": "CTALayoutAttr",
+    "anchor": "ctalayoutattr",
+    "gist": "描述 CTA（线程块）在 CGA（线程组集群）中的分布。参数 `CTAsPerCGA` / `CTASplitNum` / `CTAOrder`： - 张量按 `CTASplitNum` 分割后分配给 `CTAsPerCGA` 个 CTA，每 CTA 处理 `tensor_shape / CTASplitNum` 的子张量。 - `CTASplitNum[i] < CTAsPerCGA[i]` 时为多播（多个 CTA 持有相同数据），典型于 GEMM：A 矩阵 dim1 多播、B 矩阵 dim0 多播、C 矩阵无多"
+   },
+   {
+    "heading": "BlockedEncodingAttr（`#ttg.blocked`）",
+    "anchor": "blockedencodingattr-ttg-blocked",
+    "gist": "连续分块布局，每个 warp 拥有目标张量的连续部分，用于促进 Load/Store 内存合并。参数：`sizePerThread` / `threadsPerWarp` / `warpsPerCTA` / `order`（最快变化轴在前）/ `CTALayout`（文本 IR 可省略，默认单 CTA）。"
+   },
+   {
+    "heading": "LinearEncodingAttr（`#ttg.linear`）",
+    "anchor": "linearencodingattr-ttg-linear",
+    "gist": "基于 LinearLayout 的通用布局，可表达所有其他分布式布局。参数 `$linearLayout`（register / lane / warp / block 基向量）。"
+   },
+   {
+    "heading": "NvidiaMmaEncodingAttr（`#ttg.nvidia_mma`）",
+    "anchor": "nvidiammaencodingattr-ttg-nvidia-mma",
+    "gist": "NVIDIA Tensor Core MMA 输出布局。参数 `versionMajor`（1=Volta，隐式 warpTile [16,16]；2=Turing/Ampere，[16,8]）、`versionMinor`、`warpsPerCTA`、`instrShape`、`CTALayout`。"
+   },
+   {
+    "heading": "AMDMfmaEncodingAttr / AMDWmmaEncodingAttr",
+    "anchor": "amdmfmaencodingattr-amdwmmaencodingattr",
+    "gist": "AMD 矩阵核心布局：MFMA（CDNA，参数 version / tilesPerWarp / MDim / NDim / isTransposed / elementType）；WMMA（RDNA，warp tile 固定 [16,16]）。"
+   },
+   {
+    "heading": "SliceEncodingAttr（`#ttg.slice`）",
+    "anchor": "sliceencodingattr-ttg-slice",
+    "gist": "沿维度 `$dim` 压缩父布局 `$parent` 的切片布局，用于 expand_dims 的逆操作：压缩后每个线程拥有被压缩维上全部数据。"
+   },
+   {
+    "heading": "DotOperandEncodingAttr（`#ttg.dot_op`）",
+    "anchor": "dotoperandencodingattr-ttg-dot-op",
+    "gist": "Dot 操作数布局。`tt.dot a, b, c` 的 a、b 在 MMA v1/v2 下必须用此布局（MMA v3 操作数通常用共享布局）。参数：`opIdx`（0=A，1=B）、`parent`（Dot 结果布局）、`kWidth`（K 维每线程连续元素数；Ampere/Hopper 上 `kWidth = max(32/bitwidth, 1)`，其他 MMA 为 0）。"
+   },
+   {
+    "heading": "SwizzledSharedEncodingAttr（`#ttg.swizzled_shared`）",
+    "anchor": "swizzledsharedencodingattr-ttg-swizzled",
+    "gist": "XOR Swizzle 避免银行冲突。参数 `vec`（向量化宽度）/ `perPhase`（每相位行数）/ `maxPhase` / `order` / `CTALayout`。元素 (r, c) Swizzle 后列坐标：`(c / vec) ^ (r / perPhase) % maxPhase`。"
+   },
+   {
+    "heading": "PaddedSharedEncodingAttr（`#ttg.padded_shared`）",
+    "anchor": "paddedsharedencodingattr-ttg-padded-shar",
+    "gist": "填充避免银行冲突。参数 `intervals` / `paddings` / `order`。1D 索引 i 的偏移：`offset = i + Σ(i / interval_k) * pad_k`。辅助方法 `getPaddedSize(shape)`。"
+   },
+   {
+    "heading": "NVMMASharedEncodingAttr（`#ttg.nvmma_shared`）",
+    "anchor": "nvmmasharedencodingattr-ttg-nvmma-shared",
+    "gist": "NVIDIA MMAv3/v5（WGMMA）共享内存输入布局。参数 `swizzlingByteWidth`（0/32/64/128，按连续维度字节数规则选定）/ `transposed` / `elementBitWidth` / `fp4Padded`。"
+   }
+  ],
+  "key_facts": [
+   "**LayoutEncodingTrait**：所有编码共有，提供 CTA 级信息（`getCTAsPerCGA()` / `getCTAOrder()` / `getCTASplitNum()` / `getRank()`）。",
+   "**DistributedEncodingTrait**：分布式布局扩展，描述 4 级计算层次 CTAs Per CGA → Warps Per CTA → Threads Per Warp → Values Per Thread；方法 `getRepOrder()`、`getTotalElemsPerThread(shape)`、`toLinearLayout(shape)`。",
+   "**SharedEncodingTrait**：共享布局接口，默认对齐 16 字节。",
+   "张量按 `CTASplitNum` 分割后分配给 `CTAsPerCGA` 个 CTA，每 CTA 处理 `tensor_shape / CTASplitNum` 的子张量。",
+   "`CTASplitNum[i] < CTAsPerCGA[i]` 时为多播（多个 CTA 持有相同数据），典型于 GEMM：A 矩阵 dim1 多播、B 矩阵 dim0 多播、C 矩阵无多播。",
+   "`CTAsPerCGA = [1,...,1]` 时 `CTAOrder` 规范化为 `[n-1,...,0]`。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n#ttg.blocked<{sizePerThread = {2, 2}, threadsPerWarp = {8, 4}, warpsPerCTA = {1, 2}, CTAsPerCGA = {1, 1}, CTASplitNum = {1, 1}}>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/triton_dialects/tritongpu_encodings.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

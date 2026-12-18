@@ -1,0 +1,133 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-profiling",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-profiling|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "guides-workflows-profiling",
+   "optimization",
+   "performance-analysis",
+   "programming_model-execution_unit-scalar"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Profiling 方法论"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Profiling 方法论",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend kernel 性能分析方法论：msprof 采集、关键指标解读、理论基线计算与瓶颈判定流程。"
+  },
+  "title": "Profiling 方法论",
+  "summary": "Triton-Ascend kernel 性能分析方法论：msprof 采集、关键指标解读、理论基线计算与瓶颈判定流程。",
+  "sections": [
+   {
+    "heading": "msProf 采集",
+    "anchor": "msprof",
+    "gist": "关键输出：`PipeUtilization.csv`（流水线利用率）、`op_summary_*.csv`（kernel 汇总指标）。"
+   },
+   {
+    "heading": "关键指标",
+    "anchor": "item",
+    "gist": "| 指标 | 含义 | 理想值 | | `aiv_vec_ratio` | Vector 计算时间占比 | 高（逐元素 >60%） | | `aiv_scalar_ratio` | Scalar fallback 时间占比 | **<10%** | | `aiv_mte2_time` | HBM→UB 加载延迟 | 低（接近理论值） | | `aiv_cube_time` | Cube 单元时间 | 高（matmul kernel） | | `total_time` | 总 wall-clock 时间 | 最小化"
+   },
+   {
+    "heading": "瓶颈判定流程",
+    "anchor": "item",
+    "gist": "1. **Scalar Fallback** (`aiv_scalar_ratio > 10%`) → int64/int32 转 fp32 2. **Memory 瓶颈** (`aiv_mte2_time` 高) → 对角 core mapping / 增大 BLOCK_SIZE / 对齐检查 3. **Vector 利用率低** (`aiv_vec_ratio < 30%`) → 增大 BLOCK_SIZE / 检查数据类型 4. **流水线停顿** → `care_padding=False` / for-l"
+   },
+   {
+    "heading": "理论基线",
+    "anchor": "item",
+    "gist": "- Memory-bound: `time = (input_bytes + output_bytes) / 1.8TB/s` - Compute-bound (matmul): `time = 2*M*N*K / peak_TFLOPS` - Kernel 属 compute-bound 若 `Compute_time > Memory_time`"
+   }
+  ],
+  "key_facts": [
+   "Memory-bound: `time = (input_bytes + output_bytes) / 1.8TB/s`",
+   "Compute-bound (matmul): `time = 2*M*N*K / peak_TFLOPS`",
+   "Kernel 属 compute-bound 若 `Compute_time > Memory_time`"
+  ],
+  "implementation": {
+   "snippet": "```bash\nmsprof op --kernel-name=target_kernel --output=$HOME/output python3 test.py\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/profiling.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

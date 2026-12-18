@@ -1,0 +1,151 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.guides-operator-playbooks-linear-recurrent-fused-recur",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|guides-operator-playbooks-linear-recurrent-fused-recur|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "fused_recurrent_gated_delta"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "guides-operator-playbooks-linear-recurrent-fused-recur",
+   "implementation",
+   "implementation-memory_management",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FusedRecurrentGatedDeltaRule 算子（Gated Delta Rule） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FusedRecurrentGatedDeltaRule 算子（Gated Delta Rule） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: 每 (b,vh) 一套 [K,V] fp32 状态，T 步串行递推，delta rule rank-1 修正，状态驻留 UB 单融合 persistent kernel"
+  },
+  "title": "FusedRecurrentGatedDeltaRule 算子（Gated Delta Rule） 实现手册",
+  "summary": "典型特征: 每 (b,vh) 一套 [K,V] fp32 状态，T 步串行递推，delta rule rank-1 修正，状态驻留 UB 单融合 persistent kernel",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../linear_recurrent_constraints card（L1.1~L1.9 硬性边界）， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "FusedRecurrentGatedDeltaRule 算子（fused_recurrent_gated_delta_rule）",
+    "anchor": "fusedrecurrentgateddeltarule-fused-recur",
+    "gist": "**算子类别**: `linear_recurrent` **典型特征**: 每 (b,vh) 一套 [K,V] fp32 状态，T 步串行递推，delta rule rank-1 修正 `S += k⊗((v−Sᵀk)·β)`，状态驻留 UB 单融合 persistent kernel。 **性能基准**: **50/50** 精度通过（全部 dtype × flag 组合，2026-08-24 独立复验）；性能 geomean **0.143×** vs torch（原 5.7527× 声明已撤回，测量口径事故"
+   },
+   {
+    "heading": "Layer 2 算法骨架（单融合 persistent 递推 kernel）",
+    "anchor": "layer-2-persistent-kernel",
+    "gist": "host 侧要点：非 contiguous 输入防御性 `.contiguous()`；flag 全部转 bool 以 constexpr 传入（L1.2）； 可选输出用占位张量（L1.7）；返回前 `synchronize()`（L1.6）；每 program 常量（如 `A_log[vh]`、 `dt_bias[vh]`）在 t 循环外预取（LICM）。"
+   },
+   {
+    "heading": "Layer 3 关键代码片段（技巧可参考，变量名/结构须重设计）",
+    "anchor": "layer-3",
+    "gist": "**L1.3 修复：状态 1D flat 写回 + host 侧还原** **L1.2 constexpr flag 特化（调用侧）** **L1.4 fp32 边界 mask / L1.5 稳定 softplus**"
+   },
+   {
+    "heading": "精度与性能实测",
+    "anchor": "item",
+    "gist": "- **精度 50/50**（全部 dtype × flag 组合；2026-08-24 独立复验确认）。头号精度教训：**masked 2D state store 静默丢格**——output 全对（~9.5e-7）而 final_state 错，20/25 失败 case 源于此（L1.3）。 - **性能 geomean 0.143×** vs torch（50/50 精度通过）——比 torch 基线慢约 7 倍，未达任何加速目标。 原声明的 **5.7527× 已撤回**（同环境配方独立重测不可复现，根"
+   },
+   {
+    "heading": "陷阱 / 证伪方向",
+    "anchor": "item",
+    "gist": "- masked 2D store 写状态 → L1.3 flat 1D store + host reshape（本算子 20/25 失败 case 根因）。 - BK=64 PlanMemory 编译失败 → L1.8 先 UB 记账再选 tile。 - 未设 `TORCH_DEVICE_BACKEND_AUTOLOAD=0` 双后端冲突大面积伪失败 → L1.9。 - state_v_first 初态/末态错位：`[V,K]` vs `[K,V]` 索引交换必须加载与写回两侧都按 flag 交换 （Layer"
+   }
+  ],
+  "key_facts": [
+   "**精度 50/50**（全部 dtype × flag 组合；2026-08-24 独立复验确认）。头号精度教训：**masked 2D",
+   "**性能 geomean 0.143×** vs torch（50/50 精度通过）——比 torch 基线慢约 7 倍，未达任何加速目标。",
+   "单融合 persistent kernel（状态驻留 UB + flag constexpr 特化 + device 内串行 t 循环）仍是本类形态",
+   "host 侧清理类微调（输入 contiguous 化精简等）无额外收益（见约束卡 §5），不值得做。",
+   "masked 2D store 写状态 → L1.3 flat 1D store + host reshape（本算子 20/25 失败 case 根因）。",
+   "BK=64 PlanMemory 编译失败 → L1.8 先 UB 记账再选 tile。",
+   "未设 `TORCH_DEVICE_BACKEND_AUTOLOAD=0` 双后端冲突大面积伪失败 → L1.9。",
+   "state_v_first 初态/末态错位：`[V,K]` vs `[K,V]` 索引交换必须加载与写回两侧都按 flag 交换"
+  ],
+  "implementation": {
+   "snippet": "```python\n# kernel 内：[BK,BV] 状态按 1D 连续布局写，元素 [k,v] 的 flat index = k*BV + v\nflat_offs = offs_k[:, None] * BV + offs_v[None, :]\ntl.store(ht_ptr + (b * VH + vh) * BK * BV + flat_offs, s_tile, mask=bound_mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/linear_recurrent__fused_recurrent_gated_delta_rule.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

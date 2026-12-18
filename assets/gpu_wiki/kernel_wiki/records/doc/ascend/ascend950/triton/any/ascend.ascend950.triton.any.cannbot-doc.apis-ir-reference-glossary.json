@@ -1,0 +1,152 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.apis-ir-reference-glossary",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|apis-ir-reference-glossary|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-reference-glossary",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): 术语表（AscendNPU-IR 核心概念中英文对照）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): 术语表（AscendNPU-IR 核心概念中英文对照）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "AscendNPU-IR 项目核心术语的中英对照与一句话释义，覆盖硬件架构、内存体系、数据布局、编译器 IR 概念、方言名称、内存管理、流水线同步、编译管线与操作类型八个分组。"
+  },
+  "title": "术语表（AscendNPU-IR 核心概念中英文对照）",
+  "summary": "AscendNPU-IR 项目核心术语的中英对照与一句话释义，覆盖硬件架构、内存体系、数据布局、编译器 IR 概念、方言名称、内存管理、流水线同步、编译管线与操作类型八个分组。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "AscendNPU-IR 核心概念中英对照速查。深读入口：硬件规格见 hardware_specs_ir card，内存管理术语见 overview。"
+   },
+   {
+    "heading": "硬件架构",
+    "anchor": "item",
+    "gist": "| 英文 | 中文 | 说明 | | AI Core | AI 核心 | NPU 基本计算单元，含 Cube Core 和 Vector Core | | Cube Core | Cube 核心（矩阵计算单元） | 执行矩阵乘法（MAD），对应 CUBE CoreType | | Vector Core | Vector 核心（向量计算单元） | 执行元素级向量运算，对应 VECTOR CoreType | | AI Vector (AIV) | 纯向量 AI Core | 仅含 Vector Core 的 AI"
+   },
+   {
+    "heading": "内存体系",
+    "anchor": "item",
+    "gist": "| 英文 | 中文 | 说明 | | Memory Space | 地址空间 | NPU 内存逻辑分区：GM/UB/L1/L0A/L0B/L0C | | GM (Global Memory) | 全局内存 | 所有 AI Core 共享的外部存储（AddressSpace.GM） | | UB (Unified Buffer) | 统一缓冲区 | Vector Core 的片上存储（AddressSpace.UB） | | L1 (Cube Buffer / CBUF) | L1 缓冲区 | Cube Core 的"
+   },
+   {
+    "heading": "数据布局",
+    "anchor": "item",
+    "gist": "| 英文 | 中文 | 说明 | | Data Layout | 数据布局 | 数据在内存中的排列方式：ND/nZ/zN/Fractal | | ND Layout | ND 布局 | 标准 N 维行优先布局 | | nZ / zN Layout | nZ / zN 布局 | NPU 特有分块布局（zN 为其转置排列） | | Fractal Layout | Fractal 布局 | 矩阵乘法专用分形布局 | | DOTA_ND / DOTB_ND / DOTC_ND | 矩阵乘输入/输出布局 | 操作数 A/B"
+   },
+   {
+    "heading": "编译器 IR",
+    "anchor": "ir",
+    "gist": "| 英文 | 中文 | 说明 | | IR | 中间表示 | 编译器内部程序表示形式 | | Dialect | 方言 | MLIR 中一组相关操作与属性的集合 | | Operation (Op) | 操作 | IR 基本计算单元，如 hivm.hir.vadd | | Attribute (Attr) | 属性 | 编译期已知常量信息，附加在操作或值上 | | Trait | 特征 | 操作的编译期属性标记，如 SinglePipeOpTrait | | Interface | 接口 | 操作必须实现的方法集合"
+   },
+   {
+    "heading": "方言名称",
+    "anchor": "item",
+    "gist": "| 英文 | 说明 | | HIVM (Huawei Intermediate Virtual Machine) | NPU 底层虚拟机 IR，直接映射硬件操作 | | HACC (Huawei Accelerator) | 主机-设备交互与硬件规格标注 | | HFusion | 混合融合 IR，高层可融合操作表示 | | Scope / Symbol | 作用域管理 / 符号化维度（动态形状） | | MemRefExt / MathExt | MemRef 扩展（workspace）/ 数学扩展（ilogb/"
+   },
+   {
+    "heading": "内存管理",
+    "anchor": "item",
+    "gist": "| 英文 | 中文 | 说明 | | Bufferization | 缓冲区化 | Tensor IR → MemRef IR 的转换 | | Memory Planning | 内存规划 | 为逻辑缓冲区分配物理内存偏移 | | Inplace | 原地复用 | 多缓冲区共享同一物理内存的优化 | | Multi-Buffer / Double Buffer | 多缓冲 / 双缓冲 | 同一逻辑缓冲区多个物理实例，实现流水线重叠 | | Tightly Coupled Buffer | 紧耦合缓冲区 | Cube"
+   },
+   {
+    "heading": "流水线与同步",
+    "anchor": "item",
+    "gist": "| 英文 | 中文 | 说明 | | Pipeline | 流水线 | 指令执行流水线：S/V/M/MTE1/MTE2/MTE3/FIX | | Pipe Barrier | 流水线屏障 | 流水线级间同步操作 | | Unit Flag | 单元标志 | 硬件级事件通知机制，用于流水线同步 | | Event | 事件 | 同步事件标识符（EVENT_ID0-7） | | Sync Block / Block Sync | 同步块 / 块同步 | 跨 AI Core 的同步机制 | | CV Pipelining"
+   },
+   {
+    "heading": "编译管线与操作类型",
+    "anchor": "item",
+    "gist": "| 英文 | 中文 | 说明 | | VFMode | 向量函数模式 | VF 执行模式：SIMD/SIMT/MIX | | SIMD / SIMT | 单指令多数据 / 单指令多线程 | SIMT 类似 GPU 编程模型 | | Tiling | 切分 | 把大计算任务分解为适合硬件的小任务 | | Fixpipe | 定点管道 | L0C 到 UB/GM/L1 的数据搬运与类型转换 | | ND2NZ / NZ2ND | 布局转换 | 标准 ND 与 NPU 分块 NZ 布局互转 | | Pointer Cas"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/reference/glossary.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

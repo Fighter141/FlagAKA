@@ -1,0 +1,40 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend950.instruction.hivm-dma-padding-quantization",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend950",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.load.dma-padding-quantization",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "arch35"
+   ],
+   "products": [
+    "ascend950"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.load ins(%src : memref<16x15xf16, #hivm.address_space<gm>>)\n              outs(%dst : memref<16x16xf16, #hivm.address_space<ub>>)\n              init_out_buffer = true pad_value = %val : f16",
+   "%r = hivm.hir.fixpipe {pre_quant = #hivm.fixpipe_pre_quant_mode<QF322F32_PRE>}\n                      ins(%l0c : tensor<256x128xf32>) outs(%dst : tensor<256x128xf32>)\n                      quant_scale = %scale : f32 -> tensor<256x128xf32>"
+  ],
+  "semantics": "HIVM DMA 随路功能汇总：PadMode 三值与左右填充规则、FixpipePreQuantMode 五种量化、FixpipePreReluMode 三种激活、EvictionPolicy，以及随路功能组合顺序与各操作支持矩阵。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM DMA 随路功能（Padding / 量化 / 激活 / Eviction）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_padding_quantization"
+   }
+  ]
+ }
+}

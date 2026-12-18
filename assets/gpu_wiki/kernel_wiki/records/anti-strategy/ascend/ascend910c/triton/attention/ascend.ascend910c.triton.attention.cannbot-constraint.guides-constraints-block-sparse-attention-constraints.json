@@ -1,0 +1,121 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-constraint.guides-constraints-block-sparse-attention-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-constraints-block-sparse-attention-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-constraint",
+   "compute-composite",
+   "design",
+   "guides-constraints-block-sparse-attention-constraints",
+   "implementation-masking",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend) risks the 'block_sparse_attention 类算子设计约束（三·稀疏类·块跳过/top-k）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): block_sparse_attention 类算子设计约束（三·稀疏类·块跳过/top-k）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "块稀疏 / 掩码跳块类 attention（block-sparse、streaming、paged topK、pooled topK 选块，含前向与反向）的经验：判别特征、Layer 1 硬约束（program 粒度=掩码块 / device 侧建表 / p 二段拆分）、选择表构建与跳块技巧、证伪方向。继承 flash_attention_constraints card。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (block_sparse_attention 类算子设计约束（三·稀疏类·块跳过/top-k）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "块稀疏 / 掩码跳块类 attention（block-sparse、streaming、paged topK、pooled topK 选块，含前向与反向）的经验：判别特征、Layer 1 硬约束（program 粒度=掩码块 / device 侧建表 / p 二段拆分）、选择表构建与跳块技巧、证伪方向。继承 flash_attention_constraints card。 **§1 通用经验 S3–S7**（S1/S2 已上升为 L1.1/L1.2） **§2 Layer 1 设计约束** · **§3 Layer 2 算法骨架** · **§4 Layer 3 关键技巧** · **§5 优化点与证伪** · **§6 精度闸门** · **§7 测量口径** · **§8 陷阱表** · **§9 与其它卡的分工** `sparse_indices` 是上游 `lightning_indexer` 的 top-k 产物，保存行内下标或 `-1` 填充。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 块稀疏 / 掩码跳块类 attention（block-sparse、streaming、paged topK、pooled topK 选块，含前向与反向）的经验：判别特征、Layer 1 硬约束（program 粒度=掩码块 / device 侧建表 / p 二段拆分）、选择表构建与跳块技巧、证伪方向。继承 flash_attention_constraints card。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card；稠密 FA 主链约束继承 flash_attention_constraints card；家族内写法类路由见 attention_writing_classification card。 本文档是 **\"attention 主链 + 一张块级选择表（哪些 KV 块参与",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 块稀疏 / 掩码跳块类 attention（block-sparse、streaming、paged topK、pooled topK 选块，含前向与反向）的经验：判别特征、Layer 1 硬约束（program 粒度=掩码块 / device 侧建表 / p 二段拆分）、选择表构建与跳块技巧、证伪方向。继承 flash_attention_constraints card。",
+  "implementation": {
+   "snippet": "```python\n# ❌ 三个条件各自广播，UB 里物化 3 个 [BM,BN] int32 临时量\nkeep = n_valid[None, :] & (offs_n[None, :] <= offs_m[:, None] + (sk - sq))\n# ✅ causal 上界与序列边界折叠成同一个 [BM] 向量\nlim = tl.minimum(offs_m + (sk - sq), sk - 1)\ns = tl.where(offs_n[None, :] <= lim[:, None], s, NEG)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/block_sparse_attention_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

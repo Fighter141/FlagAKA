@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-constraint.guides-constraints-case-elemwise-cast",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-constraints-case-elemwise-cast|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compute-elementwise-arithmetic",
+   "design",
+   "guides-constraints-case-elemwise-cast",
+   "implementation-memory_management",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'Int8 到 FP16 类型转换优化案例' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Int8 到 FP16 类型转换优化案例",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "大shape类型转换（int8→fp16）优化：通过二次切分（BLOCK_SIZE+TILE_SIZE）提高UB利用率，核数2048时性能最优，适用于shape较大（百万级元素）的elementwise类型转换场景"
+  },
+  "attempted": "Violating Ascend Triton design constraint (Int8 到 FP16 类型转换优化案例) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "大shape类型转换（int8→fp16）优化：通过二次切分（BLOCK_SIZE+TILE_SIZE）提高UB利用率，核数2048时性能最优，适用于shape较大（百万级元素）的elementwise类型转换场景 **操作类型**：Elementwise，类型转换操作 **数据尺寸**：(128, 1024, 1024)，shape较大 **数据类型**：输入int8，输出fp16",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 大shape类型转换（int8→fp16）优化：通过二次切分（BLOCK_SIZE+TILE_SIZE）提高UB利用率，核数2048时性能最优，适用于shape较大（百万级元素）的elementwise类型转换场景"
+  },
+  "observed": "本卡源自 designer 设计案例，仅含**定性**配置结论（如「性能最优」 「并行度低」），无定量实测数值，故按 SPEC §9 不作为 `perf_card`。 全局约束见 global_constraints card。",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 大shape类型转换（int8→fp16）优化：通过二次切分（BLOCK_SIZE+TILE_SIZE）提高UB利用率，核数2048时性能最优，适用于shape较大（百万级元素）的elementwise类型转换场景",
+  "implementation": {
+   "snippet": "```python\n# Triton 内核实现：将BLOCK_SIZE分块，每次搬运TILE_SIZE大小的数据\nconfigs = [\n    triton.Config({\"BLOCK_SIZE\": 65536, \"TILE_SIZE\": 65536}), # 核数2048, 性能最优！用满UB且无二次切分\n    triton.Config({\"BLOCK_SIZE\": 65536, \"TILE_SIZE\": 32768}), # 核数2048，但UB未用满\n    triton.Config({\"BLOCK_SIZE\": 2097152, \"TILE_SIZE\": 65536}), # 核数64, 并行度低\n    triton.Config({\"BLOCK_SIZE\": 4194304, \"TILE_SIZE\": 65536}), # 核数32, 并行度更低\n]\n\n# 内核操作：\nblock_start = pid * BLOCK_SIZE\nfor i in range(0, BLOCK_SIZE, TILE_SIZE):\n    offsets = block_start + tl.arange(0, TILE_SIZE)\n    mask = offsets < n_elements\n    input_data = tl.load(input_ptr + offsets, mask=mask)\n    output_data = tl.cast(input_data, tl.float16)\n    tl.store(output_ptr + offsets, output_data, mask=mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/case_elemwise_cast.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-hivm-macro-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-hivm-macro-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-macro-overview",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-synchronization",
+   "lookup",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 宏操作总览（MacroOpTrait / MacroOpPipeTrait）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 宏操作总览（MacroOpTrait / MacroOpPipeTrait）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM 宏操作体系：MacroOpTrait 与 MacroOpPipeTrait 标记跨 Pipeline 复合计算，本地 MMAD（mmadL1/batchMmadL1，MTE1→M）与全局 MMAD（matmul/mix_matmul/mix_group_matmul，MTE2→MTE3）两大类，UnitFlag 同步与 InjectSync 处理。"
+  },
+  "title": "HIVM 宏操作总览（MacroOpTrait / MacroOpPipeTrait）",
+  "summary": "HIVM 宏操作体系：MacroOpTrait 与 MacroOpPipeTrait 标记跨 Pipeline 复合计算，本地 MMAD（mmadL1/batchMmadL1，MTE1→M）与全局 MMAD（matmul/mix_matmul/mix_group_matmul，MTE2→MTE3）两大类，UnitFlag 同步与 InjectSync 处理。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "宏操作（Macro Operations）是 HIVM 中表达**跨 Pipeline 复合计算**的抽象：一次操作涉及多个硬件 Pipeline 之间的数据流动与同步，对应 Cube Core 与其他单元（MTE/Vector）的协作。Triton 的 `tl.dot` / `torch.matmul` 在编译时通常被映射为宏操作。Cube 流水的执行背景见 pipeline_execution_model。"
+   },
+   {
+    "heading": "核心 Trait",
+    "anchor": "trait",
+    "gist": "- **MacroOpTrait**：标识跨 Pipeline 宏操作。同步注入（InjectSync）、Pipe 分配、GraphSyncSolver 等 Pass 据此特殊处理。 - **MacroOpPipeTrait\\<InOutPipes\\>**：参数化 Trait，声明输入/输出 Pipe 组合，格式 `MacroOpPipeTrait<\"PIPE::PIPE_IN, PIPE::PIPE_OUT\">`。区别于单 Pipe 操作的 `SinglePipeOpTrait + OpPipeTrait`。 |"
+   },
+   {
+    "heading": "UnitFlag 同步",
+    "anchor": "unitflag",
+    "gist": "宏操作支持 UnitFlag 同步模式，处理循环\"至少执行一次\"的依赖场景（如 Split-K 循环次数可能为 0 时保持 set/wait 配对）。四种模式：DISABLED(0) / RESERVED(1) / ENABLED_WITHOUT_UPDATE(2) / ENABLED_WITH_UPDATE(3)。本地 MMAD 通过 `unit_flag_cond`（i1 条件）与 `unit_flag_mode`（UnitFlagArrayAttr）启用。详见 [sync_unit_flag card](sync"
+   },
+   {
+    "heading": "宏操作 vs 单 Pipe 操作",
+    "anchor": "vs-pipe",
+    "gist": "| 特性 | 单 Pipe 操作 | 宏操作 | | Pipe 数量 | 单个 | 多个 | | 标记 Trait | SinglePipeOpTrait + OpPipeTrait | MacroOpTrait + MacroOpPipeTrait | | 同步需求 | Pipe 内同步 | 跨 Pipe 同步（InjectSync 自动注入 set_flag/wait_flag） | | 典型操作 | load, store, vadd | mmadL1, matmul | | DestinationStyle"
+   },
+   {
+    "heading": "操作速查",
+    "anchor": "item",
+    "gist": "| 操作 | 助记符 | 数据通路 | 详细卡 | | MmadL1Op | `hir.mmadL1` | L1→L0C 本地乘加 | macro_mmad_l1 card | | BatchMmadL1Op | `hir.batchMmadL1` | 批量 L1→L0C | macro_batch_mmad_l1 card | | MatmulOp | `hir.matmul` | GM→GM 全局矩阵乘 | [macro_mat"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMMacroOps.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMMacroOps.td)"
+   }
+  ],
+  "key_facts": [
+   "**MacroOpTrait**：标识跨 Pipeline 宏操作。同步注入（InjectSync）、Pipe 分配、GraphSyncSolver 等 Pass 据此特殊处理。",
+   "**MacroOpPipeTrait\\<InOutPipes\\>**：参数化 Trait，声明输入/输出 Pipe 组合，格式 `MacroOpPipeTrait<\"PIPE::PIPE_IN, PIPE::PIPE_OUT\">`。区别于单 Pipe 操作的 `SinglePipeOpTrait + OpPipeTrait`。"
+  ],
+  "implementation": {
+   "snippet": "```python\nHIVM_MacroOp (基类)\n├── HIVM_LocalMmadOp（本地 MMAD：数据在 L1→L0C 片上层次流动）\n│   ├── MmadL1Op         -- hir.mmadL1\n│   └── BatchMmadL1Op    -- hir.batchMmadL1\n└── HIVM_GlobalMmadOp（全局 MMAD：数据直接来自 GM）\n    ├── MatmulOp          -- hir.matmul\n    ├── MixMatmulOp       -- hir.mix_matmul\n    └── MixGroupMatmulOp  -- hir.mix_group_matmul\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

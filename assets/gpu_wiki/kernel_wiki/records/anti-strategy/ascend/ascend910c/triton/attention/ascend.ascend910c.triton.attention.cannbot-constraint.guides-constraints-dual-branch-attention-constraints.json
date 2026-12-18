@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-constraint.guides-constraints-dual-branch-attention-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-constraints-dual-branch-attention-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-constraint",
+   "compute-neighborhood-convolution",
+   "compute-reduction",
+   "design",
+   "guides-constraints-dual-branch-attention-constraints",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'dual_branch_attention 类算子设计约束（CV 双分支特征图门控）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): dual_branch_attention 类算子设计约束（CV 双分支特征图门控）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "CV 双分支特征图门控类算子（BAM / Polarized Self-Attention 并行与串行 / TripletAttention）的判别特征、通用经验与 Layer 1 设计约束；判别核心是特征图门控而非 softmax(QKᵀ) 主链。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (dual_branch_attention 类算子设计约束（CV 双分支特征图门控）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "CV 双分支特征图门控类算子（BAM / Polarized Self-Attention 并行与串行 / TripletAttention）的判别特征、通用经验与 Layer 1 设计约束；判别核心是特征图门控而非 softmax(QKᵀ) 主链。 消除后中间量只剩 `[B,N] + [B,C]` 级；`channel_out = x·T` 同理不物化（串行版把 T 折进空间支权重 `w2 = whei ⊙ T`）。 50 case 中 C2×N 最大 ~1M×B，物化即 O(数十 MB) 流量 ×(写+读) 多遍，消掉是数量级差异。 **Phase 4 再补做等于重写**——sketch 阶段就要写进架构决策。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: CV 双分支特征图门控类算子（BAM / Polarized Self-Attention 并行与串行 / TripletAttention）的判别特征、通用经验与 Layer 1 设计约束；判别核心是特征图门控而非 softmax(QKᵀ) 主链。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（`GC-1`~`GC-15`）； 家族内写法类路由见 attention_writing_classification card。 ⚠️ 与 FA 家族**无交叉**——本类无 softmax(QKᵀ) 主链， [flash_attention_constraints card](flash_attention_constraints.",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: CV 双分支特征图门控类算子（BAM / Polarized Self-Attention 并行与串行 / TripletAttention）的判别特征、通用经验与 Layer 1 设计约束；判别核心是特征图门控而非 softmax(QKᵀ) 主链。",
+  "implementation": {
+   "snippet": "```python\n# ❌ load 侧带负偏移：pn + t_off - OFF0 < 0 的 lane 触发 507015 / tl.where 钳位触发 UB 溢出\nx_t = tl.load(x_ptr + (pn + t_off - OFF0), mask=in_frame, other=0.0)\ntl.store(out_ptr + pn, acc)\n# ✅ off0 移到 store 侧：load/store 地址都是恒非负仿射\nx_t = tl.load(x_ptr + (pn + t_off), mask=in_frame, other=0.0)\ntl.store(out_ptr + (pn + OFF0), acc)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/dual_branch_attention_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

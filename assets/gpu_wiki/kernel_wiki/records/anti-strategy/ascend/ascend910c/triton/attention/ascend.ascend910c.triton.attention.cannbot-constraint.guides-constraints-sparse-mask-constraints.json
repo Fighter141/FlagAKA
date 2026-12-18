@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-constraint.guides-constraints-sparse-mask-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-constraints-sparse-mask-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-constraint",
+   "compute-composite",
+   "design",
+   "guides-constraints-sparse-mask-constraints",
+   "implementation-masking",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'sparse_mask 类算子设计约束（三·稀疏类·掩码型）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): sparse_mask 类算子设计约束（三·稀疏类·掩码型）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Sparse-掩码型注意力（窗口局部 / 块对角 / 元素周期 / 复合 window∪global / 轴向分解 / 加性偏置）经验：以「掩码生效层 + 掩码几何形态」为核心路由轴，含通用经验 M1~M12、多算子落地与证伪。继承 flash_attention_constraints card 只写掩码 delta。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (sparse_mask 类算子设计约束（三·稀疏类·掩码型）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "Sparse-掩码型注意力（窗口局部 / 块对角 / 元素周期 / 复合 window∪global / 轴向分解 / 加性偏置）经验：以「掩码生效层 + 掩码几何形态」为核心路由轴，含通用经验 M1~M12、多算子落地与证伪。继承 flash_attention_constraints card 只写掩码 delta。 **必须** 写 kernel 前按 §0.2 确定 a/b/c。 **禁止** 对 (a) host-batched 稀疏算子套 (c) 块跳过/mask 特化——稀疏已不在 kernel 内，no-op；去动偏置反而回归（op14 连续两轮回归）。 **Why**：op14 窗口稀疏 host-batched 后 kernel 内是稠密小 N；连续两轮\"再榨掩码/偏置\"全回归。攻错层是本类最大浪费。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: Sparse-掩码型注意力（窗口局部 / 块对角 / 元素周期 / 复合 window∪global / 轴向分解 / 加性偏置）经验：以「掩码生效层 + 掩码几何形态」为核心路由轴，含通用经验 M1~M12、多算子落地与证伪。继承 flash_attention_constraints card 只写掩码 delta。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card；底层机制（online softmax / UB 预算 / fp32 契约 / 投影 GEMM）继承 flash_attention_constraints card；家族内写法类路由见 attention_writing_classification card。 **",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: Sparse-掩码型注意力（窗口局部 / 块对角 / 元素周期 / 复合 window∪global / 轴向分解 / 加性偏置）经验：以「掩码生效层 + 掩码几何形态」为核心路由轴，含通用经验 M1~M12、多算子落地与证伪。继承 flash_attention_constraints card 只写掩码 delta。",
+  "implementation": {
+   "snippet": "```python\nBLOCK_D = _ceil16(D)\nif   BLOCK_D <= 32:  BLOCK_Q, BLOCK_KV = 64, 128\nelif BLOCK_D <= 64:  BLOCK_Q, BLOCK_KV = 32, 128\nelif BLOCK_D <= 128: BLOCK_Q, BLOCK_KV = 32, 64\nelse:                BLOCK_Q, BLOCK_KV = 16, 32    # D=256\nBLOCK_KV = min(BLOCK_KV, _ceil16(N))               # N 小时不超过 N\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/sparse_mask_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

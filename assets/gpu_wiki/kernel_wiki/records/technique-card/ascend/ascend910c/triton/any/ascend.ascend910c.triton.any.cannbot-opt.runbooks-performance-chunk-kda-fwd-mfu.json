@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.runbooks-performance-chunk-kda-fwd-mfu",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|runbooks-performance-chunk-kda-fwd-mfu|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "implementation-memory_management",
+   "optimization",
+   "precision",
+   "runbooks-performance-chunk-kda-fwd-mfu"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): ChunkKdaFwd MFU 优化实测（分块 KDA 前向，1.995% → 5.152%）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "12_ChunkKdaFwd 在 910B2C 上的 MFU 优化轨迹：起点 11.610 ms/1.995% 到 4.497 ms/5.152%，含逐项收益、kernel 拆解、求逆截断与守卫快速路径的实测数据与验证信号。"
+  },
+  "technique": "ChunkKdaFwd MFU 优化实测（分块 KDA 前向，1.995% → 5.152%）",
+  "what": "12_ChunkKdaFwd 在 910B2C 上的 MFU 优化轨迹：起点 11.610 ms/1.995% 到 4.497 ms/5.152%，含逐项收益、kernel 拆解、求逆截断与守卫快速路径的实测数据与验证信号。 — - 算子：`12_ChunkKdaFwd`（分块 delta-rule 线性注意力前向），用例 `q/k/v/g [1,8192,64,128]`、 `beta [1,8192,64]`（`*_mfu_test.json`，未放大 shape）。 - 硬件/软件：Ascend910B2C（物理 NPU6），CANN 8.5.1，torch_npu 2.9.0，Triton-Ascend 3.2.0。 - 口径：MFU = 73.082 GFLOP（C=64 tril 语义，人工审核 flops.py）/ mspro",
+  "when": "- 算子：`12_ChunkKdaFwd`（分块 delta-rule 线性注意力前向），用例 `q/k/v/g [1,8192,64,128]`、 `beta [1,8192,64]`（`*_mfu_test.json`，未放大 shape）。 - 硬件/软件：Ascend910B2C（物理 NPU6），CANN 8.5.1，torch_npu 2.9.0，Triton-Ascend 3.2.0。 - 口径：MFU = 73.082 GFLOP（C=64 tril 语义，人工审核 flops.py）/ mspro",
+  "caveats": [
+   "算子：`12_ChunkKdaFwd`（分块 delta-rule 线性注意力前向），用例 `q/k/v/g [1,8192,64,128]`、",
+   "硬件/软件：Ascend910B2C（物理 NPU6），CANN 8.5.1，torch_npu 2.9.0，Triton-Ascend 3.2.0。",
+   "口径：MFU = 73.082 GFLOP（C=64 tril 语义，人工审核 flops.py）/ msprof `task_time` kernel 时长 /",
+   "11.610 ms，6.294 TFLOPS，MFU 1.995%；`_kda_prep` 7.780 ms（67%）/ `_kda_scan` 3.826 ms（33%）。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/runbooks/performance/chunk_kda_fwd_mfu.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

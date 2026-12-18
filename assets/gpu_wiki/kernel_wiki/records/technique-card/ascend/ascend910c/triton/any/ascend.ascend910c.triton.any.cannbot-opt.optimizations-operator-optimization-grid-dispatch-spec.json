@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-operator-optimization-grid-dispatch-spec",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-operator-optimization-grid-dispatch-spec|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-grid-dispatch-spec",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Grid 形状与多路径特化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "单一 kernel 实现无法在不同 workload 规模下同时达到最优性能。"
+  },
+  "technique": "Grid 形状与多路径特化",
+  "what": "单一 kernel 实现无法在不同 workload 规模下同时达到最优性能。 — 单一 kernel 实现无法在不同 workload 规模下同时达到最优性能。通过 Host 侧动态 dispatch，在运行时根据 workload 特征选择不同的 kernel 路径，可以消除小 workload 下的调度开销，同时保持大 workload 下的并行效率。",
+  "when": "**当代码中存在以下特征时，应考虑 Grid 形状与多路径特化：** 1. **Grid 被钳制到核数**：`grid = (min(total_blocks, num_cores),)` 导致小 workload 时调度开销占比高 2. **Kernel 内存在兼容大小 grid 的通用循环结构**：为了兼容\"program 可能处理多 block\"而引入的标量分区循环、分支判断 3. **同一算子同时存在多种 workload 场景**： - `total_blocks <= num_cores`（小 grid",
+  "caveats": [
+   "`total_blocks <= num_cores`（小 grid，每个 program 本可直接映射 1 个 block）",
+   "`total_blocks > num_cores`（大 grid，必须进行多核分区）",
+   "小 workload（如 total_elements=1024, num_cores=48）：每个 program 只处理 21 个元素，但 kernel 内仍有循环和分区计算",
+   "大 workload（如 total_elements=1M）：循环和分区计算是必要的"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef kernel_generic(\n    in_ptr, out_ptr,\n    total_elements, num_cores,\n    BLOCK_SIZE: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    elements_per_core = tl.cdiv(total_elements, num_cores)\n    core_start = pid * elements_per_core\n    core_end = tl.minimum(core_start + elements_per_core, total_elements)\n\n    for block_idx in range(tl.cdiv(core_end - core_start, BLOCK_SIZE)):\n        block_start = core_start + block_idx * BLOCK_SIZE\n        offsets = block_start + tl.arange(0, BLOCK_SIZE)\n        mask = offsets < core_end\n        data = tl.load(in_ptr + offsets, mask=mask)\n        tl.store(out_ptr + offsets, data, mask=mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/grid_dispatch_specialization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

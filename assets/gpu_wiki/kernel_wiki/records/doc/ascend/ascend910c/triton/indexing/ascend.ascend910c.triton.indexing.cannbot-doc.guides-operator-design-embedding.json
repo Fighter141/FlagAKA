@@ -1,0 +1,138 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.guides-operator-design-embedding",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-operator-design-embedding|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-indexing",
+   "design",
+   "guides-operator-design-embedding",
+   "implementation-atomic",
+   "implementation-pipeline"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Embedding / 索引拷贝算子"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Embedding / 索引拷贝算子",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend Embedding 查找的 2D Tile 分块、软件流水线与反向 scatter-add 原子更新优化。"
+  },
+  "title": "Embedding / 索引拷贝算子",
+  "summary": "Triton Ascend Embedding 查找的 2D Tile 分块、软件流水线与反向 scatter-add 原子更新优化。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Embedding 查找本质是不规则 gather：`y[i] = weight[index[i]]`，反向为 scatter-add：`grad_weight[index[i]] += grad_y[i]`。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- `nn.Embedding` 前向/反向 - 按索引从权重矩阵 gather 行 - 反向含 scatter-add 梯度累积"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 关键技术 | | Embedding 前向 | exp_embedding_001 | 2D tile (M×N)；软件流水线 num_stages；向量化加载 | | Embedding 反向 | [exp_embedding_backward_001](../../optimizations/experiences/misc_experi"
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **2D Tiling**：沿 (token, embedding_dim) 双维度 tile，最大化向量化 - **软件流水线**：多 stage 预取（num_stages≥2）掩盖访存延迟 - **反向原子加**：scatter-add 先按 index 排序再写入，减少原子冲突"
+   }
+  ],
+  "key_facts": [
+   "`nn.Embedding` 前向/反向",
+   "按索引从权重矩阵 gather 行",
+   "反向含 scatter-add 梯度累积",
+   "**2D Tiling**：沿 (token, embedding_dim) 双维度 tile，最大化向量化",
+   "**软件流水线**：多 stage 预取（num_stages≥2）掩盖访存延迟",
+   "**反向原子加**：scatter-add 先按 index 排序再写入，减少原子冲突"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/embedding.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

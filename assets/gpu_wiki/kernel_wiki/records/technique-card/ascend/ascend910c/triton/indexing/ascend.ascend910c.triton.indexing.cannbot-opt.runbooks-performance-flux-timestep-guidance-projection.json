@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-opt.runbooks-performance-flux-timestep-guidance-projection",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|runbooks-performance-flux-timestep-guidance-projection|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "diffusion",
+   "optimization",
+   "runbooks-performance-flux-timestep-guidance-projection",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton indexing kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FluxTimestepGuidanceProjectionEmbedding 实测优化经验（910B2C）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "FluxTimestepGuidanceProjectionEmbedding 在 910B2C 上的实测优化轨迹：embed→gemm1+SiLU→SPLIT_DUAL→split-K combine 的最优结构与 2.3834x 官方复核实测，BK 统一 256、hi/lo 双段 dot 精度门禁、FUSE_EMB 判死等已封死轴，含逐 kernel 台账与复刻口径。"
+  },
+  "technique": "FluxTimestepGuidanceProjectionEmbedding 实测优化经验（910B2C）",
+  "what": "FluxTimestepGuidanceProjectionEmbedding 在 910B2C 上的实测优化轨迹：embed→gemm1+SiLU→SPLIT_DUAL→split-K combine 的最优结构与 2.3834x 官方复核实测，BK 统一 256、hi/lo 双段 dot 精度门禁、FUSE_EMB 判死等已封死轴，含逐 kernel 台账与复刻口径。 — 实现手册（设计约束/算法骨架）见 diffusion_embedding__flux_timestep_guidance_projection_embedding；该手册为 910B2 / 60 case 实测（1.4083x），本卡为 910B2C / 43 case（官方复核 2.3834x），口径不同不直接",
+  "when": "Optimizing Triton indexing kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "本卡合并 7 个有效臂：gene-fusion-default(1023)、mcts-1105、gene-fusion-1105、genetic-round6 追加(1105)、mcts-1105tiny、mcts-1105b、gene-fusion-1105b；另有一个 mcts-operator_experience card 为空文件（0 行），无内容可合。",
+   "各臂最终实测（均 verify 43/43）：",
+   "**官方复核交付值 2.3834x**（1105 批 gene-fusion r16，43/43；另两张卡复核 2.4321/2.4192）。臂内自报最高 2.4311x（113018.3us），按验收口径以官方复核为准。",
+   "mcts-1105 round 17 单轮重建 **2.3652x**（同窗起点 2.0906x，impl_total 134.8→119.4ms = −11.4%）。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/runbooks/performance/flux_timestep_guidance_projection_embedding.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

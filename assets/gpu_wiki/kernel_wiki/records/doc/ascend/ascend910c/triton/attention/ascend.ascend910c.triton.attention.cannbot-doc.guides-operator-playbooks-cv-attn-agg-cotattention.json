@@ -1,0 +1,157 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-cv-attn-agg-cotattention",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-cv-attn-agg-cotattention|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "cotattention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "compute-normalization",
+   "guides-operator-playbooks-cv-attn-agg-cotattention",
+   "implementation",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): CoTAttention 算子（cotattention） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): CoTAttention 算子（cotattention） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: 空间-通道双 attention——Coordinate Attention：grouped conv key embed 产空间注意权重，value_embed conv1x1 产通道权重，经 2 次轻量 attention（att1/att2）+ bias/mean 汇聚。"
+  },
+  "title": "CoTAttention 算子（cotattention） 实现手册",
+  "summary": "典型特征: 空间-通道双 attention——Coordinate Attention：grouped conv key embed 产空间注意权重，value_embed conv1x1 产通道权重，经 2 次轻量 attention（att1/att2）+ bias/mean 汇聚。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../cv_attn_agg_constraints card， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§4.1 CoTAttention 算子（cotattention）",
+    "anchor": "4-1-cotattention-cotattention",
+    "gist": "**算子类别**: `cv_attn_agg`　**典型特征**: 空间-通道双 attention——Coordinate Attention：grouped conv key embed → 空间维与通道维各做一次加权聚合（att1/att2）+ bias/mean 汇聚（§0.2-(b)）。 **性能基准**: 主线 49/49 精度通过，几何平均 **1.5147x**（NPU15，2026-08-19，fusion-search 7 轮，框架 0.222ms / impl 最差 case 0.289ms）"
+   },
+   {
+    "heading": "§4.1.1 Layer 1 设计约束（算子专属）",
+    "anchor": "4-1-1-layer-1",
+    "gist": "本算子逐条适用 ../cv_attn_agg_constraints card 的 C1~C8，并追加并行线专属约束： - **C1 ★★ RNE 复刻 + fp16 域加法强制逐 conv 舍入**（并行线 R3）：单 fp32 累加 + 最终一次 fp16 舍入 FAILS MERE（3.7e-2 vs 阈 9.8e-4）；k1、v 各自舍入 fp16 后 **fp16 域相加**（`k1_16+v_16`，Triton 中"
+   },
+   {
+    "heading": "§4.1.3 Layer 3 关键技巧（可参考不可照抄）",
+    "anchor": "4-1-3-layer-3",
+    "gist": "- **T1 卷积路由 CANN**（最大杠杆，0.69→1.51x）：k1 分组卷积（Triton fused_singlerow 4.4 vs CANN 64 TFLOP/s）、value_embed conv1x1（8.99→2.87ms）、att1 cat-conv（3.9-7.9→1.3-3.2ms）全部换 `F.conv2d`。参考本身就是 torch conv，CANN 是其最优后端。 - **T2 小 case 整算子路由 torch**：判别规则 `n==1 ∨ b*c*n<1.2M ∨ (bf1"
+   },
+   {
+    "heading": "§4.1.4 性能基准 / 优化记录表",
+    "anchor": "4-1-4",
+    "gist": "| 方案 | 几何平均 | 说明 | | **主线：CANN conv 路由 + Triton attention 融合链** | **1.5147x** | 49/49，NPU15，2026-08-19，fusion-search 7 轮 | | **并行线：纯 Triton 约束线** | **1.1775x** | 49/49，NPU5，2026-08-25，`verify_r11/perf_result_r17.json`（R17+R18，att2_gemm 已回退）；r16 补 msprof op sim"
+   },
+   {
+    "heading": "并行线续：simulator 诊断 + 最大整除 M-tile（r16→r18b，2026-08-25，NPU5）— 已验证",
+    "anchor": "simulator-m-tile-r16-r18b-2026-08-25-npu",
+    "gist": "r16 补 msprof op simulator 全 kernel 采集（覆盖门禁），R17-R18 落地「非 pow2 最大整除 M-tile」，R19 证伪其误用并回退。**1.1417x → 1.1775x**（新纪录）。磁盘代码 = R17+R18（att2_gemm 已回退）实测 R18b=1.1753x，与 R17 同噪声带。 **r16 simulator 全 kernel 采集（3 瓶颈 kernel 均非 MMAD bound）**： - `grouped_conv_implicit_kerne"
+   },
+   {
+    "heading": "§4.1.5 陷阱 / 证伪方向",
+    "anchor": "4-1-5",
+    "gist": "| 方向 | 结果 | 来源 | | 纯 Triton fused 卷积 | 4.4 vs CANN 64 TFLOP/s，慢 | T1 证伪 | | CANN att_mean matmul | 实测不更快 | 主线证伪 | | n1 分离 3 kernel（k1+value+add） | 490us sp 0.80x 反亏（launch 不可摊销） | R2 | | 单 fp32 累加 + 一次 fp16 舍入 | MERE=3.7e-2 超阈（逐 conv 舍入未复刻） | R3 | | 大 tile BM="
+   }
+  ],
+  "key_facts": [
+   "**C1 ★★ RNE 复刻 + fp16 域加法强制逐 conv 舍入**（并行线 R3）：单 fp32 累加 + 最终一次 fp16 舍入 FAILS MERE（3.7e-2 vs 阈 9.8e-4）；k1、v 各自舍入 fp16 后 **fp16 域相加**（`k1_16+v_16`，Triton 中 fp16+fp16 保持 fp16 不提升重融合）→ MERE=0.0。",
+   "**约束禁 torch 退化时 CANN 路由不可用**（AST Type3 拦截）——小 case 用**融合 kernel 减 launch**，不是路由 torch（并行线 R2）。",
+   "**n==1 特判仅当 hw==1 数学精确**：`softmax_over_hw(att)` 当 hw=1 恒等于 1；hw>1 时 softmax 非恒等不可套用（并行线 R1 边界）。",
+   "**tile 可靠性以独立 forward 验证为准**（并行线 R5）：大 tile（BM=512/BK=256 weight block 388KB>192KB）有时 auto-split 编译成功、隔离/全量 forward 又失败——sweep 碰巧编译过不可信，可靠档 BM=128×BK=256。",
+   "**最大整除 M-tile 只在 B 操作数巨大（[c,n]，如 value_embed/att1）时有效**（并行线 R17/R18）：小 K 小操作数 GEMM（att2_gemm）应保持小 BM 保证 grid 并行度（R19，-3.9%/-4.1% 证伪）。",
+   "**simulator SCALAR 信号在小 shape 不转移真实大 shape**——采集后落地前先估收益量级（并行线 r16 教训）。",
+   "**T1 卷积路由 CANN**（最大杠杆，0.69→1.51x）：k1 分组卷积（Triton fused_singlerow 4.4 vs CANN 64 TFLOP/s）、value_embed conv1x1（8.99→2.87ms）、att1 cat-conv（3.9-7.9→1.3-3.2ms）全部换 `F.conv2d`。参考本身就是 torch conv，CANN 是其最优后端。",
+   "**T2 小 case 整算子路由 torch**：判别规则 `n==1 ∨ b*c*n<1.2M ∨ (bf16∧b*c*n<6M)`，不误伤 fp32 大 case（case 9/10 保留 1.6x）。"
+  ],
+  "implementation": {
+   "snippet": "```python\n主线（T1~T4，CANN conv 路由 + Triton attention 融合链）：\n  grouped_conv（k1 分组卷积）   → CANN F.conv2d（64 TFLOP/s，最优后端）\n  value_embed（conv1x1）        → CANN F.conv2d\n  att1（cat-conv）              → CANN F.conv2d（case 38 特例除外，见 T4）\n  att2（w2_avg 预归约 kk 维）   → Triton：att_w2 [C*kk,mid]→[C,mid] 预缩放 1/kk（FLOPs 少 9x）\n  softmax_fused（单 kernel online softmax + residual）→ Triton\n  小 case 整算子路由 torch（T2）：Triton 6-kernel 启动 ~0.1ms/kernel 不可摊销\n\n并行纯 Triton 线（r11→r15，与主线并列记录，不做覆盖）：\n  n1_fused_kernel（n==1 退化整段跳过 + 3 launch→1 launch 融合）\n  att_mean / softmax（Triton ieee GEMM）\n  w2sum 用 compute-dtype（fp32→dtype，att2_gemm 每 K 迭代 .to cast 变 no-op）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/cv_attn_agg__cotattention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

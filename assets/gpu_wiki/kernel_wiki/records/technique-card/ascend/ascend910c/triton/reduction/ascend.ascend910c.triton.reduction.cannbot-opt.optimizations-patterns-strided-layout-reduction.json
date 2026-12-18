@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-opt.optimizations-patterns-strided-layout-reduction",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|optimizations-patterns-strided-layout-reduction|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-reduction",
+   "data_movement-layout_transform",
+   "optimization",
+   "optimizations-patterns-strided-layout-reduction"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 步长布局直接归约",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "非末维单轴归约避免先做 movedim+contiguous 布局拷贝，对连续输入直接按步长访存归约。"
+  },
+  "technique": "步长布局直接归约",
+  "what": "非末维单轴归约避免先做 movedim+contiguous 布局拷贝，对连续输入直接按步长访存归约。 — Avoid implementing a non-last-dimension single-axis reduction by first doing `movedim(...).contiguous()` or an equivalent layout copy. For contiguous row-major input, compute `[outer, reduce, inner]` from the original shape and reduce directly from the origina",
+  "when": "The operator reduces one non-last axis of a contiguous row-major tensor, such as `torch.sum(x, dim=1)` on `[B, M, N]`. The current implementation first writes a transposed copy to memory so the reduction can run on the last axis: Profiling shows a `Transpose`,",
+  "caveats": [
+   "The reduction dimension is already the last dimension.",
+   "The reduction is a full-tensor reduction such as `dim=None`; use a flat parallel reduction instead.",
+   "The input is not contiguous and the kernel does not explicitly handle real tensor strides.",
+   "The reduction spans multiple axes. A generalized variant may cover adjacent reduced axes that form one contiguous block, but this card assumes exactly one logical reduced axis."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nx = x.movedim(dim, -1).contiguous()   # or transpose/permute(...).contiguous()\nout = sum_lastdim_kernel(x.reshape(-1, x.shape[-1]))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/strided_layout_reduction.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

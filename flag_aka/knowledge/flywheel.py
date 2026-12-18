@@ -32,7 +32,7 @@ from flag_aka.extractors.chip_knowledge import (
     build_anti_strategy,
     build_technique_card,
 )
-from flag_aka.vendors import DomesticVendorSpec, resolve_vendor
+from flag_aka.vendors import DomesticVendorSpec, resolve_vendor, resolve_vendor_arch
 
 DISTILLED_SECTION_HEADER = "## Auto-Distilled Empirical Rules (Verified via Supervisor & Wiki Gate)"
 
@@ -79,7 +79,7 @@ class LineageTraceMiner:
     def mine_campaign(self, campaign_dir: Path) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
         """Return list of (candidate_record, audit_metadata) extracted from `campaign_dir`."""
         manifest = json.loads((campaign_dir / "campaign.json").read_text(encoding="utf-8"))
-        spec = resolve_vendor(manifest["vendor"])
+        spec, target_arch, product = resolve_vendor_arch(manifest["vendor"], manifest.get("arch"))
         op_name = manifest["op_name"]
         op_category = manifest["op_category"]
         v0_commit = manifest["v0_commit"]
@@ -106,7 +106,6 @@ class LineageTraceMiner:
             "attention": "attention",
         }
         workload_family = workload_map.get(op_category, "misc")
-        product = spec.products[0]
 
         candidates: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
 
@@ -144,7 +143,7 @@ class LineageTraceMiner:
                 record = build_anti_strategy(
                     record_id=rec_id,
                     vendor=spec.wiki_vendor,
-                    arch=spec.default_arch,
+                    arch=target_arch,
                     product=product,
                     operator_family=_slugify(op_name, 24),
                     operators=[op_name],
@@ -185,7 +184,7 @@ class LineageTraceMiner:
                 record = build_technique_card(
                     record_id=rec_id,
                     vendor=spec.wiki_vendor,
-                    arch=spec.default_arch,
+                    arch=target_arch,
                     product=product,
                     operator_family=_slugify(op_name, 24),
                     operators=[op_name],
@@ -225,10 +224,10 @@ class LineageTraceMiner:
     @staticmethod
     def _classify_failure_verdict(reason: str) -> str:
         low = reason.lower()
-        if "sentinel" in low or "accuracy" in low or "assert_close" in low:
-            return "wrong-result"
-        if "overflow" in low or "nram" in low or "ub" in low:
-            return "resource-limit"
+        if "sentinel" in low or "accuracy" in low or "assert_close" in low or "mismatch" in low:
+            return "accuracy-gate/ceiling"
+        if "speedup" in low or "latency" in low or "slow" in low:
+            return "performance-ceiling"
         return "api-limitation"
 
     @staticmethod

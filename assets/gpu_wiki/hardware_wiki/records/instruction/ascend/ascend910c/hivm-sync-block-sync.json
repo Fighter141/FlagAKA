@@ -1,0 +1,46 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-sync-block-sync",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.sync_block",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.sync_block[#hivm.sync_block_mode<ALL>, 1 : i16]\n          ffts_base_addr = %ffts_base_addr\n          tcube_pipe = #hivm.pipe<PIPE_FIX>\n          tvector_pipe = #hivm.pipe<PIPE_MTE3>",
+   "%lock = hivm.hir.create_sync_block_lock() : memref<1xi64>\nhivm.hir.sync_block_lock lock_var(%lock : memref<1xi64>)\n// ... 临界区 ...\nhivm.hir.sync_block_unlock lock_var(%lock : memref<1xi64>)"
+  ],
+  "semantics": "hivm.hir.sync_block 系跨核同步语义：基于 FFTS 硬件机制，SyncBlockMode 六种模式及必需参数、sync_block_set/wait 低层配对、SyncBlockInstrMode 三级作用域、create_sync_block_lock/lock/unlock 互斥锁原语。",
+  "constraints": [
+   "`create_sync_block_lock`：分配锁内存（也可 `from %arg : from memref<?xi8> to memref<1xi64>` 从外部内存创建）。",
+   "`sync_block_lock`：阻塞直到 `lock_var == block_idx`（按 Block 序号轮转获取）。",
+   "`sync_block_unlock`：`lock_var` 递增并释放。",
+   "用途：多 Block 互斥访问同一 GM 区域等共享资源场景。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 跨核同步操作（sync_block / sync_block_set / sync_block_wait / 锁原语）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/sync_block_sync"
+   }
+  ]
+ }
+}

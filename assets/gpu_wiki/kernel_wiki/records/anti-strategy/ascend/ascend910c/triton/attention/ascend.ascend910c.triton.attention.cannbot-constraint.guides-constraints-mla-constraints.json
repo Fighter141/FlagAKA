@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-constraint.guides-constraints-mla-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-constraints-mla-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-constraint",
+   "compute-composite",
+   "compute-normalization",
+   "design",
+   "guides-constraints-mla-constraints",
+   "implementation-masking",
+   "precision"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'mla 类算子设计约束（MultiHeadLatentAttention 矩阵吸收）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): mla 类算子设计约束（MultiHeadLatentAttention 矩阵吸收）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MLA 形态识别与矩阵吸收主链（ckv 同时作 K 与 V、q 拆 nope/pe 双 dot、分页/块表间接寻址）的判别与 Layer 1 硬约束；Ascend 可证仿射是头号约束。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (mla 类算子设计约束（MultiHeadLatentAttention 矩阵吸收）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "MLA 形态识别与矩阵吸收主链（ckv 同时作 K 与 V、q 拆 nope/pe 双 dot、分页/块表间接寻址）的判别与 Layer 1 硬约束；Ascend 可证仿射是头号约束。 参考用 `tl.exp`/`tl.log`（base-e，与 torch 参考 `torch.log` 一致）→ **全程 base-e**：内部 `p = tl.exp(s - m_new)`、 参考用 `exp2`/`log2` 或带 `return_lse_base_on_e` flag（FlashInfer 约定）→ 内部 base-2 + LOG2E，输出按 flag 归一。 kernel 内只能用 `tl.log`/`tl.exp`（triton 自带自然底），**禁止 `torch.*` 接口**。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: MLA 形态识别与矩阵吸收主链（ckv 同时作 K 与 V、q 拆 nope/pe 双 dot、分页/块表间接寻址）的判别与 Layer 1 硬约束；Ascend 可证仿射是头号约束。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（`GC-1`~`GC-15`）； attention 主链约束（online softmax、BLOCK 面积预算、精度闸门、测量口径）继承 flash_attention_constraints card； 家族内写法类路由见 [attention_writing_classification card](attention_writing_c",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: MLA 形态识别与矩阵吸收主链（ckv 同时作 K 与 V、q 拆 nope/pe 双 dot、分页/块表间接寻址）的判别与 Layer 1 硬约束；Ascend 可证仿射是头号约束。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/mla_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

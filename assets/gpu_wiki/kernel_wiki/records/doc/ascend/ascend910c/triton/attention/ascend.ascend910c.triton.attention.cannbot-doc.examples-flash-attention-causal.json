@@ -1,0 +1,126 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.examples-flash-attention-causal",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|examples-flash-attention-causal|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-normalization",
+   "examples-flash-attention-causal",
+   "implementation"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Flash Attention Causal 代码骨架"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Flash Attention Causal 代码骨架",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Flash Attention causal mask 变体骨架，支持 GQA/MQA。适用 seq_len≥1024, fp16/bf16。"
+  },
+  "title": "Flash Attention Causal 代码骨架",
+  "summary": "Flash Attention causal mask 变体骨架，支持 GQA/MQA。适用 seq_len≥1024, fp16/bf16。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "经验来源：exp_fused_attention_002 (50% boost), exp_flashattn_gqa_001 (40% boost；原迁移文本存在拼写差异，已按 KKB 规范 ID"
+   },
+   {
+    "heading": "关键设计点",
+    "anchor": "item",
+    "gist": "1. **Online Softmax**：逐 block 更新 running max 和 running sum，单 pass 完成，O(S) 内存 2. **Mask 顺序**：先无条件屏蔽 K/V 尾块 padding 列（`offs_n < SEQ_LEN`），再叠加 causal mask；否则 padding 列的 `exp(0 - m)` 会进入 softmax 分母，non-causal 路径在 `SEQ_LEN` 非 `BLOCK_N` 整数倍时结果偏小 3. **GQA/MQA 支持**：多个"
+   },
+   {
+    "heading": "完整骨架",
+    "anchor": "item",
+    "gist": "以下为 KKB 骨架源码全文（固定提交 `e195a77`），已内联到知识卡，避免迁移后 `skeletons/` 路径失效。"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n@triton.autotune(configs=[...], key=['SEQ_LEN', 'HEAD_DIM'])\n@triton.jit\ndef flash_attention_fwd_kernel(\n    q_ptr, k_ptr, v_ptr, out_ptr, ...,\n    SEQ_LEN, HEAD_DIM: tl.constexpr,\n    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr):\n# QKV block pointer → online softmax 循环 →\n# causal mask 条件 → P*V 累加 → 最终 rescale → store\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/examples/flash_attention_causal.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

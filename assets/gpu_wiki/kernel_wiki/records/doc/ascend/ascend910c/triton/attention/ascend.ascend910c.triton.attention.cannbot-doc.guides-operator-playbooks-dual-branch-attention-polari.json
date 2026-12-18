@@ -1,0 +1,167 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-dual-branch-attention-polari",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-dual-branch-attention-polari|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "polarized_self_attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "compute-reduction",
+   "guides-operator-playbooks-dual-branch-attention-polari",
+   "implementation",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Polarized Self-Attention 算子（polarized_self_attention） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Polarized Self-Attention 算子（polarized_self_attention） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: PSA 通道 softmax-over-N 支与空间 GAP/softmax-over-C2 支门控特征图；并行加性 op57 out=x·(S+T) / 串行乘性 op61 out=x·T·S，7-kernel GEMV 链。"
+  },
+  "title": "Polarized Self-Attention 算子（polarized_self_attention） 实现手册",
+  "summary": "典型特征: PSA 通道 softmax-over-N 支与空间 GAP/softmax-over-C2 支门控特征图；并行加性 op57 out=x·(S+T) / 串行乘性 op61 out=x·T·S，7-kernel GEMV 链。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../dual_branch_attention_constraints card， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§1 Polarized Self-Attention 算子（polarized_self_attention）",
+    "anchor": "1-polarized-self-attention-polarized-sel",
+    "gist": "**算子类别**: `dual_branch_attention`　**典型特征**: PSA 通道 softmax-over-N 支与空间 GAP/softmax-over-C2 支门控特征图；并行加性 op57 `out = x·(S+T)` / 串行乘性 op61 `out = x·T·S`，7-kernel GEMV 链。　**性能基准**: 各 50/50 verify，几何平均 **2.3237**（op57）/ **2.4783**（op61）（ascend910_93）"
+   },
+   {
+    "heading": "Layer 1 设计约束（算子专属）",
+    "anchor": "layer-1",
+    "gist": "全部继承类别卡 L1.1~L1.12（见 ../dual_branch_attention_constraints card）。本算子特判： - **L1.2 → 全 vector 路径**：双支全为 M=1 / 深度 <16 的归约，**禁 `tl.dot`**； - 小 C 双路径融合 5-kernel（C≤128，§3.2）；F7 舍入点契约：op57 两处 / op61 四处。"
+   },
+   {
+    "heading": "Layer 2 算法骨架（7-kernel GEMV 链）",
+    "anchor": "layer-2-7-kernel-gemv",
+    "gist": "**并行加性版（op57，out = x·(S+T)）**，数学重排与 kernel 划分： **串行乘性版（op61，out = x·T·S）差异**： 1. 空间支吃 channel_out：`g0 = T ⊙ xmean`——**xmean 与通道支无依赖，前置到 K2 并行算**，消一处串行等待； 2. T 折进空间支权重：`w2[c] = whei[c]·T[c]`，K7 的 S 归约只做一遍 GEMV（`S = sigmoid(w2·x + ζb)`）； 3. 依赖链 K1→K2→K3→K4→K5→K6"
+   },
+   {
+    "heading": "§3.1 ★ Split-K 拆三段（op61 K2，+5.68%）",
+    "anchor": "3-1-split-k-op61-k2-5-68",
+    "gist": "- **门控**：`N ≥ 2048 且 B·GC ≤ 16`（10/50 case 命中；B·GC=15 的 2 个 case 收益 < 3 kernel launch 开销， 门控应收紧到 ≤12——门控阈值本身要按实测修剪）。 - 跨段树形归并 vs 顺序累加的 fp32 差异由下游 u 的 dtype 舍入吸收（精度无损）。 - 命中 case 8/10 提升（最高 **-51.3%** 时延）。"
+   },
+   {
+    "heading": "§3.2 双路径融合 5-kernel（op57 +2.6%，op61 +0.41%）",
+    "anchor": "3-2-5-kernel-op57-2-6-op61-0-41",
+    "gist": "- **判据**：逐 kernel Event 计时显示小 case 端到端 ≈ launch 串行主导 （op57 `[1,640]` 79.5µs ≈ 7×11µs）；冗余 GEMV 开销可忽略当 `C2×C ≤ 64×128` MAC。 - 大 C 走原 7-kernel 路径不受影响——双路径 host 分派，不是全局改参数。"
+   },
+   {
+    "heading": "§3.3 任务循环 + constexpr 档位化（op57 +20.7%）",
+    "anchor": "3-3-constexpr-op57-20-7",
+    "gist": "- `grid = min(NTASK, NUM_CORES=40)` + 核内 `for t in range(pid, NTASK, NPROG)`（类别卡 F3）； - 小 C case 的 grid（582/1158）远超 40 vector cores，program 发射开销累积主导 （同流量 `[6,32,61,101]` 233µs vs `[1,640,21,69]` 89µs，2.6 倍）。 - 档位扩展（C≤256/CP=256）证伪：~持平（2.3181 < best 放弃），不外推。"
+   },
+   {
+    "heading": "性能基准 / 优化记录表",
+    "anchor": "item",
+    "gist": "| 指标 | op57 ParallelPSA | op61 SequentialPSA | | 架构 / NPU | ascend910_93 / NPU13 | ascend910_93 / NPU2 | | geomean | **2.3237** | **2.4783** | | 关键路径 | 任务循环+档位化 +20.7% → 双路径融合 +2.6% | K2 Split-K +5.68%；IR/simulator 终局干净 | | verify | **50/50** | **50/50** | | 轮"
+   },
+   {
+    "heading": "陷阱 / 证伪方向",
+    "anchor": "item",
+    "gist": "- **pass-merge（K4 顺带产出 zs_part，x 遍数 4→3）** **-33%**：双方向归约破坏循环流水/寄存器分配—— pass-merge 必须与原归约**同方向**。 - **softmax_a 并入 pool_part**：**+61% GM 读 vs 省 1 launch**，流量核算证伪——融合前先算流量账。 - g-major 任务重排 -0.25%：噪声级放弃。 - **小 case 的 launch 墙**：每 kernel ≈ 11-13µs，7-kernel 小 case"
+   }
+  ],
+  "key_facts": [
+   "**L1.2 → 全 vector 路径**：双支全为 M=1 / 深度 <16 的归约，**禁 `tl.dot`**；",
+   "小 C 双路径融合 5-kernel（C≤128，§3.2）；F7 舍入点契约：op57 两处 / op61 四处。",
+   "**门控**：`N ≥ 2048 且 B·GC ≤ 16`（10/50 case 命中；B·GC=15 的 2 个 case 收益 < 3 kernel launch 开销，",
+   "跨段树形归并 vs 顺序累加的 fp32 差异由下游 u 的 dtype 舍入吸收（精度无损）。",
+   "命中 case 8/10 提升（最高 **-51.3%** 时延）。",
+   "**判据**：逐 kernel Event 计时显示小 case 端到端 ≈ launch 串行主导",
+   "大 C 走原 7-kernel 路径不受影响——双路径 host 分派，不是全局改参数。",
+   "`grid = min(NTASK, NUM_CORES=40)` + 核内 `for t in range(pid, NTASK, NPROG)`（类别卡 F3）；"
+  ],
+  "implementation": {
+   "snippet": "```python\n# host 门控：任务少、单任务长才拆（launch 串行主导的小 case 不拆）\nsplit_k = (N >= 2048) and (B * GC <= 16)\nnseg = min(next_pow2(cdiv(N * C, B * GC)), cdiv(N, 256))\n# K2a softmax_a  grid=(B,)            a 原地覆写 qc\n# K2b pool_part  grid=(B*GC*nseg,)    partial 写 [t*CB] 布局，段间无竞争\n# K2c pool_merge grid=(B*GC,)         [NSEGP, CB] tl.sum(axis=0) 树形归并\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/dual_branch_attention__polarized_self_attention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.guides-operator-playbooks-tensor-transform-interpolate",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-operator-playbooks-tensor-transform-interpolate|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "interpolate"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "compute-indexing",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-tensor-transform-interpolate",
+   "implementation",
+   "implementation-masking",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Interpolate 算子（transformation-compute） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Interpolate 算子（transformation-compute） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: transformationcompute（数据重排伴随权重计算。"
+  },
+  "title": "Interpolate 算子（transformation-compute） 实现手册",
+  "summary": "算子类别: transformationcompute（数据重排伴随权重计算。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 tensor_transform_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 Interpolate 算子（transformation-compute）",
+    "anchor": "2-interpolate-transformation-compute",
+    "gist": "**算子类别**: `transformation-compute`（数据重排伴随权重计算；nearest/bilinear/bicubic/area 重采样） **典型特征**: 4D NCHW 张量，支持 `nearest` / `bilinear` / `bicubic` / `area` 四种 mode，`align_corners` True/False，`size`/`scale_factor` 指定输出尺寸，fp32/fp16/bf16 **性能基准**: 73/73 pass，几何平均加速比 **1"
+   },
+   {
+    "heading": "§2.0 首次生成必读：为什么必须把主要框架写对",
+    "anchor": "2-0",
+    "gist": "Interpolate 是一个**计算特征高度异构**的算子：四种 mode × align_corners × 上/下采样 × 整数倍/分数倍比例，最优数据访问模式完全不同。**首次生成如果把框架写偏（例如用单一 kernel 统所有路径、漏掉 0.5x 下采样特化、用 gather 做整数倍上采样），后续迭代很难通过局部修bug把性能救回来**——历史上出现过迭代 58 轮仍无法精度/性能双达标的情况。 本章按 Layer 1→3 组织： - **L1 是硬性约束**，首次生成必须全部满足； - **L2 是"
+   },
+   {
+    "heading": "L1.1 必须按 (mode, align_corners, 采样比例) 多策略分派",
+    "anchor": "l1-1-mode-align-corners",
+    "gist": "- **必须**在 host 侧 `_route` 方法中按 `(mode, align_corners, H_out vs H_in, W_out vs W_in)` 分派到特化 kernel。 - **禁止**用单一 kernel 统一处理所有 mode 和采样比例。 - **Why:** 不同场景的最优数据访问模式完全不同（2x 上采样用 broadcast，0.5x 下采样用 strided/avgpool，通用用 gather），强行统一会丢失所有特化机会。 - **How to apply:** 见 L"
+   },
+   {
+    "heading": "L1.2 行预载必须用 pow2 MAX_IN 作为 constexpr",
+    "anchor": "l1-2-pow2-max-in-constexpr",
+    "gist": "- **必须**用 `MAX_IN_W = next_power_of_2(W_in)`（或受 cap 限制）把输入宽度 pad 到 2 的幂，作为 constexpr 传入。 - **Why:** Ascend 上 fixed-shape vector load 必须是编译期常量长度；若 `tl.arange(0, W_in)` 中 W_in 非 constexpr 会触发 dynamic-shape load，退化为标量循环。 - **How to apply:** 见 L2.2 `_select_max_in"
+   },
+   {
+    "heading": "L1.3 2x 上采样必须用 reshape broadcast 复制像素",
+    "anchor": "l1-3-2x-reshape-broadcast",
+    "gist": "- **必须**在 `H_out == 2*H_in 且 W_out == 2*W_in` 时用 `nearest_2x_upsample_kernel`，通过 `vals.reshape([BLOCK_IN,1]) * ones([1,2])` 把 `[a,b,c]` 复制成 `[a,a,b,b,c,c]`。 - **禁止**用 gather 实现整数倍上采样。 - **Why:** 整数倍上采样的每个输入像素映射到固定的输出块，reshape broadcast 是 contiguous 计算，远快于 gath"
+   },
+   {
+    "heading": "L1.4 0.5x 下采样必须用 strided contiguous load",
+    "anchor": "l1-4-0-5x-strided-contiguous-load",
+    "gist": "- **必须**在 `H_in == 2*H_out 且 W_in == 2*W_out` 时用 strided load（步长 2），禁止用 gather。 - **Why:** 0.5x 下采样的输出像素 (h,w) 映射到输入 (2h, 2w)，是规则的步长访问，contiguous strided load 比 gather 快。 - **How to apply:** 见 L3.2 `nearest_half_downsample_kernel`。"
+   },
+   {
+    "heading": "L1.5 bilinear 0.5x 下采样 (ac=False) 必须退化为 2x2 avg pool",
+    "anchor": "l1-5-bilinear-0-5x-ac-false-2x2-avg-pool",
+    "gist": "- **必须**在 `mode='bilinear' and not align_corners and H_in==2*H_out and W_in==2*W_out` 时用 `bilinear_half_pool_kernel`，把 bilinear 退化为 2x2 均值池化。 - **Why:** ac=False + 0.5x 下采样时，bilinear 的 4 个采样点正好是 2x2 输入块，权重全是 0.25，等价于均值池化。用 `reshape([BLOCK_W,2]) + tl.sum` 实现远快于"
+   },
+   {
+    "heading": "L1.6 上采样必须用 2D 垂直分块复用输入行 + host 预计算 x 坐标",
+    "anchor": "l1-6-2d-host-x",
+    "gist": "- **必须**在 `H_out > H_in`（上采样）时用 `bilinear_2d_tiled_precomputed_x_kernel`，BLOCK_H=2、MAX_KH=3，一次性 load 3 行输入供 2 行输出复用。 - **必须** host 侧用 `_precompute_bilinear_x_coords(W_in, W_out, align_corners, scale_w)` 预计算 x0/x1/xlambda 三张量表，传入 kernel。**禁止**在 kernel 内每个 w til"
+   },
+   {
+    "heading": "L1.7 align_corners=True 必须在 host 预计算坐标 + 标量累积",
+    "anchor": "l1-7-align-corners-true-host",
+    "gist": "- **必须**ac=True 路径在 host 用 `numpy.float32` 预算坐标和权重，传入 kernel 作为指针。 - **必须**bicubic ac=True 用**标量逐项累加**（16 项 `val = val + w*pixel`）匹配 PyTorch C++ 标量计算顺序。 - **Why:** PyTorch C++ 的 ac=True 坐标用 float32 计算 (`scale = (H_in-1)/(H_out-1)`)，Triton kernel 内若重新计算会有精度差异导致"
+   },
+   {
+    "heading": "L1.8 三次权重必须用 tl.where 向量化分段，禁止 if",
+    "anchor": "l1-8-tl-where-if",
+    "gist": "- **必须**用 `tl.where(at < 1.0, w1, tl.where(at < 2.0, w2, 0.0))` 计算三次权重，禁止 `if` 分支。 - **Why:** Triton kernel 内 `if` 对 vector 数据无效，必须用 `tl.where` 做向量分段。 - **How to apply:** 见 L3.5 `bicubic_vec_kernel` 中的权重计算。"
+   },
+   {
+    "heading": "L1.9 grid_size 必须动态限制为核数",
+    "anchor": "l1-9-grid-size",
+    "gist": "（见 §1 G4）"
+   }
+  ],
+  "key_facts": [
+   "**L1 是硬性约束**，首次生成必须全部满足；",
+   "**L2 是 host 分派骨架 + 辅助函数**，必须一次写对；",
+   "**L3 是关键 kernel 实现**，贴出优化的重点代码和那些不容易首次生成就生成出来的代码。",
+   "**必须**在 host 侧 `_route` 方法中按 `(mode, align_corners, H_out vs H_in, W_out vs W_in)` 分派到特化 kernel。",
+   "**禁止**用单一 kernel 统一处理所有 mode 和采样比例。",
+   "**Why:** 不同场景的最优数据访问模式完全不同（2x 上采样用 broadcast，0.5x 下采样用 strided/avgpool，通用用 gather），强行统一会丢失所有特化机会。",
+   "**How to apply:** 见 L2.1 分派决策树。",
+   "**必须**用 `MAX_IN_W = next_power_of_2(W_in)`（或受 cap 限制）把输入宽度 pad 到 2 的幂，作为 constexpr 传入。"
+  ],
+  "implementation": {
+   "snippet": "```python\nclass ModelNew(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.num_cores = _get_num_cores()\n        self._coord_cache = {}\n\n    def _route(self, x, size, scale_factor, mode, align_corners, recompute_scale_factor, antialias):\n        N, C, H_in, W_in = x.shape\n\n        if size is not None:\n            H_out, W_out = int(size[0]), int(size[1])\n        elif scale_factor is not None:\n            H_out = int(H_in * scale_factor)\n            W_out = int(W_in * scale_factor)\n        else:\n            raise ValueError(\"either size or scale_factor should be defined\")\n\n        output = torch.empty((N, C, H_out, W_out), device=x.device, dtype=x.dtype)\n        total_rows = N * C * H_out\n        grid_cap = int(os.environ.get('TRITON_INTERP_GRID_CAP', str(self.num_cores)))\n        grid = (min(total_rows, grid_cap),)   # L1.9\n        BLOCK_W = self._select_block_w(W_out)  # pow2, cap 512\n        MAX_IN_W = self._select_max_in_w(W_in) # pow2, cap 4096 (L1.2)\n\n        need_npu_scale = _need_npu_scale(x.dtype, align_corners)\n\n        if mode == 'nearest':\n            use_size = 1 if size is not None else 0\n            if H_out == 2 * H_in and W_out == 2 * W_in:\n                nearest_2x_upsample_kernel[grid](\n                    x, output, N, C, H_in, W_in, H_out, W_out,\n                    BLOCK_W=BLOCK_W, multibuffer=True)               # L1.3\n            elif H_in == 2 * H_out and W_in == 2 * W_out:\n                nearest_half_downsample_kernel[grid](\n                    x, output, N, C, H_in, W_in, H_out, W_out,\n                    BLOCK_W=BLOCK_W, multibuffer=True)               # L1.4\n            else:\n                scale_h, scale_w = _get_scales(\n                    [(H_in, H_out), (W_in, W_out)], use_npu=need_npu_scale)\n                nearest_vec_kernel[grid](\n                    x, output, N, C, H_in, W_in, H_out, W_out,\n                    use_size=use_size, scale_h=scale_h, scale_w=scale_w,\n                    BLOCK_W=BLOCK_W, MAX_IN_W=MAX_IN_W, multibuffer=True)\n\n        elif mode == 'bilinear' and align_corners and H_out > 1 and W_out > 1:\n            ac = 1\n            scale_h, scale_w = _get_scales(\n                [(H_in - 1, H_out - 1), (W_in - 1, W_out - 1)],\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/tensor_transform__interpolate.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

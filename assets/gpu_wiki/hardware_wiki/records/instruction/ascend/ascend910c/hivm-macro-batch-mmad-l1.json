@@ -1,0 +1,40 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-macro-batch-mmad-l1",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.batchMmadL1",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "%init = arith.constant 1 : i1\nhivm.hir.batchMmadL1 ins(%ma, %mb, %init, %c256, %c128, %c256 :\n                        memref<2x256x128xf16>, memref<2x128x256xf16>, i1, index, index, index)\n                  outs(%mc : memref<2x256x256xf32>)"
+  ],
+  "semantics": "hivm.hir.batchMmadL1 操作语义：Cube Core 上带批量维的本地矩阵乘加 C[i] = C[i] + A[i]×B[i]，rank=3（第 0 维为 batch），带 NoLibraryFunctionTrait 无库函数 lowering。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 宏操作 BatchMMAD-L1（hivm.hir.batchMmadL1）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_batch_mmad_l1"
+   }
+  ]
+ }
+}

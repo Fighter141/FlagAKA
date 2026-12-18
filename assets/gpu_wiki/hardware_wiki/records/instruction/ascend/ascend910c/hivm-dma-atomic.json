@@ -1,0 +1,45 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-dma-atomic",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.atomic_cas",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.atomic_cas ins(%src0, %src1 : memref<16xf32, #hivm.address_space<ub>>,\n                                      memref<16xf32, #hivm.address_space<ub>>)\n                    outs(%dst : memref<16xf32, #hivm.address_space<gm>>)\n%result = hivm.hir.atomic_cas ins(%src0, %src1 : tensor<16xi32>, tensor<16xi32>)\n                              outs(%dst : tensor<16xi32>) -> tensor<16xi32>",
+   "hivm.hir.atomic_xchg ins(%src : memref<16xf32, #hivm.address_space<ub>>)\n                     outs(%dst : memref<16xf32, #hivm.address_space<gm>>)"
+  ],
+  "semantics": "hivm.hir.atomic_cas（比较并交换）与 hivm.hir.atomic_xchg（原子交换）操作语义：GM 上不可分割读-改-写、返回旧值、直接映射硬件指令；与 hir.store 原子模式的对比。",
+  "constraints": [
+   "元素类型：`i8/i16/i32/i64/f16/f32`（**不支持 bf16 与 f8**，硬件原子指令限制）。",
+   "输入与输出元素类型、rank 必须一致。",
+   "无固定 Pipeline 归属。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 原子操作（hivm.hir.atomic_cas / hivm.hir.atomic_xchg）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_atomic"
+   }
+  ]
+ }
+}

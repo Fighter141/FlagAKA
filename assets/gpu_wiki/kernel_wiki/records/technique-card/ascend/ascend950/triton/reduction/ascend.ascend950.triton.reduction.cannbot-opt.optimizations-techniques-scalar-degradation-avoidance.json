@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.reduction.cannbot-opt.optimizations-techniques-scalar-degradation-avoidance",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|reduction|optimizations-techniques-scalar-degradation-avoidance|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-reduction",
+   "optimization",
+   "optimizations-techniques-scalar-degradation-avoidance",
+   "programming_model-execution_unit-scalar",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): 标量降级规避（910_95 / 910B）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "HIVM 向量操作标量降级（Scalar Lowering）的触发条件、910_95 Reg-based 与 910B Mem-based 差异速查表及 int64/整数比较/归约的规避代码模式。"
+  },
+  "technique": "标量降级规避（910_95 / 910B）",
+  "what": "HIVM 向量操作标量降级（Scalar Lowering）的触发条件、910_95 Reg-based 与 910B Mem-based 差异速查表及 int64/整数比较/归约的规避代码模式。 — kernel 性能远低于预期（10x-100x 损失）时首先排查标量降级： - 执行时间与 CPU 标量循环相当 - HIVM IR 中大量 `scf.for` 包裹 `arith` 标量操作 - 涉及 i64、整数比较、特定归约模式 机制：编译器经 `ImplByScalarOpInterface.shouldLowerToScalarLoops()` 判定，由 `HIVMLowerToLoopsPass` 将向量操作退化为逐元素标量循环。是功能等价变换，只影响性能；不建议禁用降级（硬件不支持时后续编译会失败）。",
+  "when": "kernel 性能远低于预期（10x-100x 损失）时首先排查标量降级： - 执行时间与 CPU 标量循环相当 - HIVM IR 中大量 `scf.for` 包裹 `arith` 标量操作 - 涉及 i64、整数比较、特定归约模式 机制：编译器经 `ImplByScalarOpInterface.shouldLowerToScalarLoops()` 判定，由 `HIVMLowerToLoopsPass` 将向量操作退化为逐元素标量循环。是功能等价变换，只影响性能；不建议禁用降级（硬件不支持时后续编译会失败）。",
+  "caveats": [
+   "执行时间与 CPU 标量循环相当",
+   "HIVM IR 中大量 `scf.for` 包裹 `arith` 标量操作",
+   "涉及 i64、整数比较、特定归约模式",
+   "基本归约 sum/prod/max/min/xori 所有 dtype（含 i64）均走向量路径——与 910B 的核心差异"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 退化：c = a + b（i64 VADD 不支持）\n# 规避：load 后转 int32，算完按需转回\na = tl.load(ptr_a + offsets).to(tl.int32)\nc = a + b                       # VADD 向量路径\nc = c.to(tl.int64)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/scalar_degradation_avoidance.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

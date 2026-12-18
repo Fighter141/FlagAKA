@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.matmul.cannbot-opt.optimizations-techniques-sync-and-barrier",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|matmul|optimizations-techniques-sync-and-barrier|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "implementation-debugging",
+   "implementation-pipeline",
+   "implementation-synchronization",
+   "optimization",
+   "optimizations-techniques-sync-and-barrier",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): 同步与 Barrier（NPU 三层同步机制）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "NPU 管道同步（set_flag/wait_flag/pipe_barrier）、跨核同步（sync_block_*）、UnitFlag 机制、编译器自动同步注入，以及 910_95 Reg-based 与 910B FFTS 的差异；含“本案例未验证某些写读形态下 barrier 对 DMA 的排序、跨 program 数据可见性需独立验证”的实测记录。"
+  },
+  "technique": "同步与 Barrier（NPU 三层同步机制）",
+  "what": "NPU 管道同步（set_flag/wait_flag/pipe_barrier）、跨核同步（sync_block_*）、UnitFlag 机制、编译器自动同步注入，以及 910_95 Reg-based 与 910B FFTS 的差异；含“本案例未验证某些写读形态下 barrier 对 DMA 的排序、跨 program 数据可见性需独立验证”的实测记录。 — 触发场景：编写 Cube-Vector 协作 kernel（`al.scope`）；`tl.dot` 后紧跟 Vector 后处理需保证数据就绪；多 Block 协作；循环含 `tl.dot` 且循环次数可能为 0；排查 deadlock / barrier timeout / 数据竞争。",
+  "when": "当循环次数可能为 0 时，循环内 set_flag/wait_flag 配对被打破，UnitFlag 通过条件化同步解决。模式：DISABLED(0b00) / ENABLED_WITHOUT_UPDATE(0b10) / ENABLED_WITH_UPDATE(0b11)。",
+  "caveats": [
+   "试过且**无效**的手段：`sync_block_all(\"all\"/\"all_cube\")`、生产者同址 read-back、sink store 防 DCE、`multibuffer=False`。",
+   "**按参与单元同步（同一配置下的尝试）**：逐类使用 `all_cube`、`all_vector`、`all_sub_vector` 的方案比单个 `all` 更稳，",
+   "**验证工作区交接**：同一融合实现中，`gl` 与 residual 由 masked store 改为连续整 tile store，并给尾块补齐后，producer→consumer 交接不再稳定错几行。scatter 后同址读回、跨 chunk 累加器整块读回和调整两个消费者顺序也曾用于隔离特定交接问题。这些行为需在同一编译栈和多 chunk shape 下复验，不能视为通用 DMA fence。",
+   "**区分到达与可见性**：见下面「134 MiB 交接探针（归档）」小节。归档探针在 28 program、bf16、134 MiB 工作区上"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef basic_sync_kernel(a_ptr, b_ptr, c_ptr, N):\n    with al.scope(core_mode=\"cube\"):\n        result = tl.dot(tl.load(a_ptr + tl.arange(0, 128)), tl.load(b_ptr + tl.arange(0, 128)))\n        al.sync_block_set(\"cube\", \"vector\", 0)\n\n    with al.scope(core_mode=\"vector\"):\n        al.sync_block_wait(\"cube\", \"vector\", 0)\n        tl.store(c_ptr + tl.arange(0, 128), result * 2.0)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/sync_and_barrier.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

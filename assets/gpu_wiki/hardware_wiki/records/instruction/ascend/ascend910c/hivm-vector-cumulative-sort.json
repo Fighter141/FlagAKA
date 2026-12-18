@@ -1,0 +1,47 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-cumulative-sort",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.vcumsum",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "正向（reverse=false）: dst[i] = Σ src[0 .. i]     （cumprod 为 Π）\n反向（reverse=true）:  dst[i] = Σ src[i .. end]"
+  ],
+  "semantics": "hivm.hir.vcumsum/vcumprod 前缀和积与 vsort 排序语义：cum_dims 严格升序约束、reverse 方向、vsort 仅尾轴且双输出（值+I32 索引）、与 vreduce 的保形差异。",
+  "constraints": [
+   "`cum_dims`（ConfinedAttr DenseArrayStrictlySorted）：累积维度，**严格升序、无重复**。",
+   "`reverse`（BoolAttr，必选）。",
+   "类型：F16, F32, I32, I64；rank ≤ 1。",
+   "**双输出**：排序后的值张量 + I32 索引张量（helper：getDstValue/getDstIndex/getSignedSortAxis）。",
+   "`descending`（BoolAttr，默认 false）。",
+   "`sort_axis`（默认 -1）：**仅支持尾轴**（硬件约束），其他轴需先 vtranspose（vector_data_movement card）。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 累积与排序（hivm.hir.vcumsum / vcumprod / vsort）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_cumulative_sort"
+   }
+  ]
+ }
+}

@@ -1,0 +1,179 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-triton-dialects-triton-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-triton-dialects-triton-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-triton-dialects-triton-ops",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "implementation-atomic",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton 方言操作详解（tt.*）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton 方言操作详解（tt.*）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton 方言（tt 前缀）全部操作的签名与语义：类型转换、特殊算术、指针算术、load/store、原子操作、形状变换、SPMD、tt.dot/dot_scaled、reduce/scan/map_elementwise、张量指针与 TMA 描述符操作、函数与外部调用。"
+  },
+  "title": "Triton 方言操作详解（tt.*）",
+  "summary": "Triton 方言（tt 前缀）全部操作的签名与语义：类型转换、特殊算术、指针算术、load/store、原子操作、形状变换、SPMD、tt.dot/dot_scaled、reduce/scan/map_elementwise、张量指针与 TMA 描述符操作、函数与外部调用。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Triton 方言是设备无关的张量计算 IR 层，绝大多数操作带 `Pure` + `Elementwise` traits。类型约束（`TT_PtrLike`、`TT_Tensor` 等）与枚举属性（`CacheModifier`、`EvictionPolicy` 等）见 triton_types_attrs card。"
+   },
+   {
+    "heading": "类型转换",
+    "anchor": "item",
+    "gist": "| 操作 | 语义 | | `tt.int_to_ptr` / `tt.ptr_to_int` | i64 ↔ 指针互转（`TT_I64Like` ↔ `TT_PtrLike`） | | `tt.bitcast` | 同位宽位转换（arith.bitcast 不支持指针，故由 Triton 提供） | | `tt.fp_to_fp` | 浮点互转，支持 F8 与自定义舍入（`rounding = #tt<rounding rtne>`），`hasFolder` |"
+   },
+   {
+    "heading": "特殊算术与指针算术",
+    "anchor": "item",
+    "gist": "- `tt.clampf %x, %min, %max, propagateNan = #tt<propagate_nan all>`：浮点限幅。 - `tt.precise_sqrt` / `tt.precise_divf`：高精度平方根 / 除法；`tt.mulhiui`：无符号乘积高 N 位。 - `tt.addptr %ptr, %offset : !tt.ptr<f32>, i32`：指针按元素偏移前进（`hasFolder`）；`tt.advance %ptr, [%off0, %off1]`：推进张量"
+   },
+   {
+    "heading": "tt.load / tt.store",
+    "anchor": "tt-load-tt-store",
+    "gist": "| 项 | tt.load | tt.store | | 输入 | `ptr`: `TT_PtrLike \\| TT_TensorPtr`；可选 `mask`、`other` | `ptr`（MemWrite）、`value`、可选 `mask` | | 属性 | `boundaryCheck`（DenseI32Array，默认 `[]`）、`padding`（可选）、`cache`（默认 NONE）、`evict`（默认 NORMAL）、`isVolatile`（默认 false） | `boundaryChec"
+   },
+   {
+    "heading": "原子操作",
+    "anchor": "item",
+    "gist": "- `tt.atomic_rmw`：读-改-写，返回旧值。`atomic_rmw_op` 枚举 AND/OR/XOR/ADD/FADD/MAX/MIN/UMAX/UMIN/XCHG；属性 `sem`（MemSemantic）、`scope`（MemSyncScope）。 - `tt.atomic_cas`：比较-交换，相等则写入 `$val`，返回旧值。"
+   },
+   {
+    "heading": "形状操作",
+    "anchor": "item",
+    "gist": "| 操作 | 语义 | | `tt.splat` / `tt.unsplat` | 标量广播为张量 / 单元素张量转标量 | | `tt.expand_dims` | 指定轴插入大小为 1 的维度 | | `tt.reshape` | 重解释形状；`allow_reorder` 允许改元素序，`efficient_layout` 允许选高效布局 | | `tt.broadcast` | 大小为 1 的维度广播 | | `tt.cat` | 沿最内维连接（非 Pure，可能重排元素） | | `tt.join` /"
+   },
+   {
+    "heading": "SPMD",
+    "anchor": "spmd",
+    "gist": "`tt.get_program_id x` / `tt.get_num_programs x`：获取程序 ID / 程序总数（axis 为 X/Y/Z），返回 i32。"
+   },
+   {
+    "heading": "tt.dot",
+    "anchor": "tt-dot",
+    "gist": "`d = matmul(a, b) + c`。属性 `inputPrecision`（默认 IEEE；f32 输入时可选 `tf32` / `tf32x3` / `ieee`）、`maxNumImpreciseAcc`（默认 0）。输出类型同 `$c`。"
+   },
+   {
+    "heading": "tt.dot_scaled",
+    "anchor": "tt-dot-scaled",
+    "gist": "`d = matmul(scale(a, a_scale), scale(b, b_scale)) + c`，输入可为 Float/I8 张量加可选 scale 张量；属性 `a_elem_type` / `b_elem_type`（ScaleDotElemType：e4m3/e5m2/e2m3/e3m2/e2m1/bf16/fp16）、`fastMath`、`lhs_k_pack` / `rhs_k_pack`（默认 true）。"
+   },
+   {
+    "heading": "归约 / 扫描 / 映射",
+    "anchor": "item",
+    "gist": "- `tt.reduce`：通用组合归约（属性 `axis`，区域 `combineOp` 内含 `tt.reduce.return`）；`tt.scan`：关联前缀扫描（属性 `axis`、`reverse`）。 - `tt.map_elementwise`：把标量子区域映射到每个元素，属性 `pack`。"
+   },
+   {
+    "heading": "范围 / 统计 / 调试",
+    "anchor": "item",
+    "gist": "- `tt.make_range {start, end}`：生成 1D i32 张量（步长 1，不含 end）；`tt.histogram`：直方图（bin 宽 1，从 0 起）。 - `tt.gather %src[%indices] {axis, efficient_layout}`：按索引收集。 - `tt.print` / `tt.assert`：设备端打印 / 断言（均 `MemWrite<GlobalMemory>`）。"
+   },
+   {
+    "heading": "张量指针与 TMA 描述符",
+    "anchor": "tma",
+    "gist": "| 操作 | 语义 | | `tt.make_tensor_ptr` | 由 base/shape/strides/offsets + `order` 构造 `TT_TensorPtr` | | `tt.make_tensor_descriptor` | 构造 `!tt.tensordesc`（TMA 描述符，属性 `padding` 默认 PAD_ZERO） | | `tt.descriptor_load` / `tt.descriptor_store` | 基于描述符的 TMA 读写（按 `indices` 定"
+   }
+  ],
+  "key_facts": [
+   "`tt.clampf %x, %min, %max, propagateNan = #tt<propagate_nan all>`：浮点限幅。",
+   "`tt.precise_sqrt` / `tt.precise_divf`：高精度平方根 / 除法；`tt.mulhiui`：无符号乘积高 N 位。",
+   "`tt.addptr %ptr, %offset : !tt.ptr<f32>, i32`：指针按元素偏移前进（`hasFolder`）；`tt.advance %ptr, [%off0, %off1]`：推进张量指针。",
+   "`tt.atomic_rmw`：读-改-写，返回旧值。`atomic_rmw_op` 枚举 AND/OR/XOR/ADD/FADD/MAX/MIN/UMAX/UMIN/XCHG；属性 `sem`（MemSemantic）、`scope`（MemSyncScope）。",
+   "`tt.atomic_cas`：比较-交换，相等则写入 `$val`，返回旧值。",
+   "`tt.reduce`：通用组合归约（属性 `axis`，区域 `combineOp` 内含 `tt.reduce.return`）；`tt.scan`：关联前缀扫描（属性 `axis`、`reverse`）。",
+   "`tt.map_elementwise`：把标量子区域映射到每个元素，属性 `pack`。",
+   "`tt.make_range {start, end}`：生成 1D i32 张量（步长 1，不含 end）；`tt.histogram`：直方图（bin 宽 1，从 0 起）。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%result = tt.load %ptr, %mask, %other cacheModifier = # tt<cache ca> evictionPolicy = #tt<evict evict_normal> : !tt.ptr<tensor<128xf32>>\ntt.store %ptr, %value, %mask cacheModifier = # tt<cache cg> : !tt.ptr<tensor<128xf32>>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/triton_dialects/triton_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

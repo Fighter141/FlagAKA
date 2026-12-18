@@ -1,0 +1,162 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.conv-vision.cannbot-doc.guides-operator-playbooks-convolution-convstandard2d",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|conv-vision|guides-operator-playbooks-convolution-convstandard2d|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "conv-vision",
+   "operators": [
+    "conv2d"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "conv-vision"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-neighborhood-convolution",
+   "data_movement-memory_access",
+   "guides-operator-playbooks-convolution-convstandard2d",
+   "implementation",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton conv-vision reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): ConvStandard2d 算子（2D 标准/grouped 卷积） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): ConvStandard2d 算子（2D 标准/grouped 卷积） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "典型特征: (N, C_in, H, W) × weight [C_out, C_in//groups, K, K] → (N, C_out, H_out, W_out)；stride/padding/dilation/groups/bias 全为 forward 运行期动态参数，含标准 / grouped / 1×1 / depthwise-like（Cin_pg==1 && Cout_pg==1）变体。"
+  },
+  "title": "ConvStandard2d 算子（2D 标准/grouped 卷积） 实现手册",
+  "summary": "典型特征: (N, C_in, H, W) × weight [C_out, C_in//groups, K, K] → (N, C_out, H_out, W_out)；stride/padding/dilation/groups/bias 全为 forward 运行期动态参数，含标准 / grouped / 1×1 / depthwise-like（Cin_pg==1 && Cout_pg==1）变体。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 convolution_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§6 ConvStandard2d 算子（2D 标准 + grouped + depthwise-like）",
+    "anchor": "6-convstandard2d-2d-grouped-depthwise-li",
+    "gist": "**算子类别**：`convolution-2d`　**典型特征**：`(N, C_in, H, W)` × weight `[C_out, C_in//groups, K, K]` → `(N, C_out, H_out, W_out)`；`stride/padding/dilation/groups/bias` 全部为 forward 运行期入参（非构造期固定），覆盖标准 / grouped / 1×1 / depthwise-like（`Cin_pg==1 && Cout_pg==1`）变体。 **性能基准*"
+   },
+   {
+    "heading": "§6.1 Layer 1：设计约束（算子专属）",
+    "anchor": "6-1-layer-1",
+    "gist": "- **fan_in**（G1）：`fan_in = (C_in // groups) * K * K`；权重缓存键必须是**完整 conv_key** `(in_channels, out_channels, K, stride, padding, dilation, groups, bias)`。 - **C2d-WEIGHT-CACHE-INSTANCE-RESET ⚠️ 权重/布局缓存必须实例隔离**：缓存放实例内字典（键 = 完整 conv_key）。 - **Why:** 每个实例代表一次全新评测上下文"
+   },
+   {
+    "heading": "§6.2 Layer 2：算法骨架（多路径混合分派 A5）",
+    "anchor": "6-2-layer-2-a5",
+    "gist": "Host 先按卷积配置（每组输入/输出通道、kc、K、stride、dilation、groups）静态选定主路径并预变换权重，forward 内再按 shape 与算力量动态回退；每条路径独立准备数据布局与启动配置： | 优先级 | 门控条件 | 路径 | 核心并行策略 | | 1 | K==1 且 stride==1 且无 pad/dilation 且 groups==1 | 1×1 纯 GEMM | 输入视作（批, 通道, 空间展平）的标准 GEMM 分块（T2d-8） | | 2 | 每组输入/输出通道=="
+   },
+   {
+    "heading": "§6.3 Layer 3：关键技巧（可参考不可照抄）",
+    "anchor": "6-3-layer-3",
+    "gist": "- **T2d-1 host 预零填充消除 kernel 内边界逻辑（核心范式）**：把 padding 语义全部折进 host 侧预零填充缓冲区——目标缓冲按「最大窗口坐标」构造高宽（保证最深 tap 落在界内），pad 区与尾列天然为零，右侧再额外多补「步长 × 宽块」列覆盖尾 tile 越界 lane。此后 kernel 内所有输入地址恒界内，load 变成纯仿射无 mask 形式（每条 load 不再背负边界谓词链）。大 kc 的 stride==1、stride==2、depthwise 大算力、skin"
+   },
+   {
+    "heading": "§6.4 性能基准与残余瓶颈",
+    "anchor": "6-4",
+    "gist": "- **最终基准（7 路分派 + 2D tile pad，§6.2 全表 + T2d-15）**：50/50 verify pass，geomean **0.6677x** vs torch aclnnConvolution（实现平均延迟 0.0411ms / 框架平均 0.0274ms / 50 case 实现总延迟 2.8475ms；target 0.8x，**未达**）。复现本数字的代码 = 工作目录 `7_ConvStandard2d_generated.py`（7 路分派 P1 1×1-GEMM / P2"
+   },
+   {
+    "heading": "§7.5 常见陷阱",
+    "anchor": "7-5",
+    "gist": "| 陷阱 | 症状 | 避免方法 | | dot 路径 `BLOCK_M > Cout_pg`（Cube 下限 16 补齐）未按组裁剪 | 越组 co 行用本组输入计算并写穿到下一组输出通道 | store/bias mask 加 `(pid_co*BLOCK_M + arange) < Cout_pg`（C2d-BM-GROUP-CLIP） | | 模块级权重/布局缓存跨 ModelNew 实例复用 | **序列相关** AccuracyError（部分 case 依赖运行顺序才失败） | 缓存放实例内字典；若必"
+   },
+   {
+    "heading": "§8.1 已验证无效方向 / 证伪（ConvStandard2d，50-case 套件实测，最终 0.6677x）",
+    "anchor": "8-1-convstandard2d-50-case-0-6677x",
+    "gist": "1. **stride-2 向量化 load（所有写法）**：masked/unmasked、块指针/计算指针均触发 aicore 507015 崩溃或误编译——唯一出路是奇偶平面拆分（T2d-2）。 2. **钳位进 load 地址**：仿射性破坏 → 标量化 10–70x 回退；「钳位保地址 + mask 置零」只可作 S=2 防崩溃手段，不可当性能手段。 3. **运行期标量 if 双 load 快路径（内部 tile 无 mask）**：误编译，dot 输出全零。 4. **编译期 if/else 双基址指"
+   }
+  ],
+  "key_facts": [
+   "**fan_in**（G1）：`fan_in = (C_in // groups) * K * K`；权重缓存键必须是**完整 conv_key** `(in_channels, out_channels, K, stride, padding, dilation, groups, bias)`。",
+   "**C2d-WEIGHT-CACHE-INSTANCE-RESET ⚠️ 权重/布局缓存必须实例隔离**：缓存放实例内字典（键 = 完整 conv_key）。",
+   "**Why:** 每个实例代表一次全新评测上下文；模块级缓存跨实例复用 → 前 case 的权重/派生布局污染后 case，出现**序列相关的 AccuracyError**（实测 case 49）。",
+   "**How to apply:** 若用模块级缓存，必须在 `ModelNew.__init__` 清空；派生布局与主条目同缓存（T2d-10）。",
+   "**C2d-DOT-OPERAND-CONTIG ⚠️ tl.dot 操作数不得来自 strided/computed-offset gather**：非连续（stride>1 滑窗 / 跨步采样）输入喂 Cube 前，先在 host 侧重排成仿射可达布局（奇偶平面拆分 T2d-2 / channel-last 打包 T2d-7 / 预补零 T2d-1），或物化连续 im2col（load 侧 gather、store 侧连续写）再 GEMM（T2d-9）。",
+   "**Why:** strided 计算指针 load 直喂 dot 在 Cube 上 mis-lower，精度错。",
+   "**How to apply:** **禁止** computed-offset pointer load 直喂 dot；三选一：物化 im2col / NCHWc C0 内层 pack / gather 进 UB tile 再单 dot。",
+   "**C2d-UNIFIED-GRID**：所有路径统一一维 grid = tile 总数与 vector 核数取小（`vector_core_num`，兜底 40）+ kernel 内 grid-stride 循环（每核从自身序号按总核数步进），dot 路径与向量路径共用同一核数模型。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/convolution__convstandard2d.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

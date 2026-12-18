@@ -1,0 +1,111 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.akg-opt.example-double-kernel",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|example-double-kernel|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "akg",
+   "ascend",
+   "example",
+   "example-double-kernel"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Double Kernel（双内核调用）— Triton Ascend 示例",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "双内核调用模式的 Triton Ascend 实现示例。展示在 forward 中先后调用两个 kernel 的标准写法：中间结果缓冲区分配、两次 kernel 启动。适用于需要分阶段计算的融合算子。"
+  },
+  "technique": "Double Kernel（双内核调用）— Triton Ascend 示例",
+  "what": "双内核调用模式的 Triton Ascend 实现示例。展示在 forward 中先后调用两个 kernel 的标准写法：中间结果缓冲区分配、两次 kernel 启动。适用于需要分阶段计算的融合算子。 — 当一个算子需要分两步计算（如先做变换再做归约），可在 `forward` 中依次启动两个 kernel： **要点**： - 中间缓冲区用 `torch.empty_like` 或指定 shape 分配 - 确保 stage1 写完后 stage2 再读（Triton Ascend 默认隐式同步）",
+  "when": "Designing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "中间缓冲区用 `torch.empty_like` 或指定 shape 分配",
+   "确保 stage1 写完后 stage2 再读（Triton Ascend 默认隐式同步）"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nclass ModelNew(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        try:\n            self.VEC_CORE_NUM = torch_npu.npu.npu_config.get_device_limit(0).get(\"vector_core_num\", 40)\n        except:\n            self.VEC_CORE_NUM = 40\n\n    def forward(self, x):\n        intermediate = torch.empty_like(x)\n        output = torch.empty(out_shape, dtype=x.dtype, device=x.device)\n        grid = (self.VEC_CORE_NUM,)\n\n        kernel_stage1[grid](x, intermediate, ..., CORE_NUM=self.VEC_CORE_NUM)\n        kernel_stage2[grid](intermediate, output, ..., CORE_NUM=self.VEC_CORE_NUM)\n\n        return output\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "akg/triton-ascend/triton-ascend-example-double-kernel",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

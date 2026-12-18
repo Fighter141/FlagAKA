@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-operator-optimization-grid-overflow-disp",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-operator-optimization-grid-overflow-disp|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-grid-overflow-disp",
+   "programming_model-execution_unit-vector",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): grid 超 65535 的两种分派改写",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "对于输入 shape 较大的算子，直接按照 BLOCK_SIZE 切分得到的 grid 总数可能超过 65535。"
+  },
+  "technique": "grid 超 65535 的两种分派改写",
+  "what": "对于输入 shape 较大的算子，直接按照 BLOCK_SIZE 切分得到的 grid 总数可能超过 65535。 — 对于输入 shape 较大的算子，直接按照 `BLOCK_SIZE` 切分得到的 grid 总数可能超过 65535。 **示例**： - 输入 shape: `(327680, 1024)` - BLOCK_SIZE: 1024 - Grid 需求: `327680 / 1024 = 320` (每行一个 block) - 如果有多行：`327680 > 65535` 错误：超限！ --- 当 `grid = (triton.cdiv(n, BLOCK_SIZE),)` 超过 65535 时，需采用以下策略之一。",
+  "when": "- 按行/按块独立处理的算子 - Element-wise、Reduce、Normalization 等",
+  "caveats": [
+   "输入 shape: `(327680, 1024)`",
+   "BLOCK_SIZE: 1024",
+   "Grid 需求: `327680 / 1024 = 320` (每行一个 block)",
+   "如果有多行：`327680 > 65535` 错误：超限！"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef kernel(ptr, n_elements, num_cores: tl.constexpr, BLOCK_SIZE: tl.constexpr):\n    pid = tl.program_id(0)\n    num_blocks = triton.cdiv(n_elements, BLOCK_SIZE)\n\n    for block_idx in range(pid, num_blocks, num_cores):\n        offsets = block_idx * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n        mask = offsets < n_elements\n        data = tl.load(ptr + offsets, mask=mask, other=0.0)\n# compute...\n        tl.store(ptr + offsets, result, mask=mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/grid_overflow_dispatch.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

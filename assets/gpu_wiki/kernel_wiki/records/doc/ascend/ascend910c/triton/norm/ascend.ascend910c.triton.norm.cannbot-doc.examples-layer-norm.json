@@ -1,0 +1,138 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-doc.examples-layer-norm",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|examples-layer-norm|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-normalization",
+   "compute-reduction",
+   "examples-layer-norm",
+   "implementation",
+   "implementation-atomic",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton norm reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): LayerNorm 示例（前向融合 + 反向自旋锁分组归约）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): LayerNorm 示例（前向融合 + 反向自旋锁分组归约）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "教学示例：LayerNorm 前向单 kernel 融合（分块累加 mean/var + rstd 预计算），反向用 atomic_cas 自旋锁分组累加 dw/db。"
+  },
+  "title": "LayerNorm 示例（前向融合 + 反向自旋锁分组归约）",
+  "summary": "教学示例：LayerNorm 前向单 kernel 融合（分块累加 mean/var + rstd 预计算），反向用 atomic_cas 自旋锁分组累加 dw/db。",
+  "sections": [
+   {
+    "heading": "前向 kernel（完整）",
+    "anchor": "kernel",
+    "gist": "三次遍历行数据（mean → var → normalize），全部片上完成；`rstd = 1/sqrt(var+eps)` 预计算倒数避免重复除法。 要点：方差直接算 `(x - mean)^2` 的均值（不用 `E[x^2]-E[x]^2`，后者数值上可能得负方差）；分块累加器 `_mean/_var` 用 fp32；`tl.where(cols < N, x - mean, 0.)` 防止 padding 污染方差。"
+   },
+   {
+    "heading": "反向 kernel（完整）",
+    "anchor": "kernel",
+    "gist": "dx 每行独立；dw/db 是全行归约，用 `GROUP_SIZE_M` 组缓冲区 + `atomic_cas` 自旋锁减少竞争，第二个 kernel 再汇总各组。 Host 侧关键参数（封装于 `torch.autograd.Function`）："
+   },
+   {
+    "heading": "NPU 注意",
+    "anchor": "npu",
+    "gist": "- **atomic 限制**：NPU 上 `atomic_add` 不支持多核 add+保存中间结果，dw/db 累加需改为本例的普通 add + 自旋锁方式。`atomic_cas` 自旋锁可用，但获取/释放必须在同一执行路径，条件分支导致锁未释放会死锁。 - **BLOCK_SIZE 上限**：`MAX_FUSED_SIZE = 65536 // element_size`，N 更大需列分块。 - 精度：kernel 内部全程 fp32，写回再转原 dtype；核对 eps 与 PyTorch 一致。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [05-layer-norm.py](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/tutorials/05-layer-norm.py)"
+   }
+  ],
+  "key_facts": [
+   "**atomic 限制**：NPU 上 `atomic_add` 不支持多核 add+保存中间结果，dw/db 累加需改为本例的普通 add + 自旋锁方式。`atomic_cas` 自旋锁可用，但获取/释放必须在同一执行路径，条件分支导致锁未释放会死锁。",
+   "**BLOCK_SIZE 上限**：`MAX_FUSED_SIZE = 65536 // element_size`，N 更大需列分块。",
+   "精度：kernel 内部全程 fp32，写回再转原 dtype；核对 eps 与 PyTorch 一致。"
+  ],
+  "implementation": {
+   "snippet": "```python\nimport torch\nimport torch_npu\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _layer_norm_fwd_fused(\n    X, Y, W, B, Mean, Rstd,\n    stride, N, eps,\n    BLOCK_SIZE: tl.constexpr,\n):\n    row = tl.program_id(0)\n    Y += row * stride\n    X += row * stride\n\n    mean = 0\n    _mean = tl.zeros([BLOCK_SIZE], dtype=tl.float32)\n    for off in range(0, N, BLOCK_SIZE):\n        cols = off + tl.arange(0, BLOCK_SIZE)\n        a = tl.load(X + cols, mask=cols < N, other=0.).to(tl.float32)\n        _mean += a\n    mean = tl.sum(_mean, axis=0) / N\n\n    _var = tl.zeros([BLOCK_SIZE], dtype=tl.float32)\n    for off in range(0, N, BLOCK_SIZE):\n        cols = off + tl.arange(0, BLOCK_SIZE)\n        x = tl.load(X + cols, mask=cols < N, other=0.).to(tl.float32)\n        x = tl.where(cols < N, x - mean, 0.)\n        _var += x * x\n    var = tl.sum(_var, axis=0) / N\n    rstd = 1 / tl.sqrt(var + eps)\n\n    tl.store(Mean + row, mean)\n    tl.store(Rstd + row, rstd)\n\n    for off in range(0, N, BLOCK_SIZE):\n        cols = off + tl.arange(0, BLOCK_SIZE)\n        mask = cols < N\n        w = tl.load(W + cols, mask=mask)\n        b = tl.load(B + cols, mask=mask)\n        x = tl.load(X + cols, mask=mask, other=0.).to(tl.float32)\n        x_hat = (x - mean) * rstd\n        y = x_hat * w + b\n        tl.store(Y + cols, y, mask=mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/examples/layer_norm.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

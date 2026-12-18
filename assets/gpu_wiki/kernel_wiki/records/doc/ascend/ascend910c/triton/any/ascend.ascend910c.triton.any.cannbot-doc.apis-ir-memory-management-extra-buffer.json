@@ -1,0 +1,134 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-memory-management-extra-buffer",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-memory-management-extra-buffer|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-memory-management-extra-buffer",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 额外缓冲区 Extra Buffer（temp_buffer 机制与缓冲区尺寸推断 Pass）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 额外缓冲区 Extra Buffer（temp_buffer 机制与缓冲区尺寸推断 Pass）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "需要临时缓冲区的 HIVM 操作的 temp_buffer 分配机制：hivm-alloc-extra-buffer / outline-alloc-in-VF / constantize-buffer-size / auto-infer-buffer-size 等 Pass、temp_buffer IR 形态与 ExtraBufferOpInterface。"
+  },
+  "title": "额外缓冲区 Extra Buffer（temp_buffer 机制与缓冲区尺寸推断 Pass）",
+  "summary": "需要临时缓冲区的 HIVM 操作的 temp_buffer 分配机制：hivm-alloc-extra-buffer / outline-alloc-in-VF / constantize-buffer-size / auto-infer-buffer-size 等 Pass、temp_buffer IR 形态与 ExtraBufferOpInterface。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "某些 HIVM 操作执行时需要额外临时缓冲区（temp_buffer）：类型转换的中间存储、broadcast 操作的展开缓冲区等。Extra Buffer 相关 Pass 负责分配和管理这些临时存储。"
+   },
+   {
+    "heading": "相关 Pass",
+    "anchor": "pass",
+    "gist": "| Pass | 作用域 | 功能 | | `hivm-alloc-extra-buffer` | FuncOp | 为声明了额外缓冲区需求的操作（带 broadcast 的二元 op、部分类型转换）自动分配 temp_buffer | | `hivm-outline-alloc-in-VF` | ModuleOp | 把 VF（Vector Function）中静态形状的 `memref.alloc` 提到函数外，减少 VF 内部分配开销 | | `hivm-constantize-buffer-size` |"
+   },
+   {
+    "heading": "temp_buffer 机制",
+    "anchor": "temp-buffer",
+    "gist": "操作通过 `temp_buffer` 操作数声明额外临时存储： 典型场景： 1. **Broadcast**：二元操作某输入需 broadcast 时，temp_buffer 存 broadcast 后的中间结果； 2. **类型转换**：某些转换需要中间存储； 3. **Decompose**：`hivm-decompose-op` 在动态情况下创建带 `buffer_size_in_byte` 标记的额外缓冲区。"
+   },
+   {
+    "heading": "ExtraBufferOpInterface",
+    "anchor": "extrabufferopinterface",
+    "gist": "HIVM 操作接口，用于声明操作是否需要额外缓冲区及其大小。实现该接口的操作在 `hivm-alloc-extra-buffer` Pass 中被自动分配 temp_buffer。 内存规划侧注意：temp_buffer 与主缓冲区独立分配偏移，Inplace 策略互不影响，见 memory_planning card。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td#L320-L324](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/Transforms/Passes.td#L320-L324) - [Passes.td#L326-L330"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n// 带 temp_buffer 的 vsub（broadcast 场景）\nhivm.hir.vsub ins(%alloc, %alloc_0 : memref<64x128xf32, # hivm.address_space<ub>>,\n                                    memref<64x1xf32, # hivm.address_space<ub>>)\n  outs(%alloc_1 : memref<64x128xf32, # hivm.address_space<ub>>)\n  temp_buffer(%alloc_2 : memref<512xf32, # hivm.address_space<ub>>)\n  broadcast = [1]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/memory_management/extra_buffer.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

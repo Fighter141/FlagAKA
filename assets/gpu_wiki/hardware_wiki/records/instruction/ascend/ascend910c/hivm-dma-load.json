@@ -1,0 +1,48 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-dma-load",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.load",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.load ins(%src : memref<16x16xf16, #hivm.address_space<gm>>)\n              outs(%dst : memref<16x16xf16, #hivm.address_space<ub>>)\n%res = hivm.hir.load ins(%src : tensor<16x16xf32>)\n                     outs(%dst : tensor<16x16xf32>)\n                     pad_mode = #hivm.padmode<PadValue>\n                     pad_value = %val : f32\n                     -> tensor<16x16xf32>",
+   "hivm.hir.load ins(%src : memref<16x15xf16, #hivm.address_space<gm>>)\n              outs(%dst : memref<16x16xf16, #hivm.address_space<ub>>)\n              pad_mode = #hivm.padmode<PadFirstElem>"
+  ],
+  "semantics": "hivm.hir.load 操作语义：GM→UB 的 MTE2 数据加载，操作数与 pad_mode/pad_value/eviction_policy/init_out_buffer 属性表、验证约束与 lowering 规则。",
+  "constraints": [
+   "`tt.load` 的 `padding_option` / `other` 参数映射为 `pad_mode` / `pad_value`。",
+   "最终 lowering 为库函数 `load_gm_to_ubuf_{rank}d_{datatype}`。",
+   "HFusion 加载按目标地址空间与布局需求选择生成 `hir.load` 或 `hir.nd2nz`。",
+   "数据供 Vector 核心使用 → `hir.load`（GM→UB）；供 Cube 矩阵乘使用 → `hir.nd2nz`（GM→L1 + NZ 布局）。",
+   "`PadFirstElem` 用源首元素填充，适合边界复制场景；`PadValue` 用指定值填充。",
+   "`init_out_buffer = true` 用于加载数据无法完全覆盖目标缓冲区时保证缓冲区干净。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM DMA Load（hivm.hir.load）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_load"
+   }
+  ]
+ }
+}

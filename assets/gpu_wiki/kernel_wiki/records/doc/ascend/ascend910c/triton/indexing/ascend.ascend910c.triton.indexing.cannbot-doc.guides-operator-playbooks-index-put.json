@@ -1,0 +1,137 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.guides-operator-playbooks-index-put",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-operator-playbooks-index-put|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-indexing",
+   "guides-operator-playbooks-index-put",
+   "implementation"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Index Put 设计走查"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Index Put 设计走查",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "索引赋值（index_put）优化：批量加载索引数据到UB后循环内通过get_element复用（避免重复访问全局内存），显著降低内存访问延迟，适用于需要在循环中多次访问同一片数据的不规则内存访问场景"
+  },
+  "title": "Index Put 设计走查",
+  "summary": "索引赋值（index_put）优化：批量加载索引数据到UB后循环内通过get_element复用（避免重复访问全局内存），显著降低内存访问延迟，适用于需要在循环中多次访问同一片数据的不规则内存访问场景",
+  "sections": [
+   {
+    "heading": "任务特征",
+    "anchor": "item",
+    "gist": "- **操作类型**：索引赋值，根据索引映射将数据写入目标缓冲区 - **数据尺寸**：输入分数(16384, 4)，组缓冲区(8, 65536) - **特点**：不规则内存访问，需逐元素处理以避免写冲突"
+   },
+   {
+    "heading": "错误：简单方式：循环内重复加载",
+    "anchor": "item",
+    "gist": "**问题**：每次循环都访问全局内存，延迟高，效率低。"
+   },
+   {
+    "heading": "优化内容",
+    "anchor": "item",
+    "gist": "- 在循环外，通过一次`tl.load`操作将整个BLOCK_SIZE的索引数据批量加载到UB - 在循环内，通过`tl.get_element`从UB中逐个取出索引值 - 将多次全局内存访问转换为一次批量加载+多次片上缓存访问 - 显著降低内存访问延迟"
+   },
+   {
+    "heading": "总结",
+    "anchor": "item",
+    "gist": "**[通用优化]** 当需要在循环中多次访问同一片数据时，应先批量加载到片上缓存（UB），然后通过get_element逐个取用，实现数据复用，减少全局内存访问次数，提升性能。"
+   }
+  ],
+  "key_facts": [
+   "**操作类型**：索引赋值，根据索引映射将数据写入目标缓冲区",
+   "**数据尺寸**：输入分数(16384, 4)，组缓冲区(8, 65536)",
+   "**特点**：不规则内存访问，需逐元素处理以避免写冲突",
+   "在循环外，通过一次`tl.load`操作将整个BLOCK_SIZE的索引数据批量加载到UB",
+   "在循环内，通过`tl.get_element`从UB中逐个取出索引值",
+   "将多次全局内存访问转换为一次批量加载+多次片上缓存访问"
+  ],
+  "implementation": {
+   "snippet": "```python\nfor i in tl.range(0, BLOCK_SIZE):\n    if start_idx + i < total_elements:\n# 每次循环都从全局内存加载索引\n        unit_idx = tl.load(unit_indices_ptr + start_idx + i)\n        pos_idx = tl.load(position_map_ptr + start_idx + i)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/index_put.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

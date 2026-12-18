@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-guarded-zero-carry-fast-path",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-guarded-zero-carry-fast-path|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "optimization",
+   "optimizations-patterns-guarded-zero-carry-fast-path",
+   "parallelism",
+   "precision"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 守卫式零 Carry 快路径（Guarded Zero-Carry Fast Path）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "分块递推中当 chunk 间状态 carry 可被运行时上界证明可忽略时，把串行 scan 塌缩为逐块独立计算（o=Aqk@u），并用 Bmax/(1-gl_max) 守卫保证慢衰减输入自动回退精确实现。"
+  },
+  "technique": "守卫式零 Carry 快路径（Guarded Zero-Carry Fast Path）",
+  "what": "分块递推中当 chunk 间状态 carry 可被运行时上界证明可忽略时，把串行 scan 塌缩为逐块独立计算（o=Aqk@u），并用 Bmax/(1-gl_max) 守卫保证慢衰减输入自动回退精确实现。 — 分块线性递推的块间状态扫描是 pure serial：`S' = gl⊙S + kgt@(u − w@S)`，输出 `o = qg@S + Aqk@(u − w@S)`。当进入每个 chunk 的状态 `S_c` 可忽略时，整段退化为 `v_new = u`、`o = Aqk@u`——**每 chunk 独立、完全并行**。本 pattern 用**运行时上界** 判断\"何时可塌缩\"，并保留精确 scan 作为回退，因此在目标分布上拿到并行收益、 在慢衰减输入上仍然正确。",
+  "when": "- 递推形如 `S_{c+1} = gl_c ⊙ S_c + B_c`，`gl_c = 2^{Σg/ln2}` 由门控给出； - 目标输入分布下 gate 强衰减（`gl_max ≪ 1`），chunk 边界状态由**本块贡献**主导； - scan kernel 是端到端大头且被证明是同步/搬运受限（simulator：cube `CUBE` 占比低、 FLOWCTRL/MTE 占比高），继续压缩串行链无空间。",
+  "caveats": [
+   "递推形如 `S_{c+1} = gl_c ⊙ S_c + B_c`，`gl_c = 2^{Σg/ln2}` 由门控给出；",
+   "目标输入分布下 gate 强衰减（`gl_max ≪ 1`），chunk 边界状态由**本块贡献**主导；",
+   "scan kernel 是端到端大头且被证明是同步/搬运受限（simulator：cube `CUBE` 占比低、",
+   "kernel 内 `tl.max(x, axis=…)` 在 2D dot 结果上会让 Triton-Ascend 编译器挂起（实测 >14 min）；"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 快速路径 kernel（grid = nchunk，每 chunk 独立）\nkgt = load(...); u = load(...); aqk = load(...)\nb = tl.abs(tl.dot(kgt, u))                         # 守卫量（无 carry 状态贡献）\no = tl.dot(aqk, u)                                 # 零 carry 输出\nstore o\nstore 守卫量（见下）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/guarded_zero_carry_fast_path.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

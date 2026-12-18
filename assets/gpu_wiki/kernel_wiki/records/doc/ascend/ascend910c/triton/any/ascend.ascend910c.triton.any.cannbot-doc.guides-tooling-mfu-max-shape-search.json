@@ -1,0 +1,173 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-tooling-mfu-max-shape-search",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-tooling-mfu-max-shape-search|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "guides-tooling-mfu-max-shape-search",
+   "optimization",
+   "performance-analysis"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 极限 MFU 的测定：(case, 倍率) 二维搜索"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 极限 MFU 的测定：(case, 倍率) 二维搜索",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MFU 极限 case 的二维网格搜索：在 (用例, 放大倍率 s) 网格上找 MFU 最大点，含 shape 放大与正确性校验。"
+  },
+  "title": "极限 MFU 的测定：(case, 倍率) 二维搜索",
+  "summary": "MFU 极限 case 的二维网格搜索：在 (用例, 放大倍率 s) 网格上找 MFU 最大点，含 shape 放大与正确性校验。",
+  "sections": [
+   {
+    "heading": "先说定义：极限 MFU ≠ 最大 shape 下的 MFU",
+    "anchor": "mfu-shape-mfu",
+    "gist": "这是最容易犯、且后果最隐蔽的一个错误。 **MFU 对 shape 不单调。** 小 shape 时数据在 cache 里，放大后被打回 HBM， `aic_mte2` 变成墙，MFU 反而下降。实测 62 个 Level4 算子里**约 2/3 放大后 MFU 降低**。 若把「最大 shape 下的 MFU」当成「极限 MFU」，会出现 **`极限 MFU` < 数据集原始 shape 下的 MFU** 这种自相矛盾的结果（实测 14/51 行）。 **极限 MFU = 在候选空间里取到的最大值**，候选空间是"
+   },
+   {
+    "heading": "两级搜索与参数标定",
+    "anchor": "item",
+    "gist": "数据集每个算子约 50 个 case，全部逐点采集太贵（50 × 89 ≈ 4450 次 msprof）。分两级： 1. **初筛（墙钟，单进程遍历）**：候选池 = 按 FLOPs 降序的前 8 个**原始 case** + 它们通过合法性闸的**放大变体**。原始 case 无条件入池——只要它们在池里， `极限 MFU >= 原始 shape 下的 MFU` 就自动成立。 2. **精测（msprof）**：只对初筛前 3 名采集。**最终数字一律取自精测的 kernel 时间。**"
+   },
+   {
+    "heading": "为什么初筛池取 FLOPs 前 8",
+    "anchor": "flops-8",
+    "gist": "5 个算子全 50 case 实测标定，最高 MFU 的 case 在 FLOPs 降序里的位次： | 算子 | 最高 MFU | 位次 | top-3 命中 | top-5 命中 | | 13_ScaledDotProductAttention | 6.514% | **4** | ❌ | ✅ | | 20_FlashAttentionV2 | 9.395% | 2 | ✅ | ✅ | | 28_FlashAttentionFwd | 15.635% | **5** | ❌ | ✅ | | 55_OutlookA"
+   },
+   {
+    "heading": "墙钟开销：为什么初筛可用",
+    "anchor": "item",
+    "gist": "同一 case 两种口径对照（op28，s=1）： | case | 墙钟 ms | kernel ms | 差值 | 开销占墙钟 | MFU 低估 | | 26 | 0.1439 | 0.0737 | 70.2 us | 48.7% | 48.8% | | 33 | 0.1724 | 0.1436 | 28.8 us | 16.7% | 16.7% | | 47 | 0.8879 | 0.8575 | 30.4 us | 3.4% | 3.4% | **开销是每次前向 30~70us（均值 43us）的 host"
+   },
+   {
+    "heading": "为什么放大 shape 这一步不能省",
+    "anchor": "shape",
+    "gist": "benchmark 数据集里的用例是**正确性用例**，不是性能 shape。典型规模： 在这种 shape 上测出来的 MFU 只反映 kernel 启动开销，而且**测不出真实瓶颈**： 数据全在 cache 里，访存墙根本不显形。放大之后才看得见。 一批 Level4 算子放大前后的对比（94 个算子，62 个测得有效数据）： | 现象 | 数据 | | 放大后 MFU 提升的 | 约 1/3（最大 11 倍：MultiHeadLatentAttention 0.65% → 7.23%） | | 放大后 MF"
+   },
+   {
+    "heading": "放大哪些维度：只放 seq_len 和 batch",
+    "anchor": "seq-len-batch",
+    "gist": "**不要等比放大所有维度。** 两个原因： 1. **体积按 `s^ndim` 爆炸**。4D 张量 s=2 就是 16 倍显存，预算立刻见底， 相邻倍率档能差 8 倍，粒度极粗。 2. **多数维度放大没有意义**。head_dim、heads 是模型架构定死的， 放大它们得到的不是\"同一个算子的更大规模\"，而是一个不存在的模型配置。 **真正该放大的是 seq_len 和 batch**： - `seq_len` —— attention 的 FLOPs 随它**二次**增长，而 KV 显存只**线性**增长"
+   },
+   {
+    "heading": "怎么认出哪些位置是 seq、哪些是 batch",
+    "anchor": "seq-batch",
+    "gist": "**这一步要人工确认，不要写死在脚本里** —— 硬编码的维度识别一旦与实际语义不符， 会静默放大错维度，比不放大更糟。 数据集的几十个 case 提供了判断依据：**同一个符号的 `(张量名, 轴)` 位置， 在所有 case 上取值必然完全一致**。把每个位置在全部 case 上的取值向量拿出来分组， 就能还原维度的语义结构。实测 `28_FlashAttentionFwd` 的分组结果： `13_ScaledDotProductAttention` 甚至能分出 `Q.3/K.3`（QK 的 head_dim）"
+   },
+   {
+    "heading": "放大档位建议",
+    "anchor": "item",
+    "gist": "---"
+   },
+   {
+    "heading": "五道闸，缺一不可",
+    "anchor": "item",
+    "gist": "按代价从低到高排列，先便宜的挡掉，能省大量卡时。"
+   },
+   {
+    "heading": "闸 1：输入字节预算",
+    "anchor": "1",
+    "gist": "`case_bytes(base, s) <= --max-bytes`（默认 10 GB）。纯计算，零成本。"
+   },
+   {
+    "heading": "闸 2：参考实现必须接受该 shape",
+    "anchor": "2-shape",
+    "gist": "**这是最容易漏掉、后果最严重的一道。** 判据：对参考实现 `class Model` 做 FakeTensor 追踪成功且 FLOPs > 0。 **这一步不是无条件便宜的，会爆内存。** FakeTensor 成功时几乎零开销； 但 tracer 通常带「fake 失败则回退真实张量」的路径，而参考实现里 `scores = q @ k^T` 会**实例化 `[B,H,Sq,Sk]` 的稠密中间张量**。  只按输入规模设阈值挡不住 —— **护栏检查的是输入，爆的是中间量**： `Sq=Sk=8192`、4"
+   },
+   {
+    "heading": "闸 3：被测实现在 device 上跑通",
+    "anchor": "3-device",
+    "gist": "常见失败：MLIR 编译错误、UB 溢出、算子自身的断言。这些是真实的承载上限，如实记录。"
+   }
+  ],
+  "key_facts": [
+   "`seq_len` —— attention 的 FLOPs 随它**二次**增长，而 KV 显存只**线性**增长",
+   "`batch` —— 提高并行度，显存也是线性增长。",
+   "**batch**：覆盖多数张量 axis-0 的那个符号。",
+   "**seq**：其余符号里取值范围最大的，但**必须排除\"每个张量的末轴\"**——那通常是 head_dim。"
+  ],
+  "implementation": {
+   "snippet": "```python\n# 有的这样（读 model.json）\njson_path = os.path.splitext(__file__)[0] + \".json\"\n\n# 有的硬编码\njson_path = os.path.join(os.path.dirname(__file__), \"43_CoordAtt.json\")\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/tooling/mfu_max_shape_search.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

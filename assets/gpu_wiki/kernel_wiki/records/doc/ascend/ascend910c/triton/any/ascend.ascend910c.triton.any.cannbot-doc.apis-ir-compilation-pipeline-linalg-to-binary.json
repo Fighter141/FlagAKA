@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-linalg-to-binary",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-linalg-to-binary|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-linalg-to-binary",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Linalg IR → 设备二进制（bishengir-compile 与 CPU 工具链）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Linalg IR → 设备二进制（bishengir-compile 与 CPU 工具链）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "编译末段：A2/A3 与 910_95 两条 bishengir-compile 路径的命令行与差异、SIMT 直编、CPU 后端 mlir-opt 降链、kernel.o/libkernel.so 产物与元数据回调、UB 占用提取，及 BiSheng 编译选项分类速查。"
+  },
+  "title": "Linalg IR → 设备二进制（bishengir-compile 与 CPU 工具链）",
+  "summary": "编译末段：A2/A3 与 910_95 两条 bishengir-compile 路径的命令行与差异、SIMT 直编、CPU 后端 mlir-opt 降链、kernel.o/libkernel.so 产物与元数据回调、UB 占用提取，及 BiSheng 编译选项分类速查。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "流水线末段。NPU 后端由 BiSheng Compiler（`bishengir-compile`）完成 `Linalg → HFusion → HIVM → LLVM → kernel.o`（内部阶段见 overview card）；CPU 后端走 mlir-opt + llvm-link + llc 标准工具链。"
+   },
+   {
+    "heading": "NPU 编译命令",
+    "anchor": "npu",
+    "gist": "A2/A3（910B，`linalg_to_bin_enable_npu_compile_A2_A3`）： 910_95（`linalg_to_bin_enable_npu_compile_910_95`，不支持 FFTS）： SIMT Only（`ttir_to_npubin`，跳过 Linalg）： 两 NPU 函数共同流程：`_parse_linalg_metadata()` 解析元数据 → 写临时 `kernel.ttadapter.mlir` → 构建选项 → subprocess 调 bishengir"
+   },
+   {
+    "heading": "产物与元数据",
+    "anchor": "item",
+    "gist": "| 文件 | 说明 | | `kernel.o` / `kernel_reloc.o` | NPU ELF 目标文件；名字由 `_check_bishengir_api_change()` 按编译器 API 版本决定（新 API → `kernel.o`） | | `libkernel.so` | 共享库，含元数据回调（可选） | 回调函数（ctypes 从 libkernel.so 加载）： | 回调 | 元数据字段 | | `_infer_task_type_function` | `bs_task_type`"
+   },
+   {
+    "heading": "CPU 后端降链",
+    "anchor": "cpu",
+    "gist": "`linalg_to_llir()`：mlir-opt 顺序执行 `convert-linalg-to-affine-loops → eliminate-empty-tensors → empty-tensor-to-alloc-tensor → one-shot-bufferize(allow-return-allocs-from-loops=true) → lower-affine → convert-linalg-to-loops → convert-scf-to-cf → convert-cf-to-llv"
+   },
+   {
+    "heading": "BiSheng Compiler 选项分类速查",
+    "anchor": "bisheng-compiler",
+    "gist": "通用：`--target=<arch>`、`--enable-hfusion-compile=true`、`--enable-triton-kernel-compile=true`、`-o`。 | 类别 | 选项（平台） | | 内存优化 | `--enable-auto-multi-buffer`（通用）、`--enable-ubuf-saving`（A2/A3）、`--limit-auto-multi-buffer-only-for-local-buffer`、`--limit-auto-multi-buffe"
+   },
+   {
+    "heading": "调试",
+    "anchor": "item",
+    "gist": "编译失败时 NPU IR 保存为 `kernel.npuir.mlir`；`opt.debug=True` 打印完整命令行（输出中搜 `[DEBUG] cmd_list:`）；配合 `TRITON_KERNEL_DUMP=1`。提取细节见 ../ir_extraction card。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [compiler.py#L403](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/backend/compiler.py#L403) - [compiler.py#L607](https://gitcode.com/Ascend/trit"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```bash\nbishengir-compile kernel.ttadapter.mlir \\\n  --target=Ascend910B3 \\\n  --enable-hfusion-compile=true --enable-hivm-compile=true \\\n  --enable-triton-kernel-compile=true \\\n  --enable-auto-multi-buffer=True --enable-auto-bind-sub-block=True \\\n  -o kernel\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/linalg_to_binary.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.matmul.cannbot-opt.optimizations-techniques-multi-output-gemm-chain-fusio",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|matmul|optimizations-techniques-multi-output-gemm-chain-fusio|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "implementation-pipeline",
+   "implementation-synchronization",
+   "memory",
+   "optimization",
+   "optimizations-techniques-multi-output-gemm-chain-fusio"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 950 (Atlas A5) (triton-ascend): 多输出 GEMM 链的融合与单 launch 化",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "多输出 GEMM 链（两路输出归约轴不同）的融合方法：中间量按片上分块/重算/GM 物化三种方式取舍、 面板宽与 K tile 解耦、按该维因数与 UB 预算取较大值（本案例 16K 量级；合并单 kernel 时先保面板宽）、单 launch 时固定 phase 顺序与成对屏障、UB 按最坏 epilogue 估；含 fused epilogue 与单 launch 的 fusion tax 取舍、 交付判定（精度 + 运行时 launch 计数）与常见错误速查。"
+  },
+  "technique": "多输出 GEMM 链的融合与单 launch 化",
+  "what": "多输出 GEMM 链（两路输出归约轴不同）的融合方法：中间量按片上分块/重算/GM 物化三种方式取舍、 面板宽与 K tile 解耦、按该维因数与 UB 预算取较大值（本案例 16K 量级；合并单 kernel 时先保面板宽）、单 launch 时固定 phase 顺序与成对屏障、UB 按最坏 epilogue 估；含 fused epilogue 与单 launch 的 fusion tax 取舍、 交付判定（精度 + 运行时 launch 计数）与常见错误速查。 — - 一条计算链上有多个 GEMM，且不同输出的归约轴不一致（一个沿特征维归约、另一个沿批量维归约）； - 链上还有逐元素 epilogue（指数、索引累加、掩码），中间量需要落工作区； - 需要决定停在 fused epilogue，还是继续压到「1 个 `@triton.jit` / 每次调用 1 次 launch」。",
+  "when": "- 一条计算链上有多个 GEMM，且不同输出的归约轴不一致（一个沿特征维归约、另一个沿批量维归约）； - 链上还有逐元素 epilogue（指数、索引累加、掩码），中间量需要落工作区； - 需要决定停在 fused epilogue，还是继续压到「1 个 `@triton.jit` / 每次调用 1 次 launch」。",
+  "caveats": [
+   "一条计算链上有多个 GEMM，且不同输出的归约轴不一致（一个沿特征维归约、另一个沿批量维归约）；",
+   "链上还有逐元素 epilogue（指数、索引累加、掩码），中间量需要落工作区；",
+   "需要决定停在 fused epilogue，还是继续压到「1 个 `@triton.jit` / 每次调用 1 次 launch」。",
+   "**两路归约轴不同 ⇒ 单 program 一次算不出两路输出**：两路输出沿不同维度归约，依赖关系不一致。中间量落地有三种"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nimport time\nimport torch, torch_npu  # noqa: F401\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef read_panel(gl_ptr, out_ptr, M, V, P: tl.constexpr, BM: tl.constexpr, CH: tl.constexpr):\n    pid = tl.program_id(0)\n    NM = tl.cdiv(M, BM)\n    NP = (V + P - 1) // P\n    for t in range(pid, NM, tl.num_programs(0)):\n        rm = t * BM + tl.arange(0, BM)\n        acc = tl.zeros((BM,), dtype=tl.float32)\n        for p in range(0, NP):\n            base = p * (M * P)\n            for k0 in range(0, P, CH):\n                rk = k0 + tl.arange(0, CH)\n                gv = p * P + rk                      # 面板内局部列 + 面板偏移\n                v = tl.load(gl_ptr + base + rm[:, None] * P + rk[None, :],\n                            mask=(rk[None, :] < P) & (gv[None, :] < V), other=0.0)\n                acc += tl.sum(v.to(tl.float32), axis=1)\n        tl.store(out_ptr + rm, acc)\n\n\ndef bench(M, V, P, nprog, BM=64, CH=256, repeat=5):\n    NP = triton.cdiv(V, P)\n    gl = torch.ones((NP, M, P), dtype=torch.bfloat16, device=\"npu\")\n    out = torch.empty((M,), dtype=torch.float32, device=\"npu\")\n    read_panel[(nprog,)](gl, out, M, V, P=P, BM=BM, CH=CH)\n    torch.npu.synchronize()\n    t0 = time.perf_counter()\n    for _ in range(repeat):\n        read_panel[(nprog,)](gl, out, M, V, P=P, BM=BM, CH=CH)\n    torch.npu.synchronize()\n    ms = (time.perf_counter() - t0) / repeat * 1e3\n    eff = M * V * 2 / 1e9              # 有效字节（只统计 V 内元素）\n    print(\"P=%6d panels=%4d grid=%3d time=%7.3f ms BW_eff=%6.1f GB/s sum_ok=%d/%d\"\n          % (P, NP, nprog, ms, eff / (ms / 1e3), int((out.cpu() == float(V)).sum()), M))\n\n\nM, V = 1536, 20480\nfor P in (128, 256, 4096, 16384):\n    bench(M, V, P, nprog=28)\nfor g in (7, 12, 28):\n    bench(M, V, 16384, nprog=g)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/multi_output_gemm_chain_fusion.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

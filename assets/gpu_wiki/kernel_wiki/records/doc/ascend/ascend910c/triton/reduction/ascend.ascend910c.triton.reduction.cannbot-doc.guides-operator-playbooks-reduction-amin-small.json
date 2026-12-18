@@ -1,0 +1,123 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.guides-operator-playbooks-reduction-amin-small",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|guides-operator-playbooks-reduction-amin-small|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-reduction",
+   "guides-operator-playbooks-reduction-amin-small",
+   "implementation",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Reduction Amin Small 设计走查"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Reduction Amin Small 设计走查",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "中等规模1D归约（amin）优化：适中并行度（grid=8时最优2.21us），存在最优平衡点（过小导致单块负载过重、过大引入调度开销），适用于中等规模1D数据（6万级元素）的全量归约场景"
+  },
+  "title": "Reduction Amin Small 设计走查",
+  "summary": "中等规模1D归约（amin）优化：适中并行度（grid=8时最优2.21us），存在最优平衡点（过小导致单块负载过重、过大引入调度开销），适用于中等规模1D数据（6万级元素）的全量归约场景",
+  "sections": [
+   {
+    "heading": "任务特征",
+    "anchor": "item",
+    "gist": "- **数据尺寸**：(65536,)，中等规模1D数据"
+   },
+   {
+    "heading": "总结",
+    "anchor": "item",
+    "gist": "中等规模数据，网格数适当小时性能最佳。存在最优并行度平衡点：网格数过小导致单块负载过重，过大则引入过多调度开销。"
+   }
+  ],
+  "key_facts": [
+   "**数据尺寸**：(65536,)，中等规模1D数据"
+  ],
+  "implementation": {
+   "snippet": "```python\n## （AI core=40）\n## 1. grid=4<40 -> 2.47 us\ntriton.Config({'BLOCK_SIZE': 16384})\n\n## 2. grid=8<40 -> 2.21 us 最优\ntriton.Config({'BLOCK_SIZE': 8192})\n\n## 3. grid=32<40 -> 2.92 us\ntriton.Config({'BLOCK_SIZE': 2048})\n\n## 4. grid=40 -> 3.44 us\ntriton.Config({'BLOCK_SIZE': 1639})\n\n## 5. grid=128>40 -> 6.70 us\ntriton.Config({'BLOCK_SIZE': 512})\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/reduction_amin_small.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

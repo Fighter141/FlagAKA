@@ -1,0 +1,163 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.conv-vision.cannbot-doc.guides-operator-playbooks-convolution-convtranspose2d",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|conv-vision|guides-operator-playbooks-convolution-convtranspose2d|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "conv-vision",
+   "operators": [
+    "conv2d"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "conv-vision"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "data_movement-layout_transform",
+   "data_movement-memory_access",
+   "guides-operator-playbooks-convolution-convtranspose2d",
+   "implementation",
+   "implementation-memory_management",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton conv-vision reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): ConvTranspose2d 算子（2D 转置卷积） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): ConvTranspose2d 算子（2D 转置卷积） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别：convolutiontranspose2d　典型特征：weight (in_channels, out_channels, KH, KW)，输出放大。"
+  },
+  "title": "ConvTranspose2d 算子（2D 转置卷积） 实现手册",
+  "summary": "算子类别：convolutiontranspose2d　典型特征：weight (in_channels, out_channels, KH, KW)，输出放大。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 convolution_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§4 ConvTranspose2d 算子（2D 转置卷积）",
+    "anchor": "4-convtranspose2d-2d",
+    "gist": "**算子类别**：`convolution-transpose-2d`　**典型特征**：weight `(in_channels, out_channels, KH, KW)`，输出放大。 **性能基准**：50/50 pass，**当前最佳 geomean 0.8297x**（target 0.8x **达标**）。Phase 3 基线 0.7783x → Phase 4 连续块划分优化 0.8297x（+6.6%）。历史最佳 ~0.63x（2026-08 前，基线未做连续块划分）。"
+   },
+   {
+    "heading": "§4.1 Layer 1：特化约束（硬规则）",
+    "anchor": "4-1-layer-1",
+    "gist": "- **等价转换正确性**：ConvTranspose2d ≡ 输入按 stride·dilation 插零 → 按 `pad = K - 1 - P` 补零 → 与**空间翻转**权重做 stride-1 Conv2d。输出 `H_out = (H_in - 1)*S - 2*P + K`，`W_out = (W_in - 1)*S - 2*P + K`。 - **fan_in**（G1，**与标准 Conv 相反**）：`fan_in = out_channels * KH * KW`；weight shape"
+   },
+   {
+    "heading": "§4.2 Layer 2：三阶段流水线",
+    "anchor": "4-2-layer-2",
+    "gist": "1. **weight_prep_kernel**：device 上把 raw weight `(C_in, C_out, KH, KW)` → `(KH*KW*C_in_pad, C_out_pad)`，同时完成空间翻转 + channel padding。加 `@triton.autotune` 覆盖 `(BLOCK_C_IN, BLOCK_C_OUT)`，默认 configs 至少 `{16,32,64}×{16,32}`，`key=[\"C_in_pad\", \"C_out\", \"KH\", \"KW\"]`（此 k"
+   },
+   {
+    "heading": "§4.3 Layer 3：关键技巧片段",
+    "anchor": "4-3-layer-3",
+    "gist": "**weight_prep_kernel 行映射**（raw `(C_in,C_out,KH,KW)` → out `(KH*KW*C_in_pad, C_out_pad)`）： **UB transpose + NCHW store**（conv kernel 末尾，写入精确 `out_channels` 张量，C4d-STORE-NCHW-DIRECT）："
+   },
+   {
+    "heading": "§4.4 性能基准与经验教训",
+    "anchor": "4-4",
+    "gist": "- **当前最佳**：50/50 pass，geomean **0.8297x**（target 0.8x **达标**）。Phase 3 基线 0.7783x（已超旧 ~0.63x 天花板）→ Phase 4 连续块划分 0.8297x（+6.6%）。 - **历史改动链**：① `conv_im2col_kernel` 去 `@triton.autotune` → host 侧确定性 `BLOCK_C = min(pow2≤C_in_pad, 64)`（C4d-DETERMINISTIC-CONV-CONFIG"
+   },
+   {
+    "heading": "§4.3a Layer 3 补充技巧：连续块划分 + 最内层 ow_blk 解码（Phase 4 验证 +6.6%）",
+    "anchor": "4-3a-layer-3-ow-blk-phase-4-6-6",
+    "gist": "**问题**：交错划分 `for tid in range(pid, total, NUM_CORES)` 把\"相同 (n,co_blk,oh) 的相邻输出列 tile\"打散到不同核，`w_blk`（仅依赖 kh,kw,ci0,co_blk，与 ow 无关）跨 tile 的 L1 复用被破坏。 **解法**（G2 连续块划分 + 解码顺序）： - `ow_blk` 作为**最内层**解码维 + 连续块划分 → 一个核连续扫描相同 (n,co_blk,oh) 的相邻 ow_blk → `w_blk` 从 L1 命中复"
+   },
+   {
+    "heading": "§4.5 近期验证记录（2026-08-06）",
+    "anchor": "4-5-2026-08-06",
+    "gist": "- **任务**: `10_ConvTranspose2d` 50-case 多 shape 评测，架构 `ascend910B1`，target_speedup=0.8。 - **结果**: 50/50 verify pass，geomean **0.8297x** vs torch，平均实现延迟 0.0108 ms，框架延迟 0.0082 ms，**达到目标**（`target_reached=true`）。 - **Phase 3**（iter_0 一次通过）: 三阶段 device 流水线 + 全缓存 +"
+   }
+  ],
+  "key_facts": [
+   "**等价转换正确性**：ConvTranspose2d ≡ 输入按 stride·dilation 插零 → 按 `pad = K - 1 - P` 补零 → 与**空间翻转**权重做 stride-1 Conv2d。输出 `H_out = (H_in - 1)*S - 2*P + K`，`W_out = (W_in - 1)*S - 2*P + K`。",
+   "**fan_in**（G1，**与标准 Conv 相反**）：`fan_in = out_channels * KH * KW`；weight shape `(in_channels, out_channels, KH, KW)`。",
+   "**权重空间翻转必须在 Triton kernel 内**（按 `KH-1-kh`/`KW-1-kw` 读），**禁止** host 侧 `torch.flip`。",
+   "**host 侧禁止任何 torch 计算/布局操作**：对 weight 禁 `permute/flip/pad/reshape/contiguous`；对输出禁 `permute/reshape`（禁止为 NHWC→NCHW 转换做 host 侧布局操作）。NHWC workspace → NCHW 必须由 Triton kernel 在 device 侧完成。输出通道对齐由 C4d-EXACT-OUTPUT + C4d-STORE-NCHW-DIRECT 处理，**禁止** host 侧切片（见下）。",
+   "**NHWC workspace 连续对齐**：`x_nhwc` shape `(N, H_pad, W_pad, C_in_pad)`，`C_in_pad = ceil(C_in/16)*16`；`H_pad = H_out + KH - 1`，`W_pad = W_out + KW - 1`。",
+   "**weight 转换结果必须缓存**（G9/C5）：首次 forward 调 `weight_prep_kernel` 生成 `(KH*KW*C_in_pad, C_out_pad)` 并缓存；后续复用。**不缓存** geomean 从 ~0.60x 跌至 ~0.24x。",
+   "**C4d-NO-SELF-HELPERS-IN-FORWARD**：`forward()` 内**禁止**调用 `self.xxx(...)` 形式的 helper（`validate_triton_impl.py` 判为 Type3 退化）。workspace cache / weight cache 必须**内联**在 `forward()` 内，通过 `self._workspace_cache` / `self._weight_cache` dict 直接读写。",
+   "**C4d-WEIGHT-INIT-MODULE-LEVEL**：权重/偏置创建必须放在模块级 helper（如 `_create_weight_bias`）。**禁止实例化 `nn.ConvTranspose2d(...)` / `nn.Conv2d(...)` 来\"获取权重\"**——必须按 `reset_parameters()` 原理手工复刻（同 §1 G1 / 第 48 行）。**禁止**在 `ModelNew.__init__` / `forward()` 内调用 `nn.ConvTranspose2d`。"
+  ],
+  "implementation": {
+   "snippet": "```python\nkh_flip, kw_flip = KH - 1 - kh, KW - 1 - kw\nout_row = (kh * KW + kw) * C_in_pad + c_in\n# load raw block at (c_in, c_out) with spatial (kh_flip, kw_flip); store out at (out_row, c_out)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/convolution__convtranspose2d.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

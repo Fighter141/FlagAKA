@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.guides-operator-playbooks-histogram-small-bins",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|guides-operator-playbooks-histogram-small-bins|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-indexing",
+   "compute-reduction",
+   "guides-operator-playbooks-histogram-small-bins",
+   "implementation"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Histogram Small Bins 设计走查"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Histogram Small Bins 设计走查",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "小 bins 直方图 / 小输出表规约类算子的草图设计：per-core 局部表 + 二次归约，避免全局原子竞争，输入展平、fp32 索引、动态核数"
+  },
+  "title": "Histogram Small Bins 设计走查",
+  "summary": "小 bins 直方图 / 小输出表规约类算子的草图设计：per-core 局部表 + 二次归约，避免全局原子竞争，输入展平、fp32 索引、动态核数",
+  "sections": [
+   {
+    "heading": "任务特征",
+    "anchor": "item",
+    "gist": "- **操作类型**：每个输入元素通过标量映射落入一个小输出表（`bins <= 256` 或更小），例如 `torch.histc`、`torch.bincount`、`scatter_add` 的小输出场景。 - **写冲突**：多个元素可能映射到同一个输出位置，直接使用全局 `atomic_add` 会产生严重竞争。 - **输出表小**：局部表可以完整放进一个 program 的 UB / 寄存器空间。"
+   },
+   {
+    "heading": "默认架构：dual-kernel local + reduce",
+    "anchor": "dual-kernel-local-reduce",
+    "gist": "**必须在草图中标注**：`@llm_hint: dual_kernel_candidate`"
+   },
+   {
+    "heading": "Layer 1 约束（硬性规则）",
+    "anchor": "layer-1",
+    "gist": "1. **首版禁止全局原子 scatter-reduce** - 小输出表规约的首版实现不得使用单 kernel + 全局原子累加。 - 全局原子仅在经过验证的特定场景（如极低竞争、超大输出表）中作为 fallback，且必须在草图中明确说明原因。 2. **必须双核结构** - Kernel 1 负责生成 `partial[num_cores, bins]`。 - Kernel 2 负责按 `bins` 维度并行归约。 3. **必须输入展平** - 进入 kernel 前将输入 `reshape(-1)`，直方"
+   },
+   {
+    "heading": "与大规模索引直方图的区别",
+    "anchor": "item",
+    "gist": "| 场景 | 输出维度 | 推荐策略 | 参考文档 | | 小 bins 直方图（如 `histc`，bins<=256） | 小 | **per-core local table + reduce** | 本文档 | | 大规模索引直方图（如 MoE expert 计数，365 类） | 大 | 预排序 + 二分查找 | `index-histogram card` |"
+   },
+   {
+    "heading": "后续代码生成提示",
+    "anchor": "item",
+    "gist": "- 代码生成阶段可参考两种向量化实现思路： 1. **match-matrix**：构造 `[BLOCK_SIZE, BINS]` 布尔匹配矩阵，沿输入元素维度求和得到各 bin 计数。 2. **conditional increment**：对 block 内每个有效元素直接执行 `local_hist[bin_idx] += 1`。 - 优先尝试 match-matrix；若编译器将其标量降级或 UB 溢出，再切换到 conditional increment。 - 具体 API 调用、指针计算、mask 处"
+   }
+  ],
+  "key_facts": [
+   "**操作类型**：每个输入元素通过标量映射落入一个小输出表（`bins <= 256` 或更小），例如 `torch.histc`、`torch.bincount`、`scatter_add` 的小输出场景。",
+   "**写冲突**：多个元素可能映射到同一个输出位置，直接使用全局 `atomic_add` 会产生严重竞争。",
+   "**输出表小**：局部表可以完整放进一个 program 的 UB / 寄存器空间。",
+   "小输出表规约的首版实现不得使用单 kernel + 全局原子累加。",
+   "全局原子仅在经过验证的特定场景（如极低竞争、超大输出表）中作为 fallback，且必须在草图中明确说明原因。",
+   "Kernel 1 负责生成 `partial[num_cores, bins]`。",
+   "Kernel 2 负责按 `bins` 维度并行归约。",
+   "进入 kernel 前将输入 `reshape(-1)`，直方图语义对全量元素统计。"
+  ],
+  "implementation": {
+   "snippet": "```text\nKernel 1 (local): 每个 VectorCore 统计自己数据段的局部表 -> partial[num_cores, bins]\nKernel 2 (reduce): 每个 bin 一个 program，累加所有 core   -> hist[bins]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/histogram_small_bins.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

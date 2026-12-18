@@ -1,0 +1,178 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-hivm-transforms",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-hivm-transforms|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-hivm-transforms",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "implementation-synchronization",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 变换 Pass（推断、多缓冲、内存规划、同步注入与 Mix 分裂）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 变换 Pass（推断、多缓冲、内存规划、同步注入与 Mix 分裂）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM 方言 70+ 变换 Pass 分类清单：InferFuncCoreType/InferHIVMMemScope/InferHIVMDataLayout 推断链、MarkMultiBuffer+EnableMultiBuffer、PlanMemory、InjectSync/GraphSyncSolver/CrossCoreGSS 同步链、SplitMixKernel 与 CVPipelining、布局转换与 Stride 对齐。"
+  },
+  "title": "HIVM 变换 Pass（推断、多缓冲、内存规划、同步注入与 Mix 分裂）",
+  "summary": "HIVM 方言 70+ 变换 Pass 分类清单：InferFuncCoreType/InferHIVMMemScope/InferHIVMDataLayout 推断链、MarkMultiBuffer+EnableMultiBuffer、PlanMemory、InjectSync/GraphSyncSolver/CrossCoreGSS 同步链、SplitMixKernel 与 CVPipelining、布局转换与 Stride 对齐。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HIVM 阶段是硬件映射的核心：类型与内存推断、多缓冲、内存规划、同步注入、Mix kernel 分裂都在此完成。`last_pass.mlir` 中观察到的 `hivm.hir.*` 形态（地址空间标注、set_flag/wait_flag、多偏移 pointer_cast）均由本阶段 Pass 产生。方言操作语义见 overview，执行顺序见 pass_dependencies card。"
+   },
+   {
+    "heading": "类型推断与规范化",
+    "anchor": "item",
+    "gist": "| Pass | CLI 参数 | 说明 | | InferFuncCoreType | `hivm-infer-func-core-type` | 推断函数 Core 类型（CUBE/VECTOR/Mix），枚举见 overview | | ConvertToHIVMOp | `convert-to-hivm-op` | 其他方言操作 → HIVM 操作 | | NormalizeMatmul | `hivm-normalize-matmul` | 规范化矩阵乘操作"
+   },
+   {
+    "heading": "内存作用域与布局推断",
+    "anchor": "item",
+    "gist": "- **InferHIVMMemScope**（`hivm-infer-mem-scope`）：推断操作的内存作用域（GM/L1/UB/L0x 等地址空间）。 - **InferHIVMDataLayout**（`hivm-infer-data-layout`）：推断数据布局（ND/Fractal 等，布局背景见 data_layout）。 - **InferVFMode**（`hivm-infer-vf-mode`）：推断 VF 模式（SIMD/"
+   },
+   {
+    "heading": "多缓冲（标记 → 启用两段式）",
+    "anchor": "item",
+    "gist": "- **MarkMultiBuffer**（`hivm-mark-multi-buffer`）：标记 `hivm.multi_buffer` 属性，L0C 缓冲不标记。选项 `enable-auto`、`limit-auto-multi-buffer-only-for-local-buffer`、`limit-auto-multi-buffer-of-local-buffer`（no-limit/no-l0c）、`limit-mix-auto-multi-buffer-buffer`（only-cube/only-"
+   },
+   {
+    "heading": "内存规划",
+    "anchor": "item",
+    "gist": "- **PlanMemory**（`hivm-plan-memory`，ModuleOp）：规划内存分配。选项 `mem-plan-mode`（`local-mem-plan` = memref.alloc / `global-work-space-plan` = memref_ext.alloc_workspace）、`enable-global-workspace-reuse`、`enable-print-memory-allocated-size`、`restrict-inplace-as-isa`、`sim"
+   },
+   {
+    "heading": "同步注入",
+    "anchor": "item",
+    "gist": "| Pass | CLI 参数 | 说明 | | InjectSync | `hivm-inject-sync` | 启发式同步注入；`sync-mode`（normal/barrier-all）、`enable-unit-flag`、`assume-alive-loops` | | InjectBlockSync | `hivm-inject-block-sync` | 块级同步注入；`block-all-sync`、`assume-alive-loops` | | GraphSyncSolver | `hivm"
+   },
+   {
+    "heading": "算子分解与变换",
+    "anchor": "item",
+    "gist": "- **HIVMDecomposeOp**（`hivm-decompose-op`）：按硬件能力分解复合操作（如 f32→i8 分解为 f32→f16→i8）。 - **HIVMAggregatedDecomposeOp**（`hivm-aggregated-decompose-op`）：分解 AggregatedOpInterface 操作；`decompose-phase` 可取 `no-constraint`/`before-hivm-align`/`after-hivm-recognize-deinterl"
+   },
+   {
+    "heading": "Stride 对齐",
+    "anchor": "stride",
+    "gist": "MarkStrideAlign（`hivm-mark-stride-align`，标注 stride_align）→ EnableStrideAlign（`hivm-enable-stride-align`，按标记重分配 memref）；LiftLowestStride（`hivm-lift-lowest-stride`，提升最低步幅，如 `memref<16xf16, strided<[8]>>` → `memref<16x1xf32, strided<[8, 1]>>`，MacroOp 与 VArangeOp"
+   },
+   {
+    "heading": "Mix Kernel（Cube+Vector）",
+    "anchor": "mix-kernel-cube-vector",
+    "gist": "- **SplitMixKernel**（`hivm-split-mix-kernel`，ModuleOp）：把 Mix 设备函数分裂为 AICube / AIVector 两个函数并标记父模块为 Mix 模块，二者分别走 SIMD / SIMT 路径，共享 workspace 传数据（见 hivm_to_backend card）。 - 配套：MarkRealCoreType（`remove-core-type-attrs` 时变为清理 Pass）、SplitMixedIf"
+   },
+   {
+    "heading": "布局转换",
+    "anchor": "item",
+    "gist": "InsertConvertLayout（`hivm-insert-convert-layout`，为矩阵乘插入布局转换）→ PropagateConvertLayout（`allow-agnostic-ops` 允许布局无关操作传播 reshape）→ ConvertLayoutToTranspose（布局转换分解为转置）→ CombineOptimizedConvertLayout（折叠优化布局转换模式）。ND↔NZ 转换操作语义见 dma_nd2nz 与 [dma"
+   },
+   {
+    "heading": "外联与函数管理",
+    "anchor": "item",
+    "gist": "OutlineAllocInVF（外联 VF 中静态形状 memref.alloc）、OutlineCopyInVF（VF 参数时 hir.load → hir.copy）、InsertInferWorkSpaceSizeFunc、InsertInferVFModeFunc、BindWorkSpaceArg（hacc.workspace 参数绑定 AllocWorkspaceOp）、BindSyncBlockLockArg、SplitSimtModule（`split-simt-module`）。hacc 侧绑定机"
+   },
+   {
+    "heading": "其他变换",
+    "anchor": "item",
+    "gist": "InlineOTFBroadcast、InitEntryKernel（入口 kernel 开头插 set_mask_norm()）、InlineFixpipe/InlineFixpipeV2（fixpipe 见 dma_fixpipe）、TileBatchMMIntoLoop（batch 维 tiling 为循环）、LiftZeroRank、InsertLoadStoreForScalar、HIVMMapForallToBlocks（scf.forall → 块操"
+   }
+  ],
+  "key_facts": [
+   "**InferHIVMMemScope**（`hivm-infer-mem-scope`）：推断操作的内存作用域（GM/L1/UB/L0x 等地址空间）。",
+   "**InferHIVMDataLayout**（`hivm-infer-data-layout`）：推断数据布局（ND/Fractal 等，布局背景见 data_layout）。",
+   "**InferVFMode**（`hivm-infer-vf-mode`）：推断 VF 模式（SIMD/SIMT/MIX）。",
+   "**MarkMultiBuffer**（`hivm-mark-multi-buffer`）：标记 `hivm.multi_buffer` 属性，L0C 缓冲不标记。选项 `enable-auto`、`limit-auto-multi-buffer-only-for-local-buffer`、`limit-auto-multi-buffer-of-local-buffer`（no-limit/no-l0c）、`limit-mix-auto-multi-buffer-buffer`（only-cube/only-vector/no-limit）、`set-",
+   "**EnableMultiBuffer**（`hivm-enable-multi-buffer`）：按标记把单缓冲分配改为多缓冲分配。",
+   "**PlanMemory**（`hivm-plan-memory`，ModuleOp）：规划内存分配。选项 `mem-plan-mode`（`local-mem-plan` = memref.alloc / `global-work-space-plan` = memref_ext.alloc_workspace）、`enable-global-workspace-reuse`、`enable-print-memory-allocated-size`、`restrict-inplace-as-isa`、`simt-vf-dynamic-size`（SIM",
+   "配套：CloneTensorEmpty、CloneSCFIfYieldOperand（避免 PlanMemory 就地操作）、AllocExtraBuffer（见 extra_buffer）、ConstantizeBufferSize、SetBufferSize、AutoInferBufferSize、AlignAllocSize（对齐要求见 memory_alignment）、HIVMOptFuncOutput。",
+   "**HIVMDecomposeOp**（`hivm-decompose-op`）：按硬件能力分解复合操作（如 f32→i8 分解为 f32→f16→i8）。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/hivm_transforms.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

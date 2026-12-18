@@ -1,0 +1,147 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-tooling-mfu-profiling-guide",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-tooling-mfu-profiling-guide|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "guides-tooling-mfu-profiling-guide",
+   "optimization",
+   "performance-analysis"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MFU 采集指南（官方 operator_mfu 等价口径）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MFU 采集指南（官方 operator_mfu 等价口径）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MFU 采集的命令与口径：与官方 operator_mfu 等价，含 msprof 采集、性能摘要解析与标称/实测峰值口径差异。"
+  },
+  "title": "MFU 采集指南（官方 operator_mfu 等价口径）",
+  "summary": "MFU 采集的命令与口径：与官方 operator_mfu 等价，含 msprof 采集、性能摘要解析与标称/实测峰值口径差异。",
+  "sections": [
+   {
+    "heading": "MFU 是什么",
+    "anchor": "mfu",
+    "gist": "MFU（Model FLOPs Utilization）= 模型的**理论计算量**在芯片**峰值算力**下的利用率： - **分子 FLOPs**：模型完成该算子语义所必需的理论计算量，与实现无关； - **分母**：kernel 实际耗时 × 芯片 cube 峰值算力； - **MFU 越接近 100%**，说明实现越接近硬件极限。MFU 不随\"实现多算了多少冗余 FLOPs\"而虚高—— 冗余计算会同时拉长耗时，MFU 反而下降，因此它是比 PMU 占空比更真实的\"有效算力\"指标。"
+   },
+   {
+    "heading": "与 PMU 口径（aic_mac_fp16_ratio）的区别",
+    "anchor": "pmu-aic-mac-fp16-ratio",
+    "gist": "| | 官方口径 MFU（本 skill） | PMU 口径 mac_fp16_ratio（--compare 采集） | | 分子 | 理论 FLOPs（语义必需） | 实际执行的 MAC 数（含冗余计算、tile padding） | | 归一 | 全部 cube 核 × 标称峰值 | **活跃核** × **运行时频率**峰值 | | 小 shape | 正确反映核利用率不足 | 按活跃核归一导致**严重虚高**（实测可虚高 ~12×） | | 用途 | 跨算子/跨实现横向对比\"离极限多远\" | cube 阵"
+   },
+   {
+    "heading": "理论 FLOPs 统一口径（官方文档第 6 节）",
+    "anchor": "flops-6",
+    "gist": "只统计核心 GEMM 类计算，后处理一律不计： - **GEMM / MatMul**: `2 × M × K × N` - **Attention 类**: `2 × score_elems × q_dim + 2 × score_elems × value_dim` （仅 Q@K^T 与 P@V 两次 GEMM；softmax / mask / scale / transpose / gather **不计**） - **Conv**: `2 × Cout × Hout × Wout × Cin × KH ×"
+   },
+   {
+    "heading": "使用方式",
+    "anchor": "item",
+    "gist": "- 前置条件：算子目录下存在 `flops.py`（见下节）；不存在时只采集耗时并提示跳过 MFU。 - 默认行为：按理论 FLOPs 降序**自动选取 top-K 大 shape**（默认 K=3）——MFU 随规模饱和， 最大几个 shape 即代表峰值水平，且省去小 case 的采集时间。如需全量，显式 `--cases` 或 `--max-cases`。 - MFU 只对 AscendC 实现（asc 侧）计算；`--impl asc` 可省掉参考实现的采集时间。 - 芯片峰值自动推导（platform_c"
+   },
+   {
+    "heading": "flops.py 编写约定",
+    "anchor": "flops-py",
+    "gist": "在算子输出目录放 `flops.py`，暴露一个函数： 示例（MatMul）： 示例（FlashAttention 类，q/k/v 形状可得时）： 注意： - 分子必须是**语义必需**的计算量，不要把实现里的冗余（如 split-P 双份 GEMM）算进去； - 稀疏/变长算子按 case 实际选中元素数计算（如 SFA: 选中 KV 行数 × Q 行数）； - shape 维度数随 case 泛化时，用 `prod(shape[:-k])` 之类的写法保持通用。"
+   },
+   {
+    "heading": "参考：经验水位",
+    "anchor": "item",
+    "gist": "- 大 shape GEMM/Attention 类优化良好的 kernel：MFU 40%~60%+（910B 实测 CANN SFA 大 shape ≈ 40%）； - 小 shape（行数少、核铺不满）：MFU 个位数很正常，此时应关注核切分策略而非 cube 流水； - 官方口径 MFU 与 PMU 占空比的差距揭示冗余计算量（实际执行 FLOPs / 理论 FLOPs）。"
+   }
+  ],
+  "key_facts": [
+   "**分子 FLOPs**：模型完成该算子语义所必需的理论计算量，与实现无关；",
+   "**分母**：kernel 实际耗时 × 芯片 cube 峰值算力；",
+   "**MFU 越接近 100%**，说明实现越接近硬件极限。MFU 不随\"实现多算了多少冗余 FLOPs\"而虚高——",
+   "**GEMM / MatMul**: `2 × M × K × N`",
+   "**Attention 类**: `2 × score_elems × q_dim + 2 × score_elems × value_dim`",
+   "**Conv**: `2 × Cout × Hout × Wout × Cin × KH × KW × batch`（按 im2col 等价 GEMM）",
+   "Elementwise / Norm 等 memory-bound 算子：MFU 意义不大（分子太小），不建议采集，",
+   "前置条件：算子目录下存在 `flops.py`（见下节）；不存在时只采集耗时并提示跳过 MFU。"
+  ],
+  "implementation": {
+   "snippet": "```python\ndef flops(case: dict) -> float:\n    \"\"\"返回该 case 的理论 FLOPs。case 为 jsonl/json 中的一行，\n    含 inputs 列表：tensor 项有 name/shape/dtype，标量项有 name/value。\"\"\"\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/tooling/mfu_profiling_guide.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

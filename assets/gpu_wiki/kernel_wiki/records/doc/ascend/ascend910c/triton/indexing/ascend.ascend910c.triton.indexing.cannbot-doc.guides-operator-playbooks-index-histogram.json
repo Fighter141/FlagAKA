@@ -1,0 +1,149 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.guides-operator-playbooks-index-histogram",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-operator-playbooks-index-histogram|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-indexing",
+   "guides-operator-playbooks-index-histogram",
+   "implementation"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Index Histogram 设计走查"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Index Histogram 设计走查",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "直方图统计（histogram）优化：预排序+二分查找降低算法复杂度（O(n×m)→O(n log n + m log n)，性能提升19倍），转换为float32调用Vec Core硬件加速排序，适用于大规模统计类操作（50万+元素）"
+  },
+  "title": "Index Histogram 设计走查",
+  "summary": "直方图统计（histogram）优化：预排序+二分查找降低算法复杂度（O(n×m)→O(n log n + m log n)，性能提升19倍），转换为float32调用Vec Core硬件加速排序，适用于大规模统计类操作（50万+元素）",
+  "sections": [
+   {
+    "heading": "任务特征",
+    "anchor": "item",
+    "gist": "- **操作类型**：直方图统计，统计每个专家ID出现的次数 - **数据尺寸**：输入索引(65536, 8)，专家数量365 - **特点**：需要优化算法复杂度，从O(n×m)降至O(n log n + m log n)"
+   },
+   {
+    "heading": "错误：简单方式：遍历统计 O(n×m)",
+    "anchor": "o-n-m",
+    "gist": "**问题**：复杂度O(n×m) = 524288 × 365 ≈ 1.9亿次操作"
+   },
+   {
+    "heading": "正确：优化方式：预排序+二分查找 O(n log n + m log n)",
+    "anchor": "o-n-log-n-m-log-n",
+    "gist": "**性能对比**： - 遍历统计：1.9亿次操作 - 预排序+二分查找：约1000万次操作 - **性能提升：约19倍**"
+   },
+   {
+    "heading": "错误：简单方式：直接使用 int32",
+    "anchor": "int32",
+    "gist": "**问题**：可能回退到AI CPU排序，性能较差"
+   },
+   {
+    "heading": "优化内容",
+    "anchor": "item",
+    "gist": "- Ascend芯片包含AI Core、Vec Core、AI CPU - Vec Core对float32类型的排序操作有专门优化，支持SIMD并行 - int32排序可能回退到AI CPU，性能较差 - 索引值范围远小于float32精度范围（2^23），转换不会损失精度"
+   },
+   {
+    "heading": "总结",
+    "anchor": "item",
+    "gist": "1. **[算法优化]** 对于统计类操作，应优先考虑预排序+二分查找，将O(n×m)复杂度降至O(n log n + m log n) 2. **[底层接口优化]** 在Ascend平台上，对于大规模排序，应使用float32类型调用Vec Core硬件加速 3. 365个专家的二分查找可以并行执行，每个线程块独立处理一个专家"
+   }
+  ],
+  "key_facts": [
+   "**操作类型**：直方图统计，统计每个专家ID出现的次数",
+   "**数据尺寸**：输入索引(65536, 8)，专家数量365",
+   "**特点**：需要优化算法复杂度，从O(n×m)降至O(n log n + m log n)",
+   "遍历统计：1.9亿次操作",
+   "预排序+二分查找：约1000万次操作",
+   "**性能提升：约19倍**",
+   "Ascend芯片包含AI Core、Vec Core、AI CPU",
+   "Vec Core对float32类型的排序操作有专门优化，支持SIMD并行"
+  ],
+  "implementation": {
+   "snippet": "```python\ncount = 0\nfor i in range(total_elements):  # 524288次迭代\n    val = tl.load(indices_ptr + i)\n    if val == expert_idx:\n        count += 1\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/index_histogram.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

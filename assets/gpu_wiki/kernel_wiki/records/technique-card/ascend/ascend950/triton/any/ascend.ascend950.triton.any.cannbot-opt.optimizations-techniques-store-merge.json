@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-store-merge",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-store-merge|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-data_copy",
+   "data_movement-memory_access",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-techniques-store-merge"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Store 合并优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "多条同基地址、偏移连续的 tl.store 合并为一次连续写入，减少 MTE3 搬运次数与启动开销。"
+  },
+  "technique": "Store 合并优化",
+  "what": "多条同基地址、偏移连续的 tl.store 合并为一次连续写入，减少 MTE3 搬运次数与启动开销。 — kernel 中存在多次 `tl.store` 对**相同基地址、不同偏移**的存储，且： - 各 store 共享同一个 `base_ptr` - 各 offset 合并后构成一整块**连续**地址（不能有间隔） - 各 data tensor 可通过 `tl.where` 等方式整合为一个大 tensor",
+  "when": "kernel 中存在多次 `tl.store` 对**相同基地址、不同偏移**的存储，且： - 各 store 共享同一个 `base_ptr` - 各 offset 合并后构成一整块**连续**地址（不能有间隔） - 各 data tensor 可通过 `tl.where` 等方式整合为一个大 tensor",
+  "caveats": [
+   "各 store 共享同一个 `base_ptr`",
+   "各 offset 合并后构成一整块**连续**地址（不能有间隔）",
+   "各 data tensor 可通过 `tl.where` 等方式整合为一个大 tensor"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nps1_idx_0 = pid * 3\nps1_idx_1 = ps1_idx_0 + 1\nps1_idx_2 = ps1_idx_0 + 2\n\ntl.store(problem_sizes1_ptr + ps1_idx_0, data0, mask=ps1_idx_0 < num_experts * 3)\ntl.store(problem_sizes1_ptr + ps1_idx_1, data1, mask=ps1_idx_1 < num_experts * 3)\ntl.store(problem_sizes1_ptr + ps1_idx_2, data2, mask=ps1_idx_2 < num_experts * 3)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/store_merge.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

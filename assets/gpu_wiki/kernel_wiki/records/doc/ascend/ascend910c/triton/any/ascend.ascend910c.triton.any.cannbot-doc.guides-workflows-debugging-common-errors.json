@@ -1,0 +1,135 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-debugging-common-errors",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-debugging-common-errors|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "debugging",
+   "guides-workflows-debugging-common-errors",
+   "implementation-debugging",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 常见编译/运行错误速查（报错-原因-修复）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 常见编译/运行错误速查（报错-原因-修复）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "17 类高频错误的报错信息、原因与修复代码三元组，含 UB 溢出、coreDim 超限、类型不支持、对齐、advance、stride 转置、精度异常、scalar 退化、死锁等，附 910_95 平台差异。"
+  },
+  "title": "常见编译/运行错误速查（报错-原因-修复）",
+  "summary": "17 类高频错误的报错信息、原因与修复代码三元组，含 UB 溢出、coreDim 超限、类型不支持、对齐、advance、stride 转置、精度异常、scalar 退化、死锁等，附 910_95 平台差异。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "触发场景：`MLIRCompilationError`、`ub overflow`、`coreDim > UINT16_MAX`、`illegal memory access`/`misaligned address`、`deadlock detected`/`barrier timeout`、精度差异过大、超时或性能远低于预期。"
+   },
+   {
+    "heading": "定位方法",
+    "anchor": "item",
+    "gist": "**编译错误定阶段**：`TRITON_DEBUG=1 TRITON_DISABLE_CACHE=1` 后查 `~/.triton/dump/`：无 ttir → Python→TTIR 失败；有 ttir 无 ttadapter → TTIR→TTAdapter 失败；有 ttadapter → `MLIR_ENABLE_DUMP=1` 定位失败 Pass，或 `bishengir-compile kernel.ttadapter.mlir --target=Ascend910B3 --enable-auto-m"
+   },
+   {
+    "heading": "错误三元组",
+    "anchor": "item",
+    "gist": "**E1 UB 溢出**：`ub overflow, requires xxx bits while 1572864 bits available!`。原因：单核数据量超 UB。修复：减 BLOCK_SIZE；核内 Tiling（`BLOCK_SIZE_SUB` for 循环）；`triton.Config({..., 'multibuffer': False})`；`ENABLE_PRINT_UB_BITS=1` 查占用。int8 约占 2 倍片上空间，可改 int32。 **E2 coreDim 超限**：`c"
+   },
+   {
+    "heading": "环境变量组合速查",
+    "anchor": "item",
+    "gist": "编译排查：`TRITON_DEBUG=1 + MLIR_ENABLE_DUMP=1 + TRITON_DISABLE_CACHE=1`；精度：`TRITON_INTERPRET=1 + TRITON_DISABLE_CACHE=1`；UB：`ENABLE_PRINT_UB_BITS=1`；coreDim：`TRITON_ALL_BLOCKS_PARALLEL=1`；深度：加 `TRITON_ENABLE_LLVM_DEBUG=1 + LLVM_DEBUG_ONLY=\"isel\"`；编译加速：`TRITON_ASCE"
+   },
+   {
+    "heading": "910_95 平台差异",
+    "anchor": "910-95",
+    "gist": "| 项 | A2/A3 | 910_95 | | UB | 192KB（db 96KB×2） | 256KB（db 128KB×2） | | multibuffer 默认 | 开启 | 关闭 | | L0C→UB 直通 | 不支持 | 支持（FixPipe，改变同步 Pipe 组合） | | fp8 | 不支持 | 支持（动态范围小，计算仍走 fp32） | | SIMT | 不支持 | 支持（减少分支发散影响） | | 跨核同步 | FFTS | Reg-based SetFlag/WaitFlag（更轻量，Tr"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/debugging_common_errors.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

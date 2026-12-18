@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-transformer-inference-rotary",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-transformer-inference-rotary|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "rotarymul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compilation",
+   "compute-quantization",
+   "data_movement-memory_access",
+   "guides-operator-playbooks-transformer-inference-rotary",
+   "implementation",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): RotaryMul 算子（rotarymul） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): RotaryMul 算子（rotarymul） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: rotarymul（RoPE 旋转位置编码乘法）。"
+  },
+  "title": "RotaryMul 算子（rotarymul） 实现手册",
+  "summary": "算子类别: rotarymul（RoPE 旋转位置编码乘法）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 transformer_inference_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 RotaryMul 算子（rotarymul）",
+    "anchor": "2-rotarymul-rotarymul",
+    "gist": "**算子类别**: `rotarymul`（RoPE 旋转位置编码乘法） **典型特征**: 4D 张量 `[B, H, S, D]`，支持 `half` / `interleave` 两种模式，支持 fp16/bf16/fp32，r1/r2 支持 broadcast **性能基准**: 几何平均加速比 **1.02x** vs torch（50 cases 全通过）"
+   },
+   {
+    "heading": "L1.1 禁止 flat-1D 索引分解",
+    "anchor": "l1-1-flat-1d",
+    "gist": "- **禁止**在 kernel 内将一维 flat index 通过 `%` 和 `//` 运算反向分解为 `(b, h, s, d)` 多维坐标。 - **Why:** Ascend 编译器会将这些 per-element 的地址计算标量化，生成大量 `scf.for` step-1 循环和 `memref<1xf16>` 标量 load/store，导致 HIVM intrinsics 利用率极低（实测仅 19.8%）。 - **How to apply:** 每个 program 直接处理一个完整的 `(b"
+   },
+   {
+    "heading": "L1.2 必须显式处理 broadcast stride",
+    "anchor": "l1-2-broadcast-stride",
+    "gist": "- **必须**在 Host 侧计算 r1/r2 的 broadcast stride：若某维 shape 为 1 且 input 对应维 >1，则该维 stride 设为 0。 - **Why:** RotaryMul 的 r1/r2 常见 broadcast 模式（如 `[B,1,S,D]` 对 `[B,H,S,D]`），若直接传 `t.stride()` 会导致 kernel 内地址计算错误。 - **How to apply:**"
+   },
+   {
+    "heading": "L1.3 禁止在 kernel 内做 dtype 分支判断",
+    "anchor": "l1-3-kernel-dtype",
+    "gist": "- **禁止**在 `@triton.jit` kernel 内通过 `if dtype == torch.float16` 这类运行时分支判断数据类型。 - **Why:** Triton kernel 内无法直接访问 PyTorch dtype 对象；应通过 `tl.constexpr` 布尔标志（如 `IS_FP16`, `IS_BF16`）在编译期确定分支。 - **How to apply:** Host 侧计算 `IS_FP16 = (dtype == torch.float16)` 等标志，作为 `t"
+   },
+   {
+    "heading": "L1.4 fp16/bf16 必须在 kernel 内升精度到 fp32 计算",
+    "anchor": "l1-4-fp16-bf16-kernel-fp32",
+    "gist": "（见 §1 T2）"
+   },
+   {
+    "heading": "L1.5 禁止 Adaptive TILE_S（编译期动态 tile 大小）",
+    "anchor": "l1-5-adaptive-tile-s-tile",
+    "gist": "- **禁止**在 Host 侧根据 S/D 大小选择不同的 `TILE_S`（如 `TILE_S = 32 if S >= 512 and D <= 64 else 16`）。 - **Why:** `TILE_S` 作为 `tl.constexpr`，若在不同 shape 间变化会导致 kernel 被重新编译；更大的问题是过大的 2D tile（如 32x32）在 Ascend 上会被编译器标量化，造成灾难性性能退化（实测 65x slowdown）。 - **How to apply:** 固定 `TILE"
+   },
+   {
+    "heading": "L1.6 必须添加 `tl.assume` 编译器提示",
+    "anchor": "l1-6-tl-assume",
+    "gist": "- **必须**对 stride 和 shape 添加 `tl.assume` 提示，尤其是 `stride_d == 1`、`half_d >= 16`、`TILE_S > 0` 等。 - **Why:** 帮助 Ascend 编译器生成 vector load/store 而非标量循环。 - **How to apply:** 在 kernel 入口放置 `tl.assume(stride_in_d == 1)` 等。"
+   },
+   {
+    "heading": "L2.2 Kernel 内多核并行骨架（Uniform Grid Splitting）",
+    "anchor": "l2-2-kernel-uniform-grid-splitting",
+    "gist": "**核心思想**：将 `num_blocks = B * H * num_s_tiles` 均匀分配到 `num_cores` 个 vector core 上，避免 naive `ceil(num_blocks / num_cores)` 导致的 idle core。"
+   },
+   {
+    "heading": "L2.3 2D Tiling 向量加载模式",
+    "anchor": "l2-3-2d-tiling",
+    "gist": "**模式**：每个 block 处理 `TILE_S` 个连续 S 位置 × `MAX_HALF_D` 个连续 D 位置。"
+   },
+   {
+    "heading": "L2.4 half vs interleave 模式处理",
+    "anchor": "l2-4-half-vs-interleave",
+    "gist": "- **half 模式**：将 D 维从中间切分，`[..., :half_d]` 和 `[..., half_d:]` 分别与 r1/r2 的对应半区做旋转乘法。 - **interleave 模式**：将 D 维按奇偶分离，`[..., 0::2]` 和 `[..., 1::2]` 分别做旋转乘法。 - **统一公式**： - half: `out1 = x1 * r1_1 - x2 * r2_1`, `out2 = x2 * r1_2 + x1 * r2_2` - interleave: `out_even"
+   },
+   {
+    "heading": "L3.1 从 flat-1D 到 per-position vectorization",
+    "anchor": "l3-1-flat-1d-per-position-vectorization",
+    "gist": "**问题**：初始实现使用 `BLOCK_SIZE=1024` 的 flat-1D 循环，每个 thread 处理一个 flat index，通过 `%` 和 `//` 分解坐标，导致标量退化。 **解决**：改为每个 program 处理一个 `(b, h, s)` 位置，D 维用 `tl.arange(0, MAX_HALF_D)` 向量化。关键变化： - 去掉 `BLOCK_SIZE`，改为 `MAX_HALF_D = D // 2` 作为 `tl.constexpr` - 去掉 `mask = offset"
+   }
+  ],
+  "key_facts": [
+   "**禁止**在 kernel 内将一维 flat index 通过 `%` 和 `//` 运算反向分解为 `(b, h, s, d)` 多维坐标。",
+   "**Why:** Ascend 编译器会将这些 per-element 的地址计算标量化，生成大量 `scf.for` step-1 循环和 `memref<1xf16>` 标量 load/store，导致 HIVM intrinsics 利用率极低（实测仅 19.8%）。",
+   "**How to apply:** 每个 program 直接处理一个完整的 `(b, h, s)` 位置，使用 `tl.arange` 做 contiguous vector load/store。",
+   "**必须**在 Host 侧计算 r1/r2 的 broadcast stride：若某维 shape 为 1 且 input 对应维 >1，则该维 stride 设为 0。",
+   "**Why:** RotaryMul 的 r1/r2 常见 broadcast 模式（如 `[B,1,S,D]` 对 `[B,H,S,D]`），若直接传 `t.stride()` 会导致 kernel 内地址计算错误。",
+   "**How to apply:**",
+   "**禁止**在 `@triton.jit` kernel 内通过 `if dtype == torch.float16` 这类运行时分支判断数据类型。",
+   "**Why:** Triton kernel 内无法直接访问 PyTorch dtype 对象；应通过 `tl.constexpr` 布尔标志（如 `IS_FP16`, `IS_BF16`）在编译期确定分支。"
+  ],
+  "implementation": {
+   "snippet": "```python\ndef _bc_stride(t, input_shape):\n      return tuple(0 if t.shape[i] == 1 and input_shape[i] > 1 else t.stride(i) for i in range(4))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/transformer_inference__rotarymul.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

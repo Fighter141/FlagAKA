@@ -1,0 +1,151 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-hivm-dma-nd2nz",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-hivm-dma-nd2nz|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-dma-nd2nz",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM DMA ND2NZ（hivm.hir.nd2nz）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM DMA ND2NZ（hivm.hir.nd2nz）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.nd2nz 操作语义：GM→L1 的 MTE2 搬运并随路做 ND→NZ（Fractal）布局转换，是 Cube 矩阵乘数据通路的入口；dst_continuous/init_out_buffer/pad_value 属性与验证约束。"
+  },
+  "title": "HIVM DMA ND2NZ（hivm.hir.nd2nz）",
+  "summary": "hivm.hir.nd2nz 操作语义：GM→L1 的 MTE2 搬运并随路做 ND→NZ（Fractal）布局转换，是 Cube 矩阵乘数据通路的入口；dst_continuous/init_out_buffer/pad_value 属性与验证约束。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`hivm.hir.nd2nz` 把数据从 GM 搬运到 L1，同时执行 ND（Normal Data，行优先连续）到 NZ（Fractal/Z 型分形）的布局转换，走 MTE2 Pipeline，属 Cube 核心类型（`CubeCoreTypeTrait`）。Cube 核心的矩阵乘（`hir.mmadL1`，见 macro_mmad_l1 card）要求输入以 NZ 格式存于 L1，因此 nd2nz 是矩阵数据进入 Cube 流水线的必经之路，由编译器自动插入，无直接 Pyt"
+   },
+   {
+    "heading": "操作数与属性",
+    "anchor": "item",
+    "gist": "| 参数 | 类型 | 必选 | 说明 | | `src` | AnyShaped | 是 | 源缓冲区，通常 GM 地址空间 | | `dst` | AnyShaped | 是 | 目标缓冲区，通常 L1（cbuf）地址空间 | | `dst_continuous` | UnitAttr | 否 | 目标数据连续存储标志；**设置后 op 才能转换为优化的库函数调用** | | `init_out_buffer` | BoolAttr | 否 | 搬运前初始化输出缓冲区（默认 false）；为 true 时 `p"
+   },
+   {
+    "heading": "ND 与 NZ 布局",
+    "anchor": "nd-nz",
+    "gist": "布局规则的硬件背景见 data_layout。"
+   },
+   {
+    "heading": "验证器约束",
+    "anchor": "item",
+    "gist": "1. src 与 dst 元素类型必须一致。 2. `init_out_buffer = true` 时 `pad_value` 必须提供。 3. Pipeline 固定 MTE2；Core Type 固定 CUBE（转换产物仅供 Cube 的 MMAD 消费）。"
+   },
+   {
+    "heading": "典型流水线位置",
+    "anchor": "item",
+    "gist": "库函数命名随下游调整：下游为 `MmadL1Op` 且本 op 提供 per-channel bias 时，函数名追加 `_forbias` 后缀。"
+   },
+   {
+    "heading": "选型要点",
+    "anchor": "item",
+    "gist": "- 数据给 Cube 做矩阵乘 → `hir.nd2nz`；数据给 Vector 核心 → hir.load（GM→UB，无布局转换）。 - 逆操作（L1→GM、NZ→ND）见 dma_nz2nd card；从 L0C 做 NZ→ND 见 dma_fixpipe card。 - IR 中见到缺 `dst_continuous` 的 nd2nz 意味着无法走优化库函数路径，是潜在的搬运性能信号。 相关：[dma_nz2nd card"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMDMAOps.td#L328-L368](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMDMAOps.td#L328-L368) - [HIVMDMAOps.cpp#L660"
+   }
+  ],
+  "key_facts": [
+   "数据给 Cube 做矩阵乘 → `hir.nd2nz`；数据给 Vector 核心 → hir.load（GM→UB，无布局转换）。",
+   "逆操作（L1→GM、NZ→ND）见 dma_nz2nd card；从 L0C 做 NZ→ND 见 dma_fixpipe card。",
+   "IR 中见到缺 `dst_continuous` 的 nd2nz 意味着无法走优化库函数路径，是潜在的搬运性能信号。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\nhivm.hir.nd2nz ins(%src : memref<256x128xf16, strided<[2048, 1], offset: 0>>)\n               outs(%dst : memref<256x128xf16>)\n\nhivm.hir.nd2nz {dst_continuous}\n               ins(%src : memref<?x?x?x?xf32, # hivm.address_space<gm>>)\n               outs(%dst : memref<8x16x16x8xf32, # hivm.address_space<cbuf>>)\n               init_out_buffer = true pad_value = %cst : f32\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_nd2nz.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

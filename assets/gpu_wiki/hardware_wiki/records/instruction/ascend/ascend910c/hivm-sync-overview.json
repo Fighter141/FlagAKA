@@ -1,0 +1,40 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-sync-overview",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.sync-overview",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "┌ 跨核同步 (Block Sync) ── sync_block / sync_block_set / sync_block_wait\n│                          create_sync_block_lock / sync_block_lock / unlock\n├ 管道同步 (Pipe Sync) ─── set_flag / wait_flag / pipe_barrier\n└ UnitFlag 同步 ───────── unit_flag_cond / unit_flag_mode（嵌入宏操作）"
+  ],
+  "semantics": "HIVM 三层同步体系：管道同步（set_flag/wait_flag/pipe_barrier，Event ID 机制）、跨核同步（sync_block 系，FFTS 机制）、UnitFlag 条件同步，以及 InjectSync / GraphSyncSolver 自动同步注入。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 同步体系总览（Pipe Sync / Block Sync / UnitFlag）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/sync_overview"
+   }
+  ]
+ }
+}

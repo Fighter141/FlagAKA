@@ -1,0 +1,134 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hacc-kernel-args",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hacc-kernel-args|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hacc-kernel-args",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HACC Kernel 参数类型（hacc.arg_type 与参数 marshaling 规则）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HACC Kernel 参数类型（hacc.arg_type 与参数 marshaling 规则）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "KernelArgType 12 类参数语义（input/output/workspace/sync_block_lock/tiling_key/tiling_data/tiling_struct 等）、out-param 输出传递约定、workspace 与同步锁的 Host 端推断机制及 tiling 参数打包。"
+  },
+  "title": "HACC Kernel 参数类型（hacc.arg_type 与参数 marshaling 规则）",
+  "summary": "KernelArgType 12 类参数语义（input/output/workspace/sync_block_lock/tiling_key/tiling_data/tiling_struct 等）、out-param 输出传递约定、workspace 与同步锁的 Host 端推断机制及 tiling 参数打包。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`hacc.arg_type` 附加在 Device 函数的每个参数上，声明该参数在 Kernel 启动时的语义角色。运行时按此 marshaling 参数，Host 端辅助函数据此计算衍生值（workspace 大小、锁数量等）。"
+   },
+   {
+    "heading": "KernelArgType 完整列表",
+    "anchor": "kernelargtype",
+    "gist": "| 枚举值 | 整数 | 助记符 | 说明 | | `kFFTSBaseAddr` | 0 | `ffts_base_address` | FFTS（Fast Function Task Schedule）基地址，Host 预配置执行参数以降低启动延迟 | | `kInput` | 1 | `input` | 只读输入数据 | | `kOutput` | 2 | `output` | 只写输出数据 | | `kInputAndOutput` | 3 | `input_and_output` | 读写数据（原地操作）"
+   },
+   {
+    "heading": "Marshaling 规则要点",
+    "anchor": "marshaling",
+    "gist": "1. **out-param 输出约定**：NPU Kernel 的输出不作为返回值，而是作为输入参数传入（`kOutput`），`hacc.output_idx` 标记哪个参数对应哪个输出值（见 function_management card）。 2. **workspace**：大小由 Host 端 `hacc.infer_workspace_shape_function` 计算；生命周期管理见 [workspace_management](../memory_"
+   },
+   {
+    "heading": "MLIR 示例",
+    "anchor": "mlir",
+    "gist": "C++ 侧用接口判定参数角色： 相关：host_device_binding card、function_management card、sync_block_sync"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HACCAttrs.td#L77-L104](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HACC/IR/HACCAttrs.td#L77-L104)"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\nfunc.func @device_kernel(\n  %input: memref<?x?xf16> {hacc.arg_type = # hacc.arg_type<input>},\n  %output: memref<?x?xf16> {hacc.arg_type = # hacc.arg_type<output>},\n  %workspace: memref<?xi8> {hacc.arg_type = # hacc.arg_type<workspace>},\n  %lock: memref<1xi64> {hacc.arg_type = # hacc.arg_type<sync_block_lock>},\n  %tiling_key: i64 {hacc.arg_type = # hacc.arg_type<tiling_key>},\n  %tiling_data: i64 {hacc.arg_type = # hacc.arg_type<tiling_data>}\n) attributes {hacc.function_kind = # hacc.function_kind<DEVICE>} {\n  return\n}\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hacc/kernel_args.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

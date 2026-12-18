@@ -1,0 +1,44 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend950.arch-feature.dav3510-simt-simd-dual-execution",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend950",
+  "product": null,
+  "feature": "dav3510-simt-simd-dual-execution",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "arch35"
+   ],
+   "products": [
+    "ascend950",
+    "ascend950dt"
+   ]
+  }
+ },
+ "facts": {
+  "what": "Ascend 950 (DAV_3510 / arch35) is the first Ascend architecture supporting both SIMT (warp size 32, up to 2048 threads/AIV, 4 warp schedulers/AIV, 4x128B width, WarpShflSync/ThreadBarrier) and SIMD (2x256B out-of-order multi-issue) execution modes.",
+  "why_it_matters": "Enables thread-level cooperative scatter-add and warp-shuffle kernels on Atlas A5 while preserving SIMD vector/Cube execution, whereas SIMT intrinsics fail to compile on Atlas A2/A3 (c220).",
+  "parameters": {
+   "warp_size": 32,
+   "max_threads_per_aiv": 2048,
+   "warp_schedulers_per_aiv": 4,
+   "simt_width_bytes": 512,
+   "simd_width_bytes": 512
+  },
+  "related_instructions": []
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "dav3510-simt-simd-dual-execution",
+    "kind": "third-party-analysis",
+    "ref": "cannbot-knowledge/common/platforms/concepts/target_ascend950pr"
+   }
+  ]
+ }
+}

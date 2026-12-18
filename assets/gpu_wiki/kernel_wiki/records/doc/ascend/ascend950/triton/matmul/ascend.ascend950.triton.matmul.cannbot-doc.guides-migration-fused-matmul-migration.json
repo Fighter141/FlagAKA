@@ -1,0 +1,173 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.matmul.cannbot-doc.guides-migration-fused-matmul-migration",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|matmul|guides-migration-fused-matmul-migration|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "guides-migration-fused-matmul-migration",
+   "migration",
+   "programming_model-execution_unit-cube",
+   "quality-compatibility-version_migration",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Fused Matmul GPU→NPU 迁移对照"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Fused Matmul GPU→NPU 迁移对照",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Fused Matmul（fwd/bwd_b/bwd_x/bwd_w 四 kernel）从 GPU Triton 迁移到 Ascend NPU 的 10 个 Diff 点：bias 融合进 Cube 流水线、指针基地址+偏移、SPLIT_K 简化与编译参数选择。"
+  },
+  "title": "Fused Matmul GPU→NPU 迁移对照",
+  "summary": "Fused Matmul（fwd/bwd_b/bwd_x/bwd_w 四 kernel）从 GPU Triton 迁移到 Ascend NPU 的 10 个 Diff 点：bias 融合进 Cube 流水线、指针基地址+偏移、SPLIT_K 简化与编译参数选择。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "基于 `fused_matmul.py`（GPU）与 `fused_matmul_npu_v3.py`（NPU）逐行对比。适用：GEMM+Bias/Activation 融合类算子（含 fwd/bwd_b/bwd_x/bwd_w 多 kernel）迁移。"
+   },
+   {
+    "heading": "Diff 1：Autotune 配置（移除 num_stages/num_warps，收窄 BLOCK）",
+    "anchor": "diff-1-autotune-num-stages-num-warps-blo",
+    "gist": "NPU 上 `num_stages`/`num_warps` 无意义应移除（源 NPU 版本保留属遗留代码）。BLOCK 候选值收窄：BM/BN/BK 优先 128（Cube 高效分块），BK 由 `[32, 64]` 收窄为 `[128]`。**避坑**：源 NPU 版 bwd_w 出现 `BM in [86, 128]`——86 非 2 的幂次，NPU 上有对齐风险，应只用 2 的幂次值。"
+   },
+   {
+    "heading": "Diff 2：Bias 融合（提前加载 + 显式广播，性能收益关键）",
+    "anchor": "diff-2-bias",
+    "gist": "NPU 为 CV 分离架构。bias 在 matmul 循环后加载并隐式广播时，编译器无法将其识别进 Cube 流水线，bias 累加落到 Vector 核，产生 Cube->UB 搬运和 CV 同步开销。 **收益**：bias 累加进入 Cube 流水线内完成，消除跨核搬运与 CV 同步。"
+   },
+   {
+    "heading": "Diff 3：指针计算（基地址+偏移，避免 +=）",
+    "anchor": "diff-3",
+    "gist": "GPU 循环内 `x_ptrs += BLOCK_SIZE_K` 推进指针，NPU 编译器上会形成长指针依赖链、不利指令调度。改为循环外算基地址、循环内重算： 迁移模板：`ptrs_base = base_ptr + (row_offs[:, None] * stride + col_offs[None, :])`，循环内 `cur_ptrs = ptrs_base + k * BLOCK_K`。"
+   },
+   {
+    "heading": "Diff 4：Mask 计算（移除 % 取余，独立 mask 变量）",
+    "anchor": "diff-4-mask-mask",
+    "gist": "前置条件：循环前 `if (pid_m * BLOCK_SIZE_M >= M) or (pid_n * BLOCK_SIZE_N >= N): return`，保证不越界才允许去掉 `% M`。取余在 NPU 上产生额外标量开销；独立 mask 变量利于编译器复用。"
+   },
+   {
+    "heading": "Diff 5：编译参数配置",
+    "anchor": "diff-5",
+    "gist": "| Kernel | 类型 | NPU 参数 | | `fwd_kernel` | CV 融合 | `enable_auto_bind_sub_block=True, set_workspace_multibuffer=2, sync_solver=True, limit_auto_multi_buffer_of_local_buffer=\"no-limit\", multibuffer=True, enable_flatten=True` | | `bwd_b_kernel` | 纯 Vector | `enabl"
+   },
+   {
+    "heading": "Diff 6：bwd_x / bwd_w 指针计算",
+    "anchor": "diff-6-bwd-x-bwd-w",
+    "gist": "同一模式扩展：`offset_k` 移入循环内定义（`offset_k = k * BLOCK_SIZE_K + tl.arange(0, BLOCK_SIZE_K)`），指针每次循环重算，mask 拆为 `(offs_m < M) & (offs_k < K)` 独立变量，移除 `%` 取余。"
+   },
+   {
+    "heading": "Diff 7：SPLIT_K 简化（重要负面结论）",
+    "anchor": "diff-7-split-k",
+    "gist": "**注意（避坑）**：NPU 版将 K 维归约完全放在单 program 内循环完成，autotune config 中虽保留 SPLIT_K 但 kernel 逻辑不再使用。**若 K 很大导致性能问题，需重新引入 SPLIT_K 并行归约**——这是当前实现的已知局限，不是最佳实践。"
+   },
+   {
+    "heading": "Diff 8：设备 API（torch.cuda → torch.npu）",
+    "anchor": "diff-8-api-torch-cuda-torch-npu",
+    "gist": "`import torch_npu`；`device=\"cuda\"` → `\"npu\"`；`torch.cuda.synchronize()` → `torch_npu.npu.synchronize()`；profiler 用 `torch_npu.profiler.profile(activities=[ProfilerActivity.NPU], ...)`。"
+   },
+   {
+    "heading": "Diff 9：装饰器 maybe_triton_jit → triton.autotune",
+    "anchor": "diff-9-maybe-triton-jit-triton-autotune",
+    "gist": "NPU 直接用标准 `@triton.autotune(configs=..., key=[\"N\", \"K\"])`，移除 `maybe_triton_jit` 兼容层导入。"
+   },
+   {
+    "heading": "Diff 10：精度评估工具",
+    "anchor": "diff-10",
+    "gist": "NPU 版新增 `benchmark_compare_close` + `eval_standard`（fp32 rtol 1e-6 / fp16 rtol 1e-3 / bf16 rtol 4e-3），从相对误差最大值、均值、小值域 error 占比、RMSE 四个维度评估，比 `allclose` 更严格。"
+   },
+   {
+    "heading": "910_95 特别注意",
+    "anchor": "910-95",
+    "gist": "| 特性 | 说明 | | multibuffer | 910_95 默认 `False`，必须显式 `=True` | | UB 空间 | 910_95 为 256KB（910B 192KB），允许更大 BLOCK_SIZE | | FixPipe 直通 | 支持 L0C -> UB 直通（910B 需 GM 中转） | | BLOCK_SIZE 对齐 | 须满足 32B 对齐，用 2 的幂次值天然满足 |"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n# GPU\naccumulator = tl.zeros((BLOCK_SIZE_M, BLOCK_SIZE_N), dtype=tl.float32)\nfor k in range(0, tl.cdiv(K, BLOCK_SIZE_K)):\n    ...\n    accumulator = tl.dot(x, w, accumulator)\nif HAS_BIAS:\n    b = tl.load(b_ptrs, mask=offset_wn < N, other=0.0)\n    accumulator += b[None, :]                    # 隐式广播，Vector 核执行\n# NPU\nif HAS_BIAS:\n    b = tl.load(b_ptrs, mask=offset_wn < N, other=0.0)   # 循环前加载\naccumulator = tl.zeros((BLOCK_SIZE_M, BLOCK_SIZE_N), dtype=tl.float32)\nfor k in range(0, tl.cdiv(K, BLOCK_SIZE_K)):\n    ...\n    accumulator = tl.dot(x, w, accumulator)\nif HAS_BIAS:\n    accumulator += tl.broadcast_to(b[None, :], (BLOCK_SIZE_M, BLOCK_SIZE_N))  # 显式广播\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/migration/fused_matmul_migration.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

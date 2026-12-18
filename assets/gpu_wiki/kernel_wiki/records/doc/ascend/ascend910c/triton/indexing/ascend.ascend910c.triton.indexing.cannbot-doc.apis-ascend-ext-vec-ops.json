@@ -1,0 +1,167 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.apis-ascend-ext-vec-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|apis-ascend-ext-vec-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ascend-ext-vec-ops",
+   "ascend",
+   "cannbot-doc",
+   "compute-ordering",
+   "compute-quantization",
+   "lookup",
+   "precision",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 向量操作扩展（insert_slice / extract_slice / get_element / sort / flip / cast）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 向量操作扩展（insert_slice / extract_slice / get_element / sort / flip / cast）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend 向量操作扩展：张量切片插入/提取、单元素访问、硬件排序与翻转、增强 cast（overflow_mode 与 fp_downcast_rounding）。"
+  },
+  "title": "向量操作扩展（insert_slice / extract_slice / get_element / sort / flip / cast）",
+  "summary": "Triton-Ascend 向量操作扩展：张量切片插入/提取、单元素访问、硬件排序与翻转、增强 cast（overflow_mode 与 fp_downcast_rounding）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "标准 Triton API 不具备或功能不同的张量操作扩展，在昇腾 NPU 上有专门硬件支持，通过 SIMD 指令高效执行。"
+   },
+   {
+    "heading": "与标准 Triton 的对照",
+    "anchor": "triton",
+    "gist": "| 操作 | 类别 | 标准 Triton 对应 | 主要区别 | | `insert_slice` | 切片 | 无 | 将子张量插入指定偏移位置 | | `extract_slice` | 切片 | 无 | 从指定偏移提取子张量 | | `get_element` | 元素访问 | 无 | 按索引取单个元素 | | `sort` | 排序 | 无 | 硬件加速，**仅支持最后一维** | | `flip` | 翻转 | 无 | 硬件加速，SIMD/SIMT 双实现 | | `cast` | 类型转换 | `tl"
+   },
+   {
+    "heading": "insert_slice / extract_slice",
+    "anchor": "insert-slice-extract-slice",
+    "gist": "- `offsets`/`sizes`/`strides`（`tuple[int]`）：各维偏移/大小/步长，长度必须等于张量维度数。 - 约束：`ful` 与 `sub` 维度数相同；所有 `sizes >= 1`；所有 `strides >= 0`。 - `extract_slice` 返回形状为 `sizes` 的子张量。 - `offsets` 支持编译期常量（`constexpr`）与运行时张量（动态偏移场景）。 - 与 Python 切片（`tensor[0:4]` 语法糖）的区别：显式指定 offse"
+   },
+   {
+    "heading": "get_element",
+    "anchor": "get-element",
+    "gist": "`indice` 为索引元组，长度必须等于张量维度数；返回标量张量（元素类型同源张量）。"
+   },
+   {
+    "heading": "sort",
+    "anchor": "sort",
+    "gist": "- **仅支持沿最后一维排序**（硬件排序单元限制）；其他维度需先转置、排序、再转置回。 - 支持 dtype：int8/int16/int32/int64/fp16/bf16/fp32/fp8e4nv/fp8e5。 - int8/int16 排序结果自动附加 `overflow_mode=\"saturate\"` 提示（排序中间值可能超原始范围）。"
+   },
+   {
+    "heading": "flip",
+    "anchor": "flip",
+    "gist": "- **SIMD 模式**：直接调硬件 flip 指令，支持任意维度和形状。 - **SIMT 模式**：经 reshape + xor_swap 实现，**要求翻转维度大小为 2 的幂**。"
+   },
+   {
+    "heading": "cast（增强版类型转换）",
+    "anchor": "cast",
+    "gist": "| 参数 | 取值 | 说明 | | `fp_downcast_rounding` | `\"rtne\"`（默认）/ `\"rtz\"` | 浮点下舍入：最近偶数 / 向零 | | `overflow_mode` | `\"trunc\"`（默认）/ `\"saturate\"` | 整数转换溢出：截断 / 饱和到最大最小值 | | `bitcast` | `False`/`True` | 是否按位转换 | **与标准 tl.cast 的区别**：支持 `overflow_mode` 与 `fp_downcast_roundin"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **bf16 中转**：bf16 到非 fp32 类型的转换需先转 fp32 再转目标类型（硬件不直接支持）。 2. **fp8/fp64 限制**：非 910_95 平台不支持 fp8 和 fp64。 3. **saturate 使用场景**：量化中从大范围整数（int32）转小范围（int8）时避免溢出异常值。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [vec_ops.py#L47-L92](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/language/cann/extension/vec_ops.py#L47-L92) - [vec_ops.py#L95-L137](https://"
+   }
+  ],
+  "key_facts": [
+   "`offsets`/`sizes`/`strides`（`tuple[int]`）：各维偏移/大小/步长，长度必须等于张量维度数。",
+   "约束：`ful` 与 `sub` 维度数相同；所有 `sizes >= 1`；所有 `strides >= 0`。",
+   "`extract_slice` 返回形状为 `sizes` 的子张量。",
+   "`offsets` 支持编译期常量（`constexpr`）与运行时张量（动态偏移场景）。",
+   "与 Python 切片（`tensor[0:4]` 语法糖）的区别：显式指定 offsets/sizes/strides，直接映射硬件指令。",
+   "**仅支持沿最后一维排序**（硬件排序单元限制）；其他维度需先转置、排序、再转置回。",
+   "支持 dtype：int8/int16/int32/int64/fp16/bf16/fp32/fp8e4nv/fp8e5。",
+   "int8/int16 排序结果自动附加 `overflow_mode=\"saturate\"` 提示（排序中间值可能超原始范围）。"
+  ],
+  "implementation": {
+   "snippet": "```python\n@_tensor_member_fn\n@builtin\ndef insert_slice(ful, sub, offsets, sizes, strides, _builder=None, _generator=None) -> tensor\ndef extract_slice(ful, offsets, sizes, strides, _builder=None, _generator=None) -> tensor\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ascend_ext_vec_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

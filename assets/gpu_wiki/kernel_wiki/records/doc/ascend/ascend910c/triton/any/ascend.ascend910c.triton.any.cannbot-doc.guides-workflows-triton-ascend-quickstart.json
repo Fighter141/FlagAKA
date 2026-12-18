@@ -1,0 +1,161 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-triton-ascend-quickstart",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-triton-ascend-quickstart|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "guides-workflows-triton-ascend-quickstart",
+   "implementation",
+   "implementation-masking",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 环境搭建与第一个 Kernel"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 环境搭建与第一个 Kernel",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton-Ascend 环境搭建命令序列（pip/源码/Docker）、版本兼容矩阵、环境验证步骤，以及第一个向量加法 kernel 的完整最小示例与 NPU 上手要点。"
+  },
+  "title": "Triton-Ascend 环境搭建与第一个 Kernel",
+  "summary": "Triton-Ascend 环境搭建命令序列（pip/源码/Docker）、版本兼容矩阵、环境验证步骤，以及第一个向量加法 kernel 的完整最小示例与 NPU 上手要点。",
+  "sections": [
+   {
+    "heading": "版本与硬件要求",
+    "anchor": "item",
+    "gist": "- Python 3.9 ~ 3.11；CANN 建议 8.5.0（配套 Triton-Ascend 3.2.0）；torch_npu 2.7.1。 - `TRITON_ASCEND_ARCH` 合法值：Ascend910B1-B4 / Ascend910_93xx 系列 / Ascend910_95xx 系列 / Ascend310B1-B4。 - UB 容量：910_95/950 系列 256KB（独立编译路径 `linalg_to_bin_enable_npu_compile_910_95`，不支持 FFTS"
+   },
+   {
+    "heading": "pip 安装（推荐快速上手）",
+    "anchor": "pip",
+    "gist": "社区 Triton 与 Triton-Ascend **互斥**（其他包可能自动装社区版 triton 将其覆盖），被覆盖时： Nightly（未稳定测试，注意匹配 Python 版本与架构）："
+   },
+   {
+    "heading": "源码安装（关键步骤）",
+    "anchor": "item",
+    "gist": "GCC < 9.4.0 报 `unable to find library -lstdc++fs` 时，取消 `CMakeLists.txt` 中 `link_libraries(stdc++fs)` 的注释后重建。"
+   },
+   {
+    "heading": "Docker 安装",
+    "anchor": "docker",
+    "gist": "构建参数：`CHIP_TYPE=A3|910b`（A3 = Atlas A3 训练/910C；910b = Atlas A2），`CANN_VERSION=8.5.0|8.3.RC1|8.3.RC2|8.2.RC1|8.2.RC2`。 启动容器需 `--privileged` 并挂载 `/dev/davinci0-7`、`/dev/davinci_manager`、`/dev/devmm_svm`、`/dev/hisi_hdc`、`/usr/local/Ascend` 等设备与目录。"
+   },
+   {
+    "heading": "环境验证步骤",
+    "anchor": "item",
+    "gist": "查询核数（可选）：`driver.active.utils.get_device_properties(torch.npu.current_device())` 返回 `num_aicore` / `num_vectorcore`。"
+   },
+   {
+    "heading": "第一个 Kernel：向量加法（完整最小示例）",
+    "anchor": "kernel",
+    "gist": "核心 API 语义：`tl.program_id(axis)` 对应当前 AI Core 任务编号；`tl.arange(0, BLOCK_SIZE)` 生成块内元素索引；`tl.load`/`tl.store` 对应 GM↔UB 数据搬运，`mask` 防越界；`tl.constexpr` 参数编译期确定，可用作 shape。`grid` 方括号传并行配置、圆括号传 kernel 参数；用 lambda 形式可随 autotune 的 BLOCK_SIZE 自动调整。"
+   },
+   {
+    "heading": "NPU 与 GPU 的上手差异",
+    "anchor": "npu-gpu",
+    "gist": "1. 设备标识：`device='cuda'` → `device='npu'`，且必须 `import torch_npu`。 2. 分核策略：NPU 推荐**固定核数 + 核内循环**（`for block_idx in range(pid, NUM_BLOCKS, NUM_CORE)`），避免按数据量动态分核带来的核启动开销。 3. 对齐要求：VV 类（纯 Vector）算子尾轴 32B 对齐；CV 类（Cube+Vector 融合）尾轴 512B 对齐。 4. UB 限制：BLOCK_SIZE 过大报 `u"
+   },
+   {
+    "heading": "常见问题速查",
+    "anchor": "item",
+    "gist": "| 问题 | 解决 | | `No matching distribution found for torch==2.7.1+cpu` | 先装 CPU 版 torch 2.7.1，再装 torch_npu | | `ASCEND_HOME_PATH is not set` | `source <ascend-toolkit>/set_env.sh` | | 安装其他包后 Triton-Ascend 失效 | 社区 triton 覆盖了 triton-ascend，卸载两者后重装 triton-ascend | |"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [main](https://gitcode.com/Ascend/triton-ascend/tree/main) - installation_guide card"
+   }
+  ],
+  "key_facts": [
+   "Python 3.9 ~ 3.11；CANN 建议 8.5.0（配套 Triton-Ascend 3.2.0）；torch_npu 2.7.1。",
+   "`TRITON_ASCEND_ARCH` 合法值：Ascend910B1-B4 / Ascend910_93xx 系列 / Ascend910_95xx 系列 / Ascend310B1-B4。",
+   "UB 容量：910_95/950 系列 256KB（独立编译路径 `linalg_to_bin_enable_npu_compile_910_95`，不支持 FFTS）；910B 等其他系列 192KB。",
+   "操作系统 Linux (aarch64/x86_64)，推荐单卡 32GB 显存。"
+  ],
+  "implementation": {
+   "snippet": "```python\nimport torch, torch_npu                              # 3. 验证 torch_npu\nprint(torch.npu.is_available(), torch.npu.device_count())\nx = torch.randn(3, 3, device='npu')\nimport triton, triton.backends.ascend                # 4. 验证 Triton-Ascend 后端（确认非社区版）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/triton_ascend_quickstart.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

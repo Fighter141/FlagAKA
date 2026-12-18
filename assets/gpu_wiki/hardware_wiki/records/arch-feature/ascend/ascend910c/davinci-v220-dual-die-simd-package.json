@@ -1,0 +1,50 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.arch-feature.davinci-v220-dual-die-simd-package",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "feature": "davinci-v220-dual-die-simd-package",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "what": "Ascend 910C (Atlas A3, Ascend910_9362..9392) packages two DaVinci V220 dies into a single accelerator with 40 to 48 AICores (80 to 96 AIVs, 2 AIVs per AICore), 128 GB total HBM (~1.6 TB/s aggregate bandwidth), 192 KB UB per AIV, 512 KB L1, 64 KB L0A/L0B, 128 KB L0C, 1 KB BT, and 4:2 structured sparsity (sparsity=1).",
+  "why_it_matters": "CANN compiles Ascend 910C under BUILD_MODE=c220 (arch22, NpuArch=2201) with a strictly SIMD-only execution model (no SIMT threadIdx, WarpShflSync, or ThreadBarrier). Tiling ported from Atlas A5 (256 KB UB, 256 KB L0C) overflows on 910C unless clamped to 192 KB UB and 128 KB L0C.",
+  "parameters": {
+   "dies_per_package": 2,
+   "aicore_total": "40-48",
+   "aiv_total": "80-96",
+   "ub_kb_per_aiv": 192,
+   "l1_kb_per_aic": 512,
+   "l0c_kb_per_aic": 128,
+   "bt_bytes": 1024,
+   "npu_arch": 2201
+  },
+  "related_instructions": [
+   "hivm.hir.load",
+   "hivm.hir.mmadL1",
+   "hivm.hir.fixpipe"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "davinci-v220-dual-die-simd-package",
+    "kind": "third-party-analysis",
+    "ref": "cannbot-knowledge/common/platforms/concepts/target_ascend910c"
+   }
+  ]
+ }
+}

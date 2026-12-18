@@ -1,0 +1,43 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-sync-sync-injection",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.load.sync-sync-injection",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "// 变换前：load → mmadL1 → fixpipe（无同步）\n// 变换后：\nhivm.hir.load ins(%src : ...) outs(%dst_l1 : ...)\nhivm.hir.set_flag [#hivm.pipe<PIPE_MTE2>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\nhivm.hir.wait_flag [#hivm.pipe<PIPE_MTE2>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\nhivm.hir.mmadL1 ins(...) outs(...)\nhivm.hir.set_flag [#hivm.pipe<PIPE_M>, #hivm.pipe<PIPE_FIX>, #hivm.event<EVENT_ID1>]\nhivm.hir.wait_flag [#hivm.pipe<PIPE_M>, #hivm.pipe<PIPE_FIX>, #hivm.event<EVENT_ID1>]\nhivm.hir.fixpipe ins(...) outs(...)"
+  ],
+  "semantics": "HIVM 自动同步注入机制：hivm-inject-sync（启发式，sync-mode NORMAL/BARRIERALL，enable-unit-flag，assume-alive-loops）与 hivm-graph-sync-solver（图求解，Event ID 分配更优）的选项、变换效果、对比与 Pipeline 选择逻辑。",
+  "constraints": [
+   "怀疑同步 bug 时先用 InjectSync BARRIERALL 验证正确性，再切回 NORMAL/GraphSyncSolver 定位多余或缺失的同步点。",
+   "性能侧发现同步开销瓶颈时，启用 GraphSyncSolver 是编译器侧的第一手段；其余优化（减少依赖、调整分块）见 ../ir_analysis_workflow card。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 同步注入 Pass（InjectSync / GraphSyncSolver / InjectBlockSync）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/sync_sync_injection"
+   }
+  ]
+ }
+}

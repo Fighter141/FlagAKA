@@ -1,0 +1,155 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.attention.cannbot-doc.guides-operator-playbooks-paged-memory-copy-store-page",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|attention|guides-operator-playbooks-paged-memory-copy-store-page|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "store_paged_kv_cache"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-indexing",
+   "data_movement-data_copy",
+   "data_movement-memory_access",
+   "guides-operator-playbooks-paged-memory-copy-store-page",
+   "implementation"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): StorePagedKVCache 算子（Scatter-Copy） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): StorePagedKVCache 算子（Scatter-Copy） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "典型特征: 按预计算元数据 scatter-copy K/V token 到 paged cache，离散写入 memory-bound"
+  },
+  "title": "StorePagedKVCache 算子（Scatter-Copy） 实现手册",
+  "summary": "典型特征: 按预计算元数据 scatter-copy K/V token 到 paged cache，离散写入 memory-bound",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../paged_memory_copy_constraints card（L1.1~L1.4 硬约束在此）， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§1 StorePagedKVCache 算子（paged_memory_copy）",
+    "anchor": "1-storepagedkvcache-paged-memory-copy",
+    "gist": "**算子类别**: `paged_memory_copy`　**典型特征**: 按预计算元数据 scatter-copy K/V token 到 paged cache，离散写入 memory-bound。 **性能基准**: 12 accuracy cases 全通过；scalar-loop 变体 1.0×（vs 存档基线，目标 1.2× 未达）→ **2D tile CS32 变体 1.80×**（vs on-box 重测 original，目标 1.2× **已达**），Ascend950PR / `asce"
+   },
+   {
+    "heading": "§1.1 Layer 1 设计约束（算子专属）",
+    "anchor": "1-1-layer-1",
+    "gist": "- **L1.1 ★** 禁止 `tl.static_range(N)` 展开标量 scatter 循环（8-way → 10× 退化）；标量 `off += 1` 是编译器最擅长模式，但 950PR 上被 2D tile 取代。 - **L1.2 ★** 禁止 `multibuffer/unit_flag`（+30% TensorMove 反优化）。 - **L1.3** 手动预计算 base pointer 零收益（编译器已自动外提）。 - **L1.4** grid 保守：`max(1, min(num_co"
+   },
+   {
+    "heading": "§1.2 Layer 2 算法骨架",
+    "anchor": "1-2-layer-2",
+    "gist": "**1D grid strided 骨架**（每个 work item = `(item, head)` 对，标量 token 循环 + head_dim 向量化）： **2D tile `[CHUNK_SIZE, head_dim]` CS32 变体（Ascend950PR 最优，1.80×）**： - Work item = `(logical_chunk, head)`；1D grid `min(num_vectorcore, num_items)`，strided `while`。 - 每 work ite"
+   },
+   {
+    "heading": "§1.3 Layer 3 关键技巧（可参考，不可照抄）",
+    "anchor": "1-3-layer-3",
+    "gist": "- **已验证变体对比**： | 变体 | 实测 | 结论 | | 8-way constexpr-unrolled（`tl.static_range(8)` + `if off+t < len`） | 0.15×（20.9µs vs 2.4µs） | **禁止**（L1.1） | | compiler hints（`multibuffer/unit_flag`） | 0.9×（+30% TensorMove） | **禁止**（L1.2） | | 标量循环 + head_dim 向量化 | vs 存档基线 1.0"
+   },
+   {
+    "heading": "§1.4 性能基准 / 优化记录表（Ascend950PR / `ascend910_9382`）",
+    "anchor": "1-4-ascend950pr-ascend910-9382",
+    "gist": "| 方案 | 几何平均 | 口径 | 目标 1.2× | | 2026-07-29 scalar-loop 变体 | **1.0×** | vs 存档 `基线性能/`（不可复现） | 未达 | | **2026-07-30 2D tile `[CHUNK_SIZE, head_dim]` CS32** | **1.80×** | vs on-box 重测 original（CANN profiler, kernel-only, active=5） | **已达** | - 12 accuracy cases 全通过"
+   },
+   {
+    "heading": "§1.5 陷阱 / 证伪方向（不要重跑）",
+    "anchor": "1-5",
+    "gist": "| 陷阱 | 原因 | 避免方法 | | Constexpr-unrolling scatter 循环 | 地址计算复制 → 寄存器压力 | L1.1（10× 退化） | | scatter-copy 上加 compiler hints | multibuffer 额外 buffer copy | L1.2（+30% 开销） | | 手动预计算 base pointers | 编译器已自动外提 | L1.3（零收益） | | 小 workload 过度并行 | launch 开销主导 | L1.4 用 `grid="
+   }
+  ],
+  "key_facts": [
+   "**L1.1 ★** 禁止 `tl.static_range(N)` 展开标量 scatter 循环（8-way → 10× 退化）；标量 `off += 1` 是编译器最擅长模式，但 950PR 上被 2D tile 取代。",
+   "**L1.2 ★** 禁止 `multibuffer/unit_flag`（+30% TensorMove 反优化）。",
+   "**L1.3** 手动预计算 base pointer 零收益（编译器已自动外提）。",
+   "**L1.4** grid 保守：`max(1, min(num_cores, num_chunks))`；num_chunks ≤ 8 用 `grid=(1,)`。",
+   "Work item = `(logical_chunk, head)`；1D grid `min(num_vectorcore, num_items)`，strided `while`。",
+   "每 work item：scalar-load 4 个 chunk_metadata ints → token 维 tiled `[CHUNK_SIZE, head_dim]` 2D masked load/store，动态 `while off < chunk_len: off += CHUNK_SIZE`。",
+   "**K 与 V 在同一 program 内共享同一 tile / 索引算术**。",
+   "**已验证变体对比**："
+  ],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef scatter_copy_kernel(src_ptr, dst_ptr, meta_ptr, num_items,\n                        stride_src_tok, stride_src_head, stride_src_dim,\n                        stride_dst_blk, stride_dst_head, stride_dst_tok, stride_dst_dim,\n                        head_dim: tl.constexpr, num_heads):\n    pid = tl.program_id(0); num_programs = tl.num_programs(0)\n    idx = pid\n    while idx < num_items:\n        item_idx = idx // num_heads; head_idx = idx % num_heads\n        row = meta_ptr + item_idx * stride_meta_row\n        src_start  = tl.load(row + 0); dst_block = tl.load(row + 1)\n        dst_offset = tl.load(row + 2); item_len  = tl.load(row + 3)\n        off = 0\n        while off < item_len:\n            src_tok = src_start + off; dst_tok = dst_offset + off\n            dim_idx = tl.arange(0, head_dim)\n            src_addr = src_ptr + src_tok*stride_src_tok + head_idx*stride_src_head + dim_idx*stride_src_dim\n            dst_addr = dst_ptr + dst_block*stride_dst_blk + head_idx*stride_dst_head + dst_tok*stride_dst_tok + dim_idx*stride_dst_dim\n            tl.store(dst_addr, tl.load(src_addr))\n            off += 1\n        idx += num_programs\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/paged_memory_copy__store_paged_kv_cache.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

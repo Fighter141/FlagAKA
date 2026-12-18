@@ -1,0 +1,173 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.matmul.cannbot-doc.apis-ascend-ext-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|matmul|apis-ascend-ext-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ascend-ext-overview",
+   "ascend",
+   "cannbot-doc",
+   "data_movement-memory_access",
+   "implementation-memory_management",
+   "implementation-synchronization",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): Ascend 扩展 API 总览与导入方式"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): Ascend 扩展 API 总览与导入方式",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton-Ascend 扩展 API 全景：导入方式、与标准 Triton API 的差异、适用场景与完整 API 分类索引。"
+  },
+  "title": "Ascend 扩展 API 总览与导入方式",
+  "summary": "Triton-Ascend 扩展 API 全景：导入方式、与标准 Triton API 的差异、适用场景与完整 API 分类索引。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Triton-Ascend 在标准 OpenAI Triton 之上提供一套 Ascend 扩展 API，暴露昇腾 NPU 硬件特性（Cube/Vector 双核、L0C/L1/UB 多级存储、NZ 数据排布）。需要极致性能或底层控制时使用。"
+   },
+   {
+    "heading": "扩展 API 与标准 Triton API 的差异",
+    "anchor": "api-triton-api",
+    "gist": "| 维度 | 标准 Triton API | Ascend 扩展 API | | 编程模型 | 基于 Tensor 的 SPMD 模型 | Tensor + Buffer 双模型 | | 硬件抽象 | 通用 GPU（SM、Shared Memory） | 昇腾 NPU（Cube/Vector、UB/L1/L0C） | | 同步机制 | `tl.debug_barrier` | `sync_block_set/wait/all`（Cube-Vector 间） | | 数据搬运 | `tl.load/store` |"
+   },
+   {
+    "heading": "何时使用扩展 API",
+    "anchor": "api",
+    "gist": "1. **Cube-Vector 协同计算**：同时利用 Cube 与 Vector 单元时必须用 `scope`、`sync_block_set/wait`。 2. **矩阵乘法后处理**：`fixpipe` 将 Cube 结果从 L0C 搬到 UB（L0C→UB 仅 910_95），实现零拷贝量化/ReLU 融合。 3. **精细内存控制**：Buffer 模型直接操作 UB/L1 片上存储，避免多余 GM 访问。 4. **SIMD gather/scatter**：`gather_out_to_ub`/`s"
+   },
+   {
+    "heading": "核心枚举与常量",
+    "anchor": "item",
+    "gist": "| API | 说明 | | `PIPE` | 流水线类型（PIPE_S/PIPE_V/PIPE_M/PIPE_MTE1/PIPE_MTE2/PIPE_MTE3/PIPE_FIX/PIPE_ALL） | | `CORE` | 核心类型（VECTOR/CUBE/CUBE_OR_VECTOR/CUBE_AND_VECTOR） | | `MODE` | 执行模式（SIMD/SIMT/MIX） | | `IteratorType` | 迭代器类型（Parallel/Broadcast/Transpose/Reduction"
+   },
+   {
+    "heading": "同步操作",
+    "anchor": "item",
+    "gist": "| API | 说明 | | `sync_block_set` | 生产者核心发送同步信号 | | `sync_block_wait` | 消费者核心等待同步信号 | | `sync_block_all` | 全局屏障同步 | | `debug_barrier` | Vector 内部流水线同步（SYNC_IN_VF） |"
+   },
+   {
+    "heading": "Cube-Vector 协同",
+    "anchor": "cube-vector",
+    "gist": "| API | 说明 | | `scope` | 上下文管理器，指定代码块运行在 Cube 或 Vector 核心 | | `sub_vec_id` | 获取子向量核 ID（0 或 1） | | `sub_vec_num` | 获取子向量核数量（通常 2） |"
+   },
+   {
+    "heading": "fixpipe 操作",
+    "anchor": "fixpipe",
+    "gist": "| API | 说明 | | `fixpipe` | L0C 到 UB 的数据搬运（支持 NZ 格式转换，仅 910_95） | | `FixpipeDMAMode` | DMA 传输模式（NZ2ND/NZ2DN/NZ2NZ） | | `FixpipeDualDstMode` | 双目的模式（NO_DUAL/COLUMN_SPLIT/ROW_SPLIT） | | `FixpipePreQuantMode` | 预量化模式（NO_QUANT/F322BF16/F322F16/S322I8） | | `FixpipeP"
+   },
+   {
+    "heading": "内存拷贝 / 自定义算子 / 辅助操作",
+    "anchor": "item",
+    "gist": "| API | 说明 | | `copy` | UB 到 UB/L1 的数据拷贝（`copy_from_ub_to_l1` 已废弃，用 `copy` 替代） | | `custom` / `register_custom_op` | 调用 / 注册自定义算子 | | `parallel` | 并行范围声明（支持 `bind_sub_block`） | | `compile_hint` | 编译器提示标注 | | `multibuffer` | 多缓冲设置（ping-pong 流水线） |"
+   },
+   {
+    "heading": "向量操作",
+    "anchor": "item",
+    "gist": "| API | 说明 | | `insert_slice` / `extract_slice` | 子张量插入 / 提取 | | `get_element` | 按索引取单个元素 | | `sort` / `flip` | 排序（仅最后一维）/ 翻转 | | `cast` | 类型转换扩展版（支持 `overflow_mode`） |"
+   },
+   {
+    "heading": "内存操作（GM↔UB 索引读写）",
+    "anchor": "gm-ub",
+    "gist": "| API | 说明 | | `index_put` | 索引写入（UB → GM） | | `gather_out_to_ub` | 索引读取（GM → UB） | | `scatter_ub_to_out` | 索引散列写入（UB → GM） | | `index_select_simd` | SIMD 并行索引选择（GM → UB，零拷贝） |"
+   },
+   {
+    "heading": "数学操作与 libdevice",
+    "anchor": "libdevice",
+    "gist": "`atan2`、`isfinited`（fp64/fp32/fp16/bf16 有限值检测）、`finitef`（仅 fp32）。libdevice 提供 HMF 硬件加速高精度数学函数（`pow`/`tanh`/`log1p`/`expm1`/`erfinv`/`fast_dividef` 等），详见 ascend_ext_libdevice card。"
+   },
+   {
+    "heading": "Buffer 编程模型",
+    "anchor": "buffer",
+    "gist": "| API | 说明 | | `bl.address_space` / `bl.buffer_type` / `bl.buffer` | 地址空间基类 / 缓冲区类型 / 缓冲区对象 | | `bl.alloc` | 分配缓冲区（不支持 int1） | | `bl.to_buffer` / `bl.to_tensor` | Tensor ↔ Buffer 零拷贝视图转换 | | `bl.subview` | 创建缓冲区子视图（32 字节对齐约束） |"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n# 全量导入\nfrom triton.language.extra.cann.extension import *\n\n# 按需导入（常用约定别名 al）\nimport triton.language.extra.cann.extension as al\n\n# Buffer 编程模型（约定别名 bl）\nimport triton.extension.buffer.language as bl\n\n# libdevice 数学函数库\nfrom triton.language.extra.cann import libdevice\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ascend_ext_overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

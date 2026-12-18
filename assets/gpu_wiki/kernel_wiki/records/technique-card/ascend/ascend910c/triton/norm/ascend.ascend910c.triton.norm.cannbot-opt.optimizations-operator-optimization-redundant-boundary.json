@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-opt.optimizations-operator-optimization-redundant-boundary",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|optimizations-operator-optimization-redundant-boundary|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-normalization",
+   "compute-reduction",
+   "implementation-atomic",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-redundant-boundary"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 消除冗余的边界运算",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "冗余的边界运算是指：当 tl.load 已经通过 mask + other=d 在边界区域确定了常量值 d，后续任何显式将该区域重置为 d 的运算都是冗余的。"
+  },
+  "technique": "消除冗余的边界运算",
+  "what": "冗余的边界运算是指：当 tl.load 已经通过 mask + other=d 在边界区域确定了常量值 d，后续任何显式将该区域重置为 d 的运算都是冗余的。 — - **适用条件**：`tl.load(..., mask=m, other=d)` 后运算链出现冗余边界保护 - **命中条件**：KVR 分析可证存在冗余 `tl.where`、`* mask`、`+ 0` 等",
+  "when": "- **适用条件**：`tl.load(..., mask=m, other=d)` 后运算链出现冗余边界保护 - **命中条件**：KVR 分析可证存在冗余 `tl.where`、`* mask`、`+ 0` 等",
+  "caveats": [
+   "**适用条件**：`tl.load(..., mask=m, other=d)` 后运算链出现冗余边界保护",
+   "**命中条件**：KVR 分析可证存在冗余 `tl.where`、`* mask`、`+ 0` 等",
+   "算术：`+ - * ** .to()`",
+   "逐元素：`exp abs max min clamp` 等"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 优化前\nh_val = tl.load(ptr_h + idx, mask=m, other=0.0)\nr_val = tl.load(ptr_r + idx, mask=m, other=0.0)\nx_f32 = h_val.to(tl.float32) + r_val.to(tl.float32)\nx_sq  = x_f32 * x_f32\nx_sq  = tl.where(m, x_sq, 0.0)          # ❌ 冗余：0+0=0, 0*0=0\nsum_sq = tl.sum(x_sq, axis=0)\n\n# 优化后\nh_val = tl.load(ptr_h + idx, mask=m, other=0.0)\nr_val = tl.load(ptr_r + idx, mask=m, other=0.0)\nx_f32 = h_val.to(tl.float32) + r_val.to(tl.float32)\nx_sq  = x_f32 * x_f32                    # ✅ 边界处自然为 0.0\nsum_sq = tl.sum(x_sq, axis=0)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/redundant_boundary_operation.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

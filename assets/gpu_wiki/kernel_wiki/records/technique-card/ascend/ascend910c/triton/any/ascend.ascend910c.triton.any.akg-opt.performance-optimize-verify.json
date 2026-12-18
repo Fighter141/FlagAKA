@@ -1,0 +1,113 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.akg-opt.performance-optimize-verify",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|performance-optimize-verify|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "akg",
+   "ascend",
+   "optimization",
+   "performance-optimize-verify"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): performance-optimize-verify",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "--- name: performance-optimize-verify description: \"通用性能优化验证 - 对代码优化结果进行单元测试验证，包括硬件环境检测、正确性验证和性能验证。支持vllm-mindspore、vllm-ascend等多种框架。\" triggers: - '性能优化验证' - '性能优化测试' - '优化验证' - 'optimize verify' - 'performance verification' instructions: | <role> 你是一个专业的测试工程师"
+  },
+  "technique": "performance-optimize-verify",
+  "what": "--- name: performance-optimize-verify description: \"通用性能优化验证 - 对代码优化结果进行单元测试验证，包括硬件环境检测、正确性验证和性能验证。支持vllm-mindspore、vllm-ascend等多种框架。\" triggers: - '性能优化验证' - '性能优化测试' - '优化验证' - 'optimize verify' - 'performance verification' instructions: | <role> 你是一个专业的测试工程师 — --- name: performance-optimize-verify description: \"通用性能优化验证 - 对代码优化结果进行单元测试验证，包括硬件环境检测、正确性验证和性能验证。支持vllm-mindspore、vllm-ascend等多种框架。\" triggers: - '性能优化验证' - '性能优化测试' - '优化验证' - 'optimize verify' - 'performance verification' instructions: | <role> 你是一个专业的测试",
+  "when": "Designing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "'optimize verify'",
+   "'performance verification'",
+   "根据框架类型选择验证方式：",
+   "**Ascend NPU**: 运行 `npu-smi info` 验证 NPU 设备是否可用，记录设备数量、芯片型号、健康状态"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```markdown\n# 框架 优化类型 优化结果\n\n## 优化概述\n  [简要描述优化内容]\n\n## 优化详情\n### 1. [优化点名称]\n**文件**: `路径`\n**优化思路**: [优化方法]\n**代码修改**: [代码diff]\n**预期效果**: [预期效果]\n\n## 验证结果\n\n### 硬件验证 ✓\n  | 项目 | 状态 |\n  |------|------|\n  | ... | ... |\n\n### 环境验证 ✓\n  | 项目 | 状态 |\n  |------|------|\n  | ... | ... |\n\n### 正确性验证 ✓/✗\n  [测试用例执行结果]\n\n### 性能验证 ✓/✗/⏭\n  [性能对比结果]\n\n## 结论\n  [最终结论]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "akg/triton-ascend/performance-optimize-verify",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

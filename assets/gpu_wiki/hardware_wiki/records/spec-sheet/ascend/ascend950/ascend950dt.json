@@ -1,0 +1,162 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend950.spec-sheet.ascend950dt",
+ "type": "spec-sheet",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend950",
+  "product": "ascend950dt",
+  "compute_capability": "DAV_3510",
+  "sm_arch": "arch35"
+ },
+ "facts": {
+  "summary": "Huawei Ascend 950DT (Atlas A5 high-bandwidth LLM training & decode variant, DAV_3510 / arch35) featuring 4.0 TB/s on-package memory bandwidth, up to 144 GB memory, and 28/32/36 AICore SKUs.",
+  "peak_compute": [
+   {
+    "dtype": "mxfp4",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 1946,
+    "accumulate": "fp32",
+    "use_case": "36-AIC full-die Cube peak (combined 2007; 32-AIC SKU: 1730 Cube / 1784 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "fp8",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 973,
+    "accumulate": "fp32",
+    "use_case": "36-AIC Cube peak (combined 1034; 32-AIC SKU: 865 Cube / 919 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "int8",
+    "unit": "TOPS",
+    "unit_kind": "cube-core",
+    "dense": 1034,
+    "accumulate": "int32",
+    "use_case": "36-AIC combined peak (32-AIC SKU: 919 TOPS; 28-AIC SKU: 804 TOPS)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "bf16",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 486,
+    "accumulate": "fp32",
+    "use_case": "36-AIC Cube peak (combined 547; 32-AIC SKU: 432 Cube / 486 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "fp16",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 486,
+    "accumulate": "fp32",
+    "use_case": "36-AIC Cube peak (combined 547; 32-AIC SKU: 432 Cube / 486 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "tf32",
+    "unit": "TFLOPS",
+    "unit_kind": "cube-core",
+    "dense": 243,
+    "accumulate": "fp32",
+    "use_case": "36-AIC Cube peak (combined 273; 32-AIC SKU: 216 Cube / 243 total)",
+    "provenance": "vendor-published"
+   },
+   {
+    "dtype": "fp32",
+    "unit": "TFLOPS",
+    "unit_kind": "vector-core",
+    "dense": 30,
+    "accumulate": "fp32",
+    "use_case": "36-AIC (72-AIV) Vector peak (32-AIC SKU: 27 TFLOPS; 28-AIC SKU: 23 TFLOPS)",
+    "provenance": "vendor-published"
+   }
+  ],
+  "memory": {
+   "capacity_gb": 144,
+   "kind": "BaiLu High-Bandwidth On-Package Memory (4 modules; 144 GB max / 96 GB SKU)",
+   "bandwidth_tb_s": 4.0,
+   "bus_width_bits": null,
+   "l2_cache_mb": 128,
+   "ub_kb_per_aiv": 256,
+   "ub_usable_bytes_9582": 253952,
+   "l1_kb_per_aic": 512,
+   "l0a_kb_per_aic": 64,
+   "l0b_kb_per_aic": 64,
+   "l0c_kb_per_aic": 256,
+   "bt_kb_per_aic": 4,
+   "provenance": "vendor-published"
+  },
+  "compute_units": {
+   "sm_count": 36,
+   "aicore_count_skus": [
+    36,
+    32,
+    28
+   ],
+   "aiv_count_skus": [
+    72,
+    64,
+    56
+   ],
+   "aiv_per_aicore": 2,
+   "clock_ghz": 1.65,
+   "register_file_kb_per_aiv": 128,
+   "shared_memory_kb_per_sm": 256,
+   "npu_arch": 3510,
+   "programming_model": "SIMT+SIMD",
+   "structured_sparsity_4to2": false,
+   "provenance": "vendor-published"
+  },
+  "deltas_vs": [
+   {
+    "product": "ascend950",
+    "changes": [
+     {
+      "field": "memory.bandwidth_tb_s",
+      "from": 1.6,
+      "to": 4.0,
+      "delta_pct": 150.0,
+      "note": "4.0 TB/s memory bandwidth vs 1.6 TB/s on 950PR"
+     },
+     {
+      "field": "memory.capacity_gb",
+      "from": 128,
+      "to": 144,
+      "delta_pct": 12.5,
+      "note": "Up to 144 GB (or 96 GB SKU) vs 128 GB on 950PR"
+     },
+     {
+      "field": "peak_compute.bf16.dense",
+      "from": 432,
+      "to": 486,
+      "delta_pct": 12.5,
+      "note": "36-AIC full-die SKU vs 32-AIC full-die on 950PR"
+     }
+    ]
+   }
+  ],
+  "unavailable": {
+   "bus_width_bits": "Proprietary BaiLu 4-module interface bus width is not stated in bits in the Ascend 950 architecture whitepaper."
+  },
+  "usage_notes": [
+   "Ascend950DT ships in 36-, 32- (e.g. Ascend950DT_9582), and 28-AICore SKUs; always query platform_config/<SoC_version>.ini for exact ai_core_cnt and ub_size (253952 B on 9582)."
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "Ascend 950 NPU Architecture Whitepaper (950DT vs 950PR Table 3-1)",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/common/platforms/concepts/ascend950dt_vs_pr_overrides"
+   }
+  ],
+  "last_verified": "2026-10-16"
+ }
+}

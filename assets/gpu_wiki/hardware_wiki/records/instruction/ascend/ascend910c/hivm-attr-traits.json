@@ -1,0 +1,48 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-attr-traits",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.attr-traits",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "for i            // <- broadcast dim\n  for j\n    dst[i, j] = some_op(src1[0, j], ..., srcN[0, j])",
+   "for i            // transpose = [1, 0]\n  for j\n    dst[i, j] = some_op(src1[j, i], ..., srcN[j, i])"
+  ],
+  "semantics": "HIVM Trait 体系：Rank 系（SameRank/StaticMaxRank/InferMaxRank/NoMaxRank 及适用操作）、ElementwiseNaryOpTrait、BroadcastableOTF/TransposableOTF 内联语义与约束、SinglePipeOpTrait/OpPipeTrait 与 MacroOpTrait/MacroOpPipeTrait、CoreTypeTrait 三变体及依赖关系图。",
+  "constraints": [
+   "**HIVMOpSameOperandsAndResultRank**：所有操作数与结果 rank 相同（临时缓冲区除外）；依赖 HIVMStructuredOpInterface；适用大多数 Elementwise 操作。",
+   "**OpLibraryMaxRankTrait\\<MaxRank\\>**：库函数最大 rank。MaxRank>0 静态已知；=0 静态未知（需推断）；=-1 无限制。",
+   "**StaticMaxRankTrait\\<MaxRank\\>**（继承 OpLibraryMaxRankTrait）：debug=4D、embedding_gather=3D、indirect_load/indirect_store/gatherT/scatterT/index_put=5D。",
+   "**InferMaxRankTrait** = OpLibraryMaxRankTrait\\<0\\>。",
+   "**NoMaxRankTrait** = OpLibraryMaxRankTrait\\<-1\\>：mmadL1、matmul、mix_matmul、mix_group_matmul、fixpipe 等。",
+   "**SinglePipeOpTrait**：单 Pipe 操作标记。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM Trait 定义（Rank / Elementwise / Pipe / CoreType 四类）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_traits"
+   }
+  ]
+ }
+}

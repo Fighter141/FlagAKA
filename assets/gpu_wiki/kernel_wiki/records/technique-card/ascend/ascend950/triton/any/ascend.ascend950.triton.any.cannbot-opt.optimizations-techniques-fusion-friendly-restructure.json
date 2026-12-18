@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-fusion-friendly-restructure",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-fusion-friendly-restructure|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement",
+   "implementation-pipeline",
+   "memory",
+   "optimization",
+   "optimizations-techniques-fusion-friendly-restructure"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): 可融合重构（单 launch 契约下的结构改造）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "融合失败时的可融合重构：判断阶段边界归属（行内阶段就地完成还是拆给别的 program）、中间量布局（按消费方收缩轴 chunk-major，避免物化转置）、阶段间交接（常驻 grid、cube/vector/sub-vector 逐类屏障、连续整 tile 写入与尾块补齐，scatter_add 稀疏更新在生产者片上合并重复索引，避免消费者读取旧中间量）；给出五步重构流程与 P=1/P=核数 稳定性验证。"
+  },
+  "technique": "可融合重构（单 launch 契约下的结构改造）",
+  "what": "融合失败时的可融合重构：判断阶段边界归属（行内阶段就地完成还是拆给别的 program）、中间量布局（按消费方收缩轴 chunk-major，避免物化转置）、阶段间交接（常驻 grid、cube/vector/sub-vector 逐类屏障、连续整 tile 写入与尾块补齐，scatter_add 稀疏更新在生产者片上合并重复索引，避免消费者读取旧中间量）；给出五步重构流程与 P=1/P=核数 稳定性验证。 — 多 kernel 基线为了单阶段性能，常采用“每阶段一个 kernel + 阶段间 GM 往返”的结构。这种结构直接融成单 launch 时，往往不是“barrier 没调好”，而是**结构本身不可融合**。本卡给的是融合失败时先做的一次结构改造，不是流程门禁。",
+  "when": "单 launch 契约下融合失败，且现象属于以下之一： - 消费方读到未完成的中间量：`P=1` 精确、`P` 增大后 run-to-run 误差非确定（跨 program 可见性问题）； - 单 kernel 内累加器放不进 UB，必须把 tile 压到不可用的尺寸； - 为了进入 dot 的 fast-form 而物化转置副本，单 kernel 里无法消除该副本与其工作区。",
+  "caveats": [
+   "消费方读到未完成的中间量：`P=1` 精确、`P` 增大后 run-to-run 误差非确定（跨 program 可见性问题）；",
+   "单 kernel 内累加器放不进 UB，必须把 tile 压到不可用的尺寸；",
+   "为了进入 dot 的 fast-form 而物化转置副本，单 kernel 里无法消除该副本与其工作区。",
+   "同步语义与跨核可见性：`sync_and_barrier card`"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/fusion_friendly_restructure.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

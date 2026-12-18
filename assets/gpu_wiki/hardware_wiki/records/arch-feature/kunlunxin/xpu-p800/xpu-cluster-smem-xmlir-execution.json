@@ -1,0 +1,47 @@
+{
+ "schema": "hw-1.0",
+ "id": "kunlunxin.xpu-p800.arch-feature.xpu-cluster-smem-xmlir-execution",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "kunlunxin",
+  "arch": "xpu-p800",
+  "product": null,
+  "feature": "xpu-cluster-smem-xmlir-execution",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "xmlir"
+   ],
+   "products": [
+    "p800"
+   ]
+  }
+ },
+ "facts": {
+  "what": "Kunlunxin P800 organizes compute units into XPU Clusters with per-cluster Shared Memory (SMEM) and Global Memory (HBM), lowering Triton IR through XMLIR and xtriton elfconv rather than PTX.",
+  "why_it_matters": "Requires affine pointer state inside loops for XMLIR PtrState analysis, power-of-two num_warps in autotune configs, and host-side neutral padding when reducing non-multiple tail axes with tl.sum.",
+  "parameters": {
+   "lowering_ir": "XMLIR",
+   "legal_num_warps": [
+    1,
+    2,
+    4,
+    8,
+    16
+   ],
+   "ptx_supported": false
+  },
+  "related_instructions": []
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "xpu-cluster-smem-xmlir-execution",
+    "kind": "third-party-analysis",
+    "ref": "FlagOS-OP/configs/devices/p800-kunlunxin.yaml"
+   }
+  ]
+ }
+}

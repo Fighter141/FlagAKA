@@ -1,0 +1,163 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.guides-triton-ascend-api-reference",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-triton-ascend-api-reference|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-elementwise-math_function",
+   "data_movement-memory_access",
+   "guides-triton-ascend-api-reference",
+   "implementation",
+   "implementation-atomic",
+   "implementation-masking",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton Ascend API 参考"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton Ascend API 参考",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "def kernel_function(...):。"
+  },
+  "title": "Triton Ascend API 参考",
+  "summary": "def kernel_function(...):。",
+  "sections": [
+   {
+    "heading": "2.1 装饰器与启动",
+    "anchor": "2-1",
+    "gist": "| API | 说明 | | `@triton.jit` | 将 Python 函数编译为 Triton 内核 | | `tl.program_id(axis)` | 当前程序在 grid 指定维度上的 ID | | `tl.num_programs(axis)` | grid 在指定维度上的程序总数 | | `triton.cdiv(x, y)` | 向上取整除法：`(x + y - 1) // y` | **@triton.jit 示例**： - **作用**: 将 Python 函数编译为硬件内核 - **约"
+   },
+   {
+    "heading": "2.2 内存访问",
+    "anchor": "2-2",
+    "gist": "| API | 说明 | | `tl.load(ptr, mask=None, other=0.0, boundary_check=None)` | 从全局内存加载数据 | | `tl.store(ptr, value, mask=None, boundary_check=None)` | 将数据写入全局内存 | | `tl.make_block_ptr(base, shape, strides, offsets, block_shape, order)` | 创建块指针，用于 2D/高维块访问 | | `tl.a"
+   },
+   {
+    "heading": "2.3 张量构造与索引",
+    "anchor": "2-3",
+    "gist": "| API | 说明 | | `tl.arange(start, end)` | 创建一维索引张量 | | `tl.zeros(shape, dtype)` | 创建全零张量 | | `tl.full(shape, value, dtype)` | 创建填充指定值的张量 | | `tl.cast(tensor, dtype)` | 类型转换 | **tl.arange 示例:** - **参数**: `start`, `end` - 起始和结束值 - **返回**: 连续整数序列 - **用途**: 创建索引序列"
+   },
+   {
+    "heading": "2.4 数学与归约",
+    "anchor": "2-4",
+    "gist": "| API | 说明 | | `tl.cdiv(a, b)` | 向上取整除法 | | `tl.dot(a, b)` | 矩阵乘法 / 点积 | | `tl.sum(tensor, axis)` | 沿轴求和 | | `tl.max(tensor, axis)` | 沿轴求最大值 | | `tl.where(condition, x, y)` | 条件选择 | **tl.cdiv 示例:** - **参数**: `a`, `b` - 被除数和除数 - **返回**: 向上取整的除法结果 ⌈a/b⌉ - **用途**"
+   },
+   {
+    "heading": "2.5 扫描与原子操作",
+    "anchor": "2-5",
+    "gist": "| API | 说明 | | `tl.cumsum(tensor, axis)` | 沿轴累积和 | | `tl.cumprod(tensor, axis)` | 沿轴累积积 | | `tl.atomic_add(ptr, value)` | 原子加 | | `tl.atomic_max(ptr, value)` | 原子最大值 | **tl.cumsum 示例:** - **参数**: - `tensor`: 输入张量 - `axis`: 累积求和的轴 (默认为 0) - `reverse`: 是否反向累积 (默"
+   },
+   {
+    "heading": "2.6 编译时常量",
+    "anchor": "2-6",
+    "gist": "| API | 说明 | | `tl.constexpr` | 标记参数为编译时常量，用于 kernel 参数 | - **用途**: 标记编译时常量参数 - **约束**: 必须在函数签名中声明"
+   },
+   {
+    "heading": "2.7 布局与分块",
+    "anchor": "2-7",
+    "gist": "| API | 说明 | | `tl.swizzle2d(i, j, size_i, size_j, size_g)` | 2D 分块时的 swizzle 布局优化 | **tl.swizzle2d 示例:** - **参数**: - `i`, `j`: 原始块索引 - `size_i`, `size_j`: 总块数 - `size_g`: 分组大小(通常为2/4/8) - **返回**: 重排后的块索引 (task_i, task_j) - **用途**: 2D块重排,提升缓存局部性 - **适用场景**: 矩阵"
+   },
+   {
+    "heading": "2.8 libdevice接口",
+    "anchor": "2-8-libdevice",
+    "gist": "Triton-Ascend libdevice 提供了一系列已优化的基础数学函数库。**需要此类函数时，优先检查 libdevice 是否已有实现。一旦命中下面的接口，一定要使用libdevice接口** libdevice 已覆盖的函数包括： - **数学运算**：`round`、`trunc`、`nearbyint`、`pow`、`reciprocal` - **三角函数**：`tan`、`atan`、`atan2`、`acos`、`asin` - **双曲函数**：`sinh`、`cosh`、`tanh`、`"
+   }
+  ],
+  "key_facts": [
+   "**作用**: 将 Python 函数编译为硬件内核",
+   "**约束**: 函数内部不能使用 `return`、`break`、`continue` 语句",
+   "**参数**: `axis` - 维度轴 (0, 1, 2)",
+   "**返回**: 当前程序在该轴上的 ID",
+   "**用途**: 确定当前程序块处理的数据范围",
+   "**参数**: `axis` - 维度轴 (0, 1, 2)",
+   "**返回**: 该轴上的总程序数",
+   "**用途**: 计算网格大小和边界条件"
+  ],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef kernel_function(...):\n    pass\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/triton_ascend/api_reference.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

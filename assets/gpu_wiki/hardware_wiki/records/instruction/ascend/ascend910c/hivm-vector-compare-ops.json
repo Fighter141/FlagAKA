@@ -1,0 +1,44 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-compare-ops",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.vcmp",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "%r = hivm.hir.vcmp <lt> ins(%a, %b : tensor<16xf32>, tensor<16xf32>)\n                        outs(%dst : tensor<16xi8>) -> tensor<16xi8>"
+  ],
+  "semantics": "hivm.hir.vcmp 比较操作语义：六种 compare_mode、输入 F16/F32/I8/I16/I32/I64 输出 I1/I8、整数比较标量降级矩阵（仅 i32 EQ/NE 走向量路径）、i1→i8 分解预处理与 hfusion.compare 降级。",
+  "constraints": [
+   "`compare_mode`（CompareMode，默认 EQ）：`EQ(0) / NE(1) / LT(2) / GT(3) / GE(4) / LE(5)`。",
+   "输入：F16, F32, I8, I16, I32, I64（src[0] VectorOnly）。",
+   "src[1] 可为标量（带 ImplByScalarOpInterface）。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 比较运算（hivm.hir.vcmp）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_compare_ops"
+   }
+  ]
+ }
+}

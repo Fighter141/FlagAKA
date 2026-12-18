@@ -1,0 +1,166 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.apis-ir-compilation-pipeline-ascend-passes",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|apis-ir-compilation-pipeline-ascend-passes|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-ascend-passes",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): Ascend 特有 Pass（ttir_to_linalg 的 12 步序列）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): Ascend 特有 Pass（ttir_to_linalg 的 12 步序列）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "ttir_to_linalg() 的 Ascend Pass 执行序列与依赖：AutoBlockify、DAG 亲和性优化（dag-sync/scope/ssbuffer）、TritonToStructured（两次）、DiscreteMaskAccessConversion、TritonToAnnotation/Unstructured/HIVM/HFusion/LLVM、BubbleUpOperation 的功能、选项与触发条件。"
+  },
+  "title": "Ascend 特有 Pass（ttir_to_linalg 的 12 步序列）",
+  "summary": "ttir_to_linalg() 的 Ascend Pass 执行序列与依赖：AutoBlockify、DAG 亲和性优化（dag-sync/scope/ssbuffer）、TritonToStructured（两次）、DiscreteMaskAccessConversion、TritonToAnnotation/Unstructured/HIVM/HFusion/LLVM、BubbleUpOperation 的功能、选项与触发条件。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`ttir_to_linalg()` 在 TTIR 优化之后执行以下序列（TTIR → Linalg IR 的适配层），末尾第 12 步 TritonToLinalg 的转换器细节见 triton_to_linalg card。 **顺序约束**：DiscreteMaskAccessConversion 必须先于 TritonToUnstructured；TritonToStructured 执行两次（第二次处理前面 Pass 新引入的指针/mask 表达式）。"
+   },
+   {
+    "heading": "1. AutoBlockify（自动分块）",
+    "anchor": "1-autoblockify",
+    "gist": "逻辑核合并到物理核，减少调度开销。流程：检查 `GetProgramIdOp` → 重算分块 ID → 替换 program_id → 生成上下界 mask → CSE/Canonicalize。 | 选项 | 默认 | 说明 | | `auto_blockify_size` | 1 | 分块大小；`TRITON_ALL_BLOCKS_PARALLEL` 未设置时被强制为 1（不启用） | 启用条件：`TRITON_ALL_BLOCKS_PARALLEL=1` 且 `auto_blockify_size > 1`。"
+   },
+   {
+    "heading": "2. DAG 亲和性优化（TritonAffinityOpt，可选）",
+    "anchor": "2-dag-tritonaffinityopt",
+    "gist": "由 `add_auto_scheduling=True` 启用，面向 Cube+Vector 混合 kernel 的 CV 流水线（纯向量 kernel 不需要）： | 子 Pass | TableGen 名 | 功能 | | DAGSync | `dag-sync` | 构建数据流 DAG，识别 Cube/Vector 亲和性，跨核心操作间插入 `hivm.sync_block_set/wait` 与 GM↔UB 搬运（基于 SharedMemoryAliasAnalysis） | | DAGScope | `d"
+   },
+   {
+    "heading": "3/11. TritonToStructured（指针/mask 线性化）",
+    "anchor": "3-11-tritontostructured-mask",
+    "gist": "处理指针与 mask 表达式中的整除取余：分解为 `PtrState`/`MaskState`，升维消除 div/rem 后重建 load/store。 | 转换器 | 功能 / 局限 | | RewriteAddPtrOp / CreateAddpr | 指针表达式分解与重建；原始迭代轴必须能被分裂轴整除 | | RewriteLoadOp / BuildMask / CreateLoad | mask 分解为 MaskState 并重建 load | | RewriteStoreOp / CreateStore"
+   },
+   {
+    "heading": "4. DiscreteMaskAccessConversion（离散 mask 转换）",
+    "anchor": "4-discretemaskaccessconversion-mask",
+    "gist": "识别非规律/稀疏访存，为离散轴展开做准备： | 转换器 | 变换 | | DiscreteMaskStoreConversion | 非连续 mask store → load→select→store | | DiscreteMaskLoadConversion | 非连续 mask load → 全量 load→select(other) | | DiscreteMaskAtomicAddConversion | 非连续 mask atomic_add → select→atomic_add | 选项：`com"
+   },
+   {
+    "heading": "5. TritonToAnnotation",
+    "anchor": "5-tritontoannotation",
+    "gist": "`triton::AnnotationOp`（`al.compile_hint` 编译提示）→ `annotation::MarkOp`，指导后续硬件特定优化。"
+   },
+   {
+    "heading": "6. TritonToUnstructured（离散轴转标量循环）",
+    "anchor": "6-tritontounstructured",
+    "gist": "`UnstructuredMemAccessConverter<{Load,Store,AtomicRMW,AtomicCAS}Op>`：把含离散轴的张量操作展开为 `scf.for` + `scf.if` 的多重循环标量访存，是 SIMT 混合模式的关键 Pass。"
+   },
+   {
+    "heading": "7-9. 方言转换",
+    "anchor": "7-9",
+    "gist": "| Pass | 转换 | | TritonToHIVM | `al.sync_block_all/set/wait` → HIVM 全局块同步 / 同步设置 / 同步等待 | | TritonToHFusion | `triton::HistogramOp` → `hfusion::HistogramOp`（NPU 专用硬件加速） | | TritonToLLVM | `triton::ElementwiseInlineAsmOp`（`tl.inline_assembly`）→ `LLVM::InlineAsmO"
+   },
+   {
+    "heading": "10. BubbleUpOperation（操作上浮）",
+    "anchor": "10-bubbleupoperation",
+    "gist": "`BubbleUpExtract<tensor::ExtractOp/ExtractSliceOp>`：extract 顺序上移优化数据局部性，索引不依赖循环变量时可把 extract 移出循环，某些场景消除多余循环。"
+   },
+   {
+    "heading": "平台差异",
+    "anchor": "item",
+    "gist": "- `force_simt_template` 影响第 4、6 步行为（混合路径）。 - 部分 Pass 在 910_95 平台行为有差异（经 `compile_on_910_95` 传入）。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [compiler.py#L95](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/backend/compiler.py#L95) - [AutoBlockify.h](https://gitcode.com/Ascend/triton-a"
+   }
+  ],
+  "key_facts": [
+   "`force_simt_template` 影响第 4、6 步行为（混合路径）。",
+   "部分 Pass 在 910_95 平台行为有差异（经 `compile_on_910_95` 传入）。"
+  ],
+  "implementation": {
+   "snippet": "```python\n1. AutoBlockify                      add_auto_blockify(pm, auto_blockify_size)\n2. DAG 亲和性（可选，add_auto_scheduling 控制）\n   dag-sync → dag-scope → CSE/Canonicalize → dag-ssbuf → CSE/Canonicalize\n3. TritonToStructured                add_triton_to_structure(pm, enable_mask_fallback_conversion, optimize_dynamic_offset)\n4. DiscreteMaskAccessConversion      add_discrete_mask_access_conversion(pm, compile_on_910_95, force_simt_template)\n5. TritonToAnnotation                add_triton_to_annotation(pm)\n6. TritonToUnstructured              add_triton_to_unstructure(pm, compile_on_910_95, force_simt_template)\n7. TritonToHIVM                      add_triton_to_hivm(pm)\n8. TritonToHFusion                   add_triton_to_hfusion(pm)\n9. TritonToLLVM                      add_triton_to_llvm(pm)\n10. BubbleUpOperation                add_bubble_up_operation(pm)\n11. TritonToStructured（二次）\n12. TritonToLinalg                   add_triton_to_linalg(pm, False, named_ops, enable_nd2nz_on_vector, enable_select_analysis, compile_on_910_95)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/ascend_passes.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

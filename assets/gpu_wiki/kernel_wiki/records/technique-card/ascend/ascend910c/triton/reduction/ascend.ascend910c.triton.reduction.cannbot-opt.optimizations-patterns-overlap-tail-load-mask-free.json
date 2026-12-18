@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-opt.optimizations-patterns-overlap-tail-load-mask-free",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|optimizations-patterns-overlap-tail-load-mask-free|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-reduction",
+   "implementation-masking",
+   "optimization",
+   "optimizations-patterns-overlap-tail-load-mask-free"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 尾块重叠加载免 Mask",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "行/段幂等归约在 BLOCK < length ≤ 2·BLOCK 且不对齐时，重叠加载尾块并免 mask 合并计算。"
+  },
+  "technique": "尾块重叠加载免 Mask",
+  "what": "行/段幂等归约在 BLOCK < length ≤ 2·BLOCK 且不对齐时，重叠加载尾块并免 mask 合并计算。 — When a **row- or segment-wise idempotent reduction** (max, min, argmax, argmin, any, all) has `BLOCK < length <= 2 * BLOCK` with `length % BLOCK != 0`, cover it with two **unmasked** loads — a main tile `[0, BLOCK)` and an overlapping tail tile `[length-BLOCK,",
+  "when": "A row- or segment-wise idempotent reduction (max, min, argmax, argmin, any, all) runs on rows whose length is not a multiple of `BLOCK`, so the final tile is masked. A typical example: IR shows the masked tail load lowered to a conditional whole-tile fill plus",
+  "caveats": [
+   "**Sum, mean, norm, count, or any non-idempotent reduction**: overlapped elements would be double-counted. Do not apply to softmax's exp-sum pass, rms/layer-norm sums, histograms, or counting.",
+   "`length <= BLOCK` — nothing to overlap; use a single masked or padded-layout tile instead.",
+   "Copy, stencil, or data-movement kernels — duplicated elements corrupt output.",
+   "The masked path is cold (only boundary programs execute it); overlap then just adds a redundant load."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\ncols = tl.arange(0, BLOCK)\nvals = tl.load(row_ptr + cols, mask=cols < n, other=float(\"-inf\"))  # final tile\nrow_max = tl.max(vals, axis=0)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/overlap_tail_load_mask_free.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

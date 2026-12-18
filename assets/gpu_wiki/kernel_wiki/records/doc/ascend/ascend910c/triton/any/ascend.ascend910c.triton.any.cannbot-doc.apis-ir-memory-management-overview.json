@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-memory-management-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-memory-management-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-memory-management-overview",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 内存管理子系统总览（Tensor→MemRef→物理地址变换链与 8 个核心阶段）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 内存管理子系统总览（Tensor→MemRef→物理地址变换链与 8 个核心阶段）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "AscendNPU-IR 内存管理子系统的完整变换链（Bufferization→作用域推断→PlanMemory→对齐→后端 Lowering）、各阶段对应 Pass、地址空间体系、Inplace 复用与 UB 溢出检测。"
+  },
+  "title": "内存管理子系统总览（Tensor→MemRef→物理地址变换链与 8 个核心阶段）",
+  "summary": "AscendNPU-IR 内存管理子系统的完整变换链（Bufferization→作用域推断→PlanMemory→对齐→后端 Lowering）、各阶段对应 Pass、地址空间体系、Inplace 复用与 UB 溢出检测。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "内存管理子系统把高层 Tensor 抽象逐步映射到 NPU 物理地址空间，是编译管线最核心的子系统之一。"
+   },
+   {
+    "heading": "八个核心阶段与对应 Pass",
+    "anchor": "pass",
+    "gist": "| 阶段 | 关键 Pass | 详卡 | | 1. Bufferization：Tensor→MemRef，消除 Tensor 值语义 | `hivm-clone-tensor-empty` 等 | bufferization card | | 2. 内存作用域推断：为每个 alloc 标注地址空间 | `hivm-infer-mem-scope` | 见 memory_hierarchy | | 3"
+   },
+   {
+    "heading": "地址空间体系",
+    "anchor": "item",
+    "gist": "`#hivm.address_space<...>`：zero(0) / gm(1) / cbuf=L1(2) / ca=L0A(3) / cb=L0B(4) / cc=L0C(5) / ub(6)。容量、对齐与数据通路详见 memory_hierarchy。"
+   },
+   {
+    "heading": "PlanMemory 的两个关键行为",
+    "anchor": "planmemory",
+    "gist": "**Inplace 复用**：生命周期不重叠的缓冲区共享同一物理偏移。从 plan-memory.mlir 测试可见的典型规律： - 线性分配：`pointer_cast(0)`, `pointer_cast(8192)`, ... 顺序排布； - 复用：`pointer_cast(0)` 可被多个生命周期错开的缓冲区复用； - 循环内分配的缓冲区需独立偏移，不能与循环外缓冲区复用； - scf.if / scf.for / scf.while 中的缓冲区需特殊处理 yield 操作数的内存规划。 **UB 溢出检"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMAttrs.td#L171-L188](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMAttrs.td#L171-L188) - [plan-memory.mlir](htt"
+   }
+  ],
+  "key_facts": [
+   "线性分配：`pointer_cast(0)`, `pointer_cast(8192)`, ... 顺序排布；",
+   "复用：`pointer_cast(0)` 可被多个生命周期错开的缓冲区复用；",
+   "循环内分配的缓冲区需独立偏移，不能与循环外缓冲区复用；",
+   "scf.if / scf.for / scf.while 中的缓冲区需特殊处理 yield 操作数的内存规划。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n// expected-error {{ub overflow, requires 2560000 bits while 1572864 bits available!}}\n%arg0_ub = memref.alloc() : memref<80000xf32, # hivm.address_space<ub>>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/memory_management/overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

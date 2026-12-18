@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ascend-ext-aux-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ascend-ext-aux-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ascend-ext-aux-ops",
+   "ascend",
+   "cannbot-doc",
+   "implementation-pipeline",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): parallel / compile_hint / multibuffer 辅助操作"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): parallel / compile_hint / multibuffer 辅助操作",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "三种编译器导向辅助操作：al.parallel 扩展并行迭代（bind_sub_block）、compile_hint 附加编译提示元数据、multibuffer 双缓冲流水线。"
+  },
+  "title": "parallel / compile_hint / multibuffer 辅助操作",
+  "summary": "三种编译器导向辅助操作：al.parallel 扩展并行迭代（bind_sub_block）、compile_hint 附加编译提示元数据、multibuffer 双缓冲流水线。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "三种不直接参与计算、通过向编译器传递元数据影响代码生成与优化的辅助操作：`parallel`（扩展并行迭代）、`compile_hint`（编译提示）、`multibuffer`（ping-pong 双缓冲）。"
+   },
+   {
+    "heading": "parallel — 并行范围声明",
+    "anchor": "parallel",
+    "gist": "| 特性 | tl.range | al.parallel | | 基本功能 | 范围迭代 | 范围迭代 | | bind_sub_block | 不支持 | **支持**（多子 Vector 核参与迭代） | | num_stages | 支持 | 支持 | | loop_unroll_factor | 支持 | 支持 | `bind_sub_block=True` 告知编译器将循环迭代分配给多个子 Vector 核（每个 AI Core 含 2 个 Vector Core），适用于所有支持多子 Vector 核"
+   },
+   {
+    "heading": "compile_hint — 编译提示",
+    "anchor": "compile-hint",
+    "gist": "| 参数 | 类型 | 说明 | | `ptr` | `tensor` | 需要附加提示的张量 | | `hint_name` | `str` 或 `constexpr` | 提示名称（必须为字符串） | | `hint_val` | `None`/`bool`/`int`/`constexpr`/`list[int]` | 提示值（list 仅支持整数数组） | | hint_val 类型 | IR 表示 | | `None` | `unit_attr`（仅标记存在） | | `bool` | `bool_att"
+   },
+   {
+    "heading": "multibuffer — 多缓冲（双缓冲）",
+    "anchor": "multibuffer",
+    "gist": "| 参数 | 说明 | | `src` | 需要多缓冲设置的张量 | | `size` | 缓冲区副本数量，**当前仅支持 2** | 原理：创建两个缓冲区副本，一个计算时另一个并行搬运，隐藏搬运延迟： 实现上是 `compile_hint(src, \"hivm.multi_buffer\", size)` 的语法糖。适用场景：循环中数据加载与计算交替，计算当前批时预加载下一批。"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **CV 协同中多子 Vector 核必须用 `al.parallel(bind_sub_block=True)`**，`tl.range` 无此能力。 2. **compile_hint 非侵入**：仅加元数据，不改变计算语义，编译器可忽略；移除所有 hint 不应改变结果。类比 C++ 的 `__attribute__` / `#pragma`。 3. **multibuffer 仅支持 size=2**，不支持三缓冲及以上。 4. **SIMT 模式下 compile_hint 无效**。 5. **自"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [aux_ops.py#L99-L111](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/language/cann/extension/aux_ops.py#L99-L111) - [aux_ops.py#L135-L151](https"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\nclass parallel(range):\n    def __init__(self, arg1, arg2=None, step=None, num_stages=None,\n                 loop_unroll_factor=None, bind_sub_block: bool = False):\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ascend_ext_aux_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

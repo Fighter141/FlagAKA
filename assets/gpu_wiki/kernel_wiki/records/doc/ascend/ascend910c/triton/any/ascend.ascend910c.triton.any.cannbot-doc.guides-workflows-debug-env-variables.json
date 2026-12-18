@@ -1,0 +1,171 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-debug-env-variables",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-debug-env-variables|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "debugging",
+   "guides-workflows-debug-env-variables",
+   "implementation-debugging",
+   "performance-analysis"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 调试环境变量完整参考"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 调试环境变量完整参考",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend 全部调试/编译控制/运行调度环境变量的默认值、取值与作用，含场景组合速查、缓存交互与调试输出层级。"
+  },
+  "title": "调试环境变量完整参考",
+  "summary": "Triton-Ascend 全部调试/编译控制/运行调度环境变量的默认值、取值与作用，含场景组合速查、缓存交互与调试输出层级。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "所有变量默认 0 或未设置；`export VAR=1` 启用。调试时务必配合 `TRITON_DISABLE_CACHE=1` 或 `rm -r ~/.triton/cache`，否则缓存命中导致转储不生效。"
+   },
+   {
+    "heading": "调试与日志类",
+    "anchor": "item",
+    "gist": "| 变量 | 取值 | 作用 | | `TRITON_DEBUG` | 0/1 | 转储中间 IR 到 `~/.triton/dump/`（`kernel.ttir.mlir`、`kernel.ttadapter.mlir`） | | `MLIR_ENABLE_DUMP` | 0/1/kernelName | 每个 MLIR Pass 前后转储 IR；=kernel 名只转储特定 kernel。日志量小、聚焦高层逻辑，日常首选，90% 问题可定位 | | `LLVM_IR_ENABLE_DUMP` | 0/1 |"
+   },
+   {
+    "heading": "编译控制类",
+    "anchor": "item",
+    "gist": "| 变量 | 取值 | 作用 | | `TRITON_ALWAYS_COMPILE` | 0/1 | 忽略缓存强制每次重新编译 | | `DISABLE_LLVM_OPT` | 0/1/字符串 | 1=禁用全部 LLVM 优化；字符串如 `\"disable-lsr\"` 禁用特定优化（LSR 在寄存器压力大的 kernel 可致 10% 性能波动） | | `MLIR_ENABLE_TIMING` | 0/1 | MLIR 编译时间统计 | | `LLVM_ENABLE_TIMING` | 0/1 | LLVM 编译"
+   },
+   {
+    "heading": "运行与调度类",
+    "anchor": "item",
+    "gist": "| 变量 | 取值 | 作用 | | `TRITON_ALL_BLOCKS_PARALLEL` | 0/1 | 逻辑核数自动收敛到物理核数，允许 grid > 65535。**限制**：kernel 逻辑必须对执行顺序不敏感，有原子操作/跨核同步时会死锁 | | `TRITON_ENABLE_TASKQUEUE` | 0/1 | 开启 task_queue | | `TRITON_ENABLE_SANITIZER` | 0/1 | 使能 SANITIZER | | `ENABLE_PRINT_UB_BITS` |"
+   },
+   {
+    "heading": "其他",
+    "anchor": "item",
+    "gist": "| 变量 | 取值 | 作用 | | `TRITON_BENCH_METHOD` | `npu`/`default` | `npu`：do_bench 切换为 `do_bench_npu`（配合 `INDUCTOR_ASCEND_AGGRESSIVE_AUTOTUNE=1`）；`default` 强制原 do_bench | | `TRITON_REMOTE_RUN_CONFIG_PATH` | 路径 | 远程运行配置路径 |"
+   },
+   {
+    "heading": "场景组合速查",
+    "anchor": "item",
+    "gist": "| 场景 | 组合 | | 编译错误排查 | `TRITON_DEBUG=1` + `MLIR_ENABLE_DUMP=1` + `TRITON_DISABLE_CACHE=1`（或 `TRITON_ALWAYS_COMPILE=1`） | | 精度调试 | `TRITON_INTERPRET=1` + `TRITON_DISABLE_CACHE=1`（可叠加 `TRITON_DEVICE_PRINT=1`） | | 运行时打印 | `TRITON_DEVICE_PRINT=1` + `TRITON_DISABLE"
+   },
+   {
+    "heading": "优先级与交互",
+    "anchor": "item",
+    "gist": "缓存影响：`TRITON_ALWAYS_COMPILE=1` 忽略缓存；`MLIR_ENABLE_DUMP=1` 可能受缓存干扰（不生效先清缓存）；`TRITON_KERNEL_OVERRIDE=1` 覆盖缓存中的 kernel。 调试输出层级（粗→细）：`TRITON_DEBUG=1` → `MLIR_ENABLE_DUMP=1` →（`LLVM_IR_ENABLE_DUMP=1` / `TRITON_ENABLE_LLVM_DEBUG=1` → `TRITON_LLVM_DEBUG_ONLY`）；旁支：`TRI"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. `TRITON_ALL_BLOCKS_PARALLEL`、`ENABLE_PRINT_UB_BITS`、`TRITON_ASCEND_COMPILE_SPEED_OPT` 为 NPU 特有。 2. `num_warps`/`num_stages` 在 NPU 上无效，autotune Config 中被忽略。 3. `TRITON_KERNEL_OVERRIDE` 用法：置 1 + 设 `TRITON_OVERRIDE_DIR`，在目录放对应阶段的 IR 文件。"
+   },
+   {
+    "heading": "常见问题",
+    "anchor": "item",
+    "gist": "- `MLIR_ENABLE_DUMP=1` 无输出 → 缓存干扰：清缓存 + `TRITON_ALWAYS_COMPILE=1`。 - LLVM DEBUG 日志太多 → 用 `TRITON_LLVM_DEBUG_ONLY` 限范围；先用 `MLIR_ENABLE_DUMP=1` 定位。 - `TRITON_ALL_BLOCKS_PARALLEL=1` 死锁 → kernel 含原子操作/屏障/顺序依赖时不能开。 - `TRITON_INTERPRET=1` 很慢 → 正常，仅用于精度验证。 - device_p"
+   },
+   {
+    "heading": "相关源",
+    "anchor": "item",
+    "gist": "- 合并来源：`docs_triton_ascend-09-Reference-04-env-variables card`（环境变量完整参考，与本卡主源去重合并）。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - environment_variable_reference card - [debugging card](https://gitcode.com/"
+   }
+  ],
+  "key_facts": [
+   "`MLIR_ENABLE_DUMP=1` 无输出 → 缓存干扰：清缓存 + `TRITON_ALWAYS_COMPILE=1`。",
+   "LLVM DEBUG 日志太多 → 用 `TRITON_LLVM_DEBUG_ONLY` 限范围；先用 `MLIR_ENABLE_DUMP=1` 定位。",
+   "`TRITON_ALL_BLOCKS_PARALLEL=1` 死锁 → kernel 含原子操作/屏障/顺序依赖时不能开。",
+   "`TRITON_INTERPRET=1` 很慢 → 正常，仅用于精度验证。",
+   "device_print 输出截断 → 每线程 GM 缓冲 16 KB 上限，减少打印量。",
+   "合并来源：`docs_triton_ascend-09-Reference-04-env-variables card`（环境变量完整参考，与本卡主源去重合并）。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/debug_env_variables.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

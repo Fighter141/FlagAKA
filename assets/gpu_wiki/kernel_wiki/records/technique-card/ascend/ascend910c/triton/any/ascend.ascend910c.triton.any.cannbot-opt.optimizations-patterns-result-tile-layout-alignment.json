@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-result-tile-layout-alignment",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-result-tile-layout-alignment|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-layout_transform",
+   "optimization",
+   "optimizations-patterns-result-tile-layout-alignment"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 结果 Tile 布局对齐",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "让计算结果 tile 的轴序与输出内存布局对齐，避免 store 期转置退化为标量逐元素写入。"
+  },
+  "technique": "结果 Tile 布局对齐",
+  "what": "让计算结果 tile 的轴序与输出内存布局对齐，避免 store 期转置退化为标量逐元素写入。 — Align the computed result tile's axis order with the output memory layout to avoid store-time transposes that degrade into scalar element writes on Ascend NPU.",
+  "when": "A kernel computes a result tile (typically a `tl.dot` or reduction accumulator) and stores it out, but the tile's axis order is the transpose of the output's contiguous memory layout — for example the tile is `(N, M)` while the output is a row-major `(M, N)` t",
+  "caveats": [
+   "The accumulator has shape `(N, M)` but the output tensor is `(M, N)` contiguously in memory.",
+   "`tl.store` uses pointer expressions that stride across the accumulator's leading dimension in a way that mirrors a transpose.",
+   "Reduction axes, mask broadcasts, and final pointer expressions all orbit around a shape convention that mismatches the output.",
+   "Re-check every reduction axis: changing accumulator shape may require changing the reduction dimension."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# out is a contiguous (M, N) tensor in memory: stride_m = N, stride_n = 1.\n# The accumulator and store tile are organized as (N, M), so the tile's last\n# axis (m) advances by stride N in memory — a store-time transpose that can\n# degrade to scalar writes.\nacc = tl.zeros((BLOCK_N, BLOCK_M), dtype=tl.float32)\n# ... compute into acc ...\ntl.store(out + offs_n[:, None] * stride_n + offs_m[None, :] * stride_m, acc, mask=...)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/result_tile_layout_alignment.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

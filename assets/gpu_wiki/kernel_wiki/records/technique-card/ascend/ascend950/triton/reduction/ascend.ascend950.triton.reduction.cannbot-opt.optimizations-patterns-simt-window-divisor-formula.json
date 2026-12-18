@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.reduction.cannbot-opt.optimizations-patterns-simt-window-divisor-formula",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|reduction|optimizations-patterns-simt-window-divisor-formula|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-reduction",
+   "optimization",
+   "optimizations-patterns-simt-window-divisor-formula",
+   "programming_model"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 950 (Atlas A5) (triton-ascend): SIMT 窗口除数闭式",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "SIMT 路径上固定窗口归约的内层结构修复：按窗口边界推导除数闭式，替代全窗口 masked 计数。"
+  },
+  "technique": "SIMT 窗口除数闭式",
+  "what": "SIMT 路径上固定窗口归约的内层结构修复：按窗口边界推导除数闭式，替代全窗口 masked 计数。 — **Inner-loop structural repair** for **fixed-window reductions** over **affine layouts** on **SIMT paths**: compute each output window's **clipped input bounds once**, use a **closed-form window volume** as normalizer (e.g. mean divisor), and iterate **absolut",
+  "when": "A pooling-style kernel — fixed K_D×K_H×K_W window per output, regular strides — running in SIMT launch mode divides each output by the number of valid window elements: near the borders the window is clipped and the divisor shrinks (avg-pool with `count_include",
+  "caveats": [
+   "**SIMT is not enabled yet** — apply `force-simt-only-discrete-access-950` first on Ascend 950 instead of using this pattern as a pre-SIMT cleanup.",
+   "The kernel is on an **HIVM W-slab** or other non-SIMT compile path where `force_simt_only` is off or incompatible.",
+   "Indices are value-dependent or the window is not a fixed affine span (true gather/scatter with irregular offsets).",
+   "The kernel is already dominated by Cube/matmul work; scalar window bookkeeping is not the bottleneck."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nfor kw in range(KERNEL_W):\n    w = start_w + kw\n    valid_w = (w >= 0) & (w < in_w)\n    mask = valid_d & valid_h & valid_w\n    acc += tl.load(x_ptr + off, mask=mask, other=0.0)\n    count += tl.where(mask, 1, 0)   # divisor accumulated per window element\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/simt_window_divisor_formula.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

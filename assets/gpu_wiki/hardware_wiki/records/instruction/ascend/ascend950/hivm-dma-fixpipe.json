@@ -1,0 +1,44 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend950.instruction.hivm-dma-fixpipe",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend950",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.fixpipe",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "arch35"
+   ],
+   "products": [
+    "ascend950"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.fixpipe ins(%l0c : memref<256x128xf16>)\n                 outs(%dst : memref<256x128xf16, strided<[2048, 1], offset: 0>>)\nhivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(...) outs(...)\n%r = hivm.hir.fixpipe {pre_quant = #hivm.fixpipe_pre_quant_mode<F322F16>,\n                       pre_relu = #hivm.fixpipe_pre_relu_mode<NORMAL_RELU>}\n                      ins(%l0c : tensor<256x128xf32>)\n                      outs(%dst : tensor<256x128xf16>) -> tensor<256x128xf16>",
+   "L0C → [Pre-Quant] → [Pre-ReLU] → [DMA Mode 布局转换] → [Dual Dst 拆分] → GM/UB/L1"
+  ],
+  "semantics": "hivm.hir.fixpipe 操作语义：L0C→GM/UB/L1 的 FIX Pipeline 搬运，随路支持布局转换（NZ2ND/NZ2DN/NZ2NZ）、量化（F322F16/S322I8/F322BF16/QF322F32_PRE）、激活（ReLU/LeakyReLU/PReLU）与双目标拆分。",
+  "constraints": [
+   "数据源是 L0C → fixpipe（可利用随路量化/激活）；数据源是 L1 的 NZ 数据 → hir.nz2nd。",
+   "库函数命名：`fixpipe_{dma_mode}_{dual?}{src_type}_to_{dst_type}_{src_rank}d_to_{dst_rank}d_{dst_space}`。",
+   "双目标模式服务于 Mix（Cube+Vector）混合核心下把 L0C 矩阵拆给两个 UB 做 Cube-Vector 协同。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM DMA Fixpipe（hivm.hir.fixpipe）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_fixpipe"
+   }
+  ]
+ }
+}

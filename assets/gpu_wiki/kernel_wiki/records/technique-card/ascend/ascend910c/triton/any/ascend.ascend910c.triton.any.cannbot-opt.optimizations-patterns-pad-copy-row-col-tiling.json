@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-pad-copy-row-col-tiling",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-pad-copy-row-col-tiling|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-data_copy",
+   "optimization",
+   "optimizations-patterns-pad-copy-row-col-tiling",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Pad-Copy 行列 Tiling",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "把按 numel(out) 展平的 1D pad-copy kernel 改写为行列分块形式，减少逐元素坐标重建的标量开销。"
+  },
+  "technique": "Pad-Copy 行列 Tiling",
+  "what": "把按 numel(out) 展平的 1D pad-copy kernel 改写为行列分块形式，减少逐元素坐标重建的标量开销。 — Rewrite flat 1D copy kernels over `numel(out)` into row–column tiled form to reduce scalar overhead from per-element coordinate reconstruction on the last dimension.",
+  "when": "The kernel is a constant-pad, slice-then-pad, or similar elementwise copy. It indexes the output as one flat range over `numel(out)` and rebuilds every coordinate with div/mod arithmetic on each iteration. A typical example: Profiling shows scalar or masked-lo",
+  "caveats": [
+   "Single linear `offsets` and repeated `//` / `%` on **large strides** to recover the **last** coordinate.",
+   "One **global `valid`** merging every dimension on each lane of a large flat block.",
+   "**Multi-phase** column loops (left / interior / right) with **different** `tl.store` masks.",
+   "The hot path is **gather/scatter** or **index-driven** discrete access (prefer `discrete-access-ub-staging`)."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\noffsets = pid * BLOCK + tl.arange(0, BLOCK)\nd_last = offsets % out_dim_last          # repeated // and % recover coordinates\nrows = offsets // out_dim_last\nvalid = (d_last >= pad_left) & (d_last < pad_left + in_dim_last) & (rows < out_rows)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/pad_copy_row_col_tiling.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.guides-operator-playbooks-math-compute-sort",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|guides-operator-playbooks-math-compute-sort|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "sort"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "compute-ordering",
+   "compute-reduction",
+   "guides-operator-playbooks-math-compute-sort",
+   "implementation",
+   "implementation-memory_management",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Sort 算子（sort-topk） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Sort 算子（sort-topk） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: sorttopk。"
+  },
+  "title": "Sort 算子（sort-topk） 实现手册",
+  "summary": "算子类别: sorttopk。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 math_compute_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§4 Sort 算子（sort-topk）",
+    "anchor": "4-sort-sort-topk",
+    "gist": "**算子类别**: `sort-topk` **典型特征**: 沿指定维度（通常最后一维）对张量排序，支持 `descending`、任意 `dim` **性能基准**: 31 cases 精度全过；几何平均 **2.0393x** vs torch（另一次实测 1.793x），implementation avg latency 约 **0.2243 ms**，framework avg latency 约 **0.4355 ms** ## ⚠️ 排序原语：用 `tl.sort`，且它不是硬件指令  **API"
+   },
+   {
+    "heading": "L1.1 必须按 L（末维长度）分段选择排序策略",
+    "anchor": "l1-1-l",
+    "gist": "- **必须**按 `L = next_pow2(n)` 分段，不同段用不同 kernel： - `L ≤ 4096` → `tl.sort`（单 kernel，最优路径） - `4096 < L ≤ 8192` → 软件 bitonic `sort_2d`（单 kernel） - `L == 16384 且 fp16` → 三段式 sort-merge（多 launch，见 L2.3） - `L > 8192`（一般） → 递归 bitonic（chunk sort + 多级 merge，见 L2.4） - **"
+   },
+   {
+    "heading": "L1.2 必须将排序维度归一化到最后一维",
+    "anchor": "l1-2",
+    "gist": "（见 §1 M1） - **必须**在 `forward()` 中处理 `dim != x.ndim - 1`：permute 使目标维到末维 → contiguous → 排序 → permute 回。 - **Why:** kernel 内部只处理 `(n_rows, n)` 二维逻辑，降维复杂度；多维 grid 在该算子无收益。"
+   },
+   {
+    "heading": "L1.3 必须 pad 到 2 的幂并按方向填极值",
+    "anchor": "l1-3-pad-2",
+    "gist": "（见 §1 M2） - **必须**将末维 `n` pad 到 `L = next_pow2(n)`（上限 32768），pad 值按方向取 `+inf`（asc）/ `-inf`（desc）。 - 排序完成后截断回 `[:, :n]`。 - **How to apply:** `pad_val = -float(\"inf\") if DESCENDING else float(\"inf\")`。"
+   },
+   {
+    "heading": "L1.4 禁止在 kernel 内或 forward 中调用 torch 排序算子",
+    "anchor": "l1-4-kernel-forward-torch",
+    "gist": "（见 GC-4） - **禁止**使用 `torch.sort` / `torch_npu.npu_sort` 等预计算。 - **Why:** 违反纯 Triton 算子实现约束，失去可复用性；`tl.sort` 是 Triton 内建原语，不算 PyTorch 退化。 - **How to apply:** 用 `tl.sort(x, dim=..., descending=...)`；**禁止** `triton.language.extra.cann.extension.sort`（该模块本环境不可用，见顶"
+   },
+   {
+    "heading": "L1.5 Grid 大小必须动态读取实际 vector core 数量",
+    "anchor": "l1-5-grid-vector-core",
+    "gist": "（见 GC-1） - **必须**通过 `triton.runtime.driver.active.utils.get_device_properties(device).get(\"num_vectorcore\", 48)` 获取核数。 - **禁止**硬编码 `num_cores`。 - **How to apply:** `_get_num_vector_cores()` 兜底返回 48。"
+   },
+   {
+    "heading": "L1.6 BLOCK_ROWS 必须按排序方法分别自适应",
+    "anchor": "l1-6-block-rows",
+    "gist": "（见 §1 M4） - **必须**为 `tl.sort` 和软件 bitonic 分别提供 BR 选择函数： - `tl.sort` UB：`L * BR ≤ 8192 (fp32) / 16384 (fp16/bf16)` → `_block_rows_for_extsort` - 软件 bitonic UB：约 50KB / (L × itemsize × 8 live buffers) → `_block_rows_for_L` - 两者目标都是 `grid = cdiv(n_rows, BR) ≤ num"
+   },
+   {
+    "heading": "L1.7 升序大 L 用 tl.sort 时必须用取负 trick",
+    "anchor": "l1-7-l-tl-sort-trick",
+    "gist": "- **必须**对 `tl.sort(8192, descending=False)` 路径使用 `Y = -tl.sort(-X, dim=1, descending=True)`。 - **Why:** `tl.sort` 在 8192 长度上 `descending=True` 仅对 fp16 稳定可用；asc 路径需通过取负转换为 desc。 - **How to apply:** `sort_half_kernel` 中按 `DESCENDING` 分支。"
+   },
+   {
+    "heading": "L1.8 禁止在 kernel 内使用 `continue` / `break`",
+    "anchor": "l1-8-kernel-continue-break",
+    "gist": "（见 transformer-inference card 相关） - **Why:** 该后端对非规整控制流支持有限。 - **How to apply:** 所有场景，用 `tl.where` 条件赋值替代。"
+   },
+   {
+    "heading": "L2.5 chunk 方向递归计算",
+    "anchor": "l2-5-chunk",
+    "gist": "（见 §1 M6 方向交替）"
+   },
+   {
+    "heading": "L3.1 tl.sort 替代自研软件 bitonic",
+    "anchor": "l3-1-tl-sort-bitonic",
+    "gist": "**关键**: `tl.sort` 编译为整体优化的 bitonic 网络，L ≤ 4096 时远快于逐 stage `tl.gather` 的自研实现；`triton.language.extra.cann.extension.sort` 本环境不可用（见顶部说明）。 **可替代方向**: 仅在 `tl.sort` 不可用时回落到软件 bitonic；硬件路径优先级最高。"
+   }
+  ],
+  "key_facts": [
+   "**必须**按 `L = next_pow2(n)` 分段，不同段用不同 kernel：",
+   "`L ≤ 4096` → `tl.sort`（单 kernel，最优路径）",
+   "`4096 < L ≤ 8192` → 软件 bitonic `sort_2d`（单 kernel）",
+   "`L == 16384 且 fp16` → 三段式 sort-merge（多 launch，见 L2.3）",
+   "`L > 8192`（一般） → 递归 bitonic（chunk sort + 多级 merge，见 L2.4）",
+   "`tl.sort` 是 Triton `standard.py` 的软件 bitonic（非硬件指令，见顶部说明），但编译器可",
+   "`tl.sort` 对单次排序长度有上限（UB 约束），L 过大必须拆分",
+   "软件 bitonic 在大 L 上访存与比较次数指数增长，必须递归分块"
+  ],
+  "implementation": {
+   "snippet": "```python\nif dim < 0: dim += x.ndim\nif dim != x.ndim - 1:\n    perm = list(range(x.ndim))\n    perm[dim], perm[-1] = perm[-1], perm[dim]\n    x_t = x.permute(perm).contiguous()\n    y_t = self._sort_lastdim(x_t, descending)\n    return y_t.permute(perm).contiguous()\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/math_compute__sort.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

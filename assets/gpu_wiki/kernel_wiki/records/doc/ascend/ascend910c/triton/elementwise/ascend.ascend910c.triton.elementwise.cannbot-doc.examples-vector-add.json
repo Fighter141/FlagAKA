@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.examples-vector-add",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|examples-vector-add|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-elementwise-arithmetic",
+   "examples-vector-add",
+   "implementation",
+   "implementation-masking",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 向量加法示例（Vector Add on NPU）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 向量加法示例（Vector Add on NPU）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton-Ascend 入门教学示例：逐行讲解 SPMD 向量加法 kernel 的 grid 计算、mask 边界保护与 NPU 适配要点。"
+  },
+  "title": "向量加法示例（Vector Add on NPU）",
+  "summary": "Triton-Ascend 入门教学示例：逐行讲解 SPMD 向量加法 kernel 的 grid 计算、mask 边界保护与 NPU 适配要点。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "最基础的 SPMD 模式教学：每个 program 处理 `BLOCK_SIZE` 个元素的分片，展示 `program_id` / `arange` / `mask` / `cdiv` 的最小用法。向量加法本身是 memory-bound，单独写 kernel 不会比 PyTorch 快，价值在于作为融合与更复杂 kernel 的骨架。"
+   },
+   {
+    "heading": "要点讲解",
+    "anchor": "item",
+    "gist": "- **grid 计算**：1D grid，大小 `triton.cdiv(n_elements, BLOCK_SIZE)`，cdiv 向上取整保证覆盖尾块。 - **偏移构造**：`offsets = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)`，即本 program 负责的全局元素下标。 - **mask 边界保护**：`n_elements` 非 BLOCK_SIZE 整数倍时尾块越界，`tl.load(..., mask=mask)` 越界位置填 0，`tl.st"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. `import torch_npu` 注册后端，张量用 `device='npu'`；无需 `assert x.is_cuda`。 2. **512B 对齐**：BLOCK_SIZE 按 dtype 取对齐倍数——fp32 取 128 的倍数，fp16/bf16 取 256 的倍数。 3. **UB 空间限制**：片上同时存在 x/y/output 三个 tensor，需满足 `3 * BLOCK_SIZE * element_size` 不超 UB——A2/A3 为 96KB（double buffer 开"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [01-vector-add.py](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/tutorials/01-vector-add.py) - [01-vector-add.py](https://gitcode.com/Ascend/tr"
+   }
+  ],
+  "key_facts": [
+   "**grid 计算**：1D grid，大小 `triton.cdiv(n_elements, BLOCK_SIZE)`，cdiv 向上取整保证覆盖尾块。",
+   "**偏移构造**：`offsets = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)`，即本 program 负责的全局元素下标。",
+   "**mask 边界保护**：`n_elements` 非 BLOCK_SIZE 整数倍时尾块越界，`tl.load(..., mask=mask)` 越界位置填 0，`tl.store` 越界位置不写。未 mask 的越界 load 会读到垃圾值（NaN 的常见来源）。",
+   "**BLOCK_SIZE**：编译期 `tl.constexpr`，取 2 的幂；NPU 上建议 256 的倍数。默认 1024，大向量可试 2048/4096。",
+   "**超大向量（> 2^31 元素）**：偏移和 `n_elements` 需用 int64。"
+  ],
+  "implementation": {
+   "snippet": "```python\nimport torch\nimport torch_npu\n\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef add_kernel(x_ptr,\n               y_ptr,\n               output_ptr,\n               n_elements,\n               BLOCK_SIZE: tl.constexpr,\n               ):\n    pid = tl.program_id(axis=0)\n    block_start = pid * BLOCK_SIZE\n    offsets = block_start + tl.arange(0, BLOCK_SIZE)\n    mask = offsets < n_elements\n    x = tl.load(x_ptr + offsets, mask=mask)\n    y = tl.load(y_ptr + offsets, mask=mask)\n    output = x + y\n    tl.store(output_ptr + offsets, output, mask=mask)\n\ndef add(x: torch.Tensor, y: torch.Tensor):\n    output = torch.empty_like(x)\n    n_elements = output.numel()\n    grid = lambda meta: (triton.cdiv(n_elements, meta['BLOCK_SIZE']), )\n    add_kernel[grid](x, y, output, n_elements, BLOCK_SIZE=1024)\n    return output\n\ntorch.manual_seed(0)\nsize = 98432\nx = torch.rand(size, device='npu')\ny = torch.rand(size, device='npu')\noutput_torch = x + y\noutput_triton = add(x, y)\nprint(f'The maximum difference between torch and triton is '\n      f'{torch.max(torch.abs(output_torch - output_triton))}')\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/examples/vector_add.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,153 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.apis-ir-architecture-memory-hierarchy",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|apis-ir-architecture-memory-hierarchy|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-architecture-memory-hierarchy",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): NPU 内存层次详解（GM/L1/L0A/L0B/L0C/UB、数据通路、随路操作）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): NPU 内存层次详解（GM/L1/L0A/L0B/L0C/UB、数据通路、随路操作）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Ascend NPU 各级存储的容量与对齐、AddressSpace 枚举、源-目标地址空间到 Pipeline 的映射、Cube/Vector 数据通路、随路操作（padding/量化/转置/原子）与紧耦合缓冲区机制。"
+  },
+  "title": "NPU 内存层次详解（GM/L1/L0A/L0B/L0C/UB、数据通路、随路操作）",
+  "summary": "Ascend NPU 各级存储的容量与对齐、AddressSpace 枚举、源-目标地址空间到 Pipeline 的映射、Cube/Vector 数据通路、随路操作（padding/量化/转置/原子）与紧耦合缓冲区机制。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "NPU 的各级存储与计算单元、执行流水线紧密绑定，数据搬运由专用 DMA 引擎（MTE 系列）完成，而非统一缓存自动管理。在 HIVM IR 中，每个 `memref` 必须用 `#hivm.address_space<...>` 标注所在存储空间，每次搬运必须使用正确的 Pipeline，跨空间的通路有严格硬件约束。"
+   },
+   {
+    "heading": "存储空间与 AddressSpace 枚举",
+    "anchor": "addressspace",
+    "gist": "| 枚举值（数值） | IR 标识符 | 硬件存储 | 所属计算单元 | | Zero(0) | `zero` | — | 默认/未指定 | | GM(1) | `gm` | HBM/L2 全局内存 | 所有单元共享 | | L1(2) | `cbuf` | L1 Cache | Cube | | L0A(3) | `ca` | L0A Buffer | Cube A 端（矩阵 A 输入） | | L0B(4) | `cb` | L0B Buffer | Cube B 端（矩阵 B 输入） | | L0C(5) |"
+   },
+   {
+    "heading": "容量与对齐（各系列）",
+    "anchor": "item",
+    "gist": "| 空间 | 910B/910_93 | 310B | 910_95/950PR/950DT | 对齐（全架构一致） | | UB | 192KB | 256KB | 248KB（预留 8KB） | 32B | | L1 | 512KB | 1024KB | 512KB | 32B | | L0A / L0B | 64KB | 64KB | 64KB | TableGen 未显式定义 | | L0C | 128KB | 128KB | 256KB | 512B | | DCache | 无 | 无 | 32~120"
+   },
+   {
+    "heading": "源-目标地址空间 → Pipeline → IR 操作",
+    "anchor": "pipeline-ir",
+    "gist": "| 源 → 目标 | Pipeline | IR 操作 | 说明 | | GM → L1 | MTE2 | `hivm.nd2nz` | 支持 ND→NZ 随路转换 | | GM → UB | MTE2 | `hivm.load` | 支持 Padding 随路操作 | | L1 → GM | MTE2 | `copy_cbuf_to_gm` | 支持 NZ→ND | | L1 → L0A/L0B/BT | MTE1 | 内部指令 / `copy_cbuf_to_bt` | Cube 输入加载 | | L1 → U"
+   },
+   {
+    "heading": "数据通路",
+    "anchor": "item",
+    "gist": "Cube 通路： Vector 通路： 950 特有通路： - **L0C → UB 直通**：Cube 结果经 FixPipe 直接进 UB，Cube-Vector 混合计算免 GM 中转（非 950 必须 L0C→GM→UB 绕行）。 - **UB → L1**：Vector 处理结果可回送 L1 供后续 Cube 使用（PIPE_MTE3）。"
+   },
+   {
+    "heading": "随路操作（DMA 硬件顺带完成，无需额外计算指令）",
+    "anchor": "dma",
+    "gist": "| Pipeline | 流向 | 随路操作 | IR 属性/操作 | | MTE1 | L1→L0A/L0B | 矩阵转置 | `a_transpose`/`b_transpose`（mmadL1 内） | | MTE1 | L1→L0A/L0B | 布局转换 | zN↔nZ 互转 | | MTE2 | GM→L1 | ND→NZ | `hivm.nd2nz` | | MTE2 | L1→GM | NZ→ND | `hivm.nz2nd` | | MTE2 | GM→UB | Padding | `pad_mod"
+   },
+   {
+    "heading": "紧耦合缓冲区（TightlyCoupledBuffer）",
+    "anchor": "tightlycoupledbuffer",
+    "gist": "950 特有的 Cube-Vector 通信机制（`#hivm.tightly_coupled_buffer<id>`），由 `InsertCVTightCoupledBuffer` Pass 在 Fixpipe 与 Vector 之间插入，支持 MoveToUb（L0C→UB）与 MoveToL1（UB→L1）两种搬运，避免 GM 中转。Pass 选择逻辑： 编译器侧的插入与内存复用详见 [tightly_coupled_buffer](../memory_management/tightly_coupled_b"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [NPUTargetSpec.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HACC/Targets/NPUTargetSpec.td) - [HIVMAttrs.td](https://gitcod"
+   }
+  ],
+  "key_facts": [
+   "**L0C → UB 直通**：Cube 结果经 FixPipe 直接进 UB，Cube-Vector 混合计算免 GM 中转（非 950 必须 L0C→GM→UB 绕行）。",
+   "**UB → L1**：Vector 处理结果可回送 L1 供后续 Cube 使用（PIPE_MTE3）。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\nmemref<?x?x?x?xf32, # hivm.address_space<cbuf>>\nmemref<256x256xf16, # hivm.address_space<gm>>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/architecture/memory_hierarchy.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

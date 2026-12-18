@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-constraint.guides-constraints-layout-transform-design",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-constraints-layout-transform-design|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compute-elementwise-arithmetic",
+   "compute-indexing",
+   "data_movement-layout_transform",
+   "data_movement-memory_access",
+   "design",
+   "guides-constraints-layout-transform-design",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the '布局变换算子设计约束' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 布局变换算子设计约束",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "当算子属于 permute / transpose / contiguous / reshape-as-copy 等改变数据布局但不改变元素值的算子时，草图应优先采用以下模式。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (布局变换算子设计约束) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "当算子属于 permute / transpose / contiguous / reshape-as-copy 等改变数据布局但不改变元素值的算子时，草图应优先采用以下模式。 识别常见模式：identity、batch transpose、swap adjacent dims、reverse dims、move size-1 dims 等。 为每种常见模式设计独立 kernel 或独立路径；避免把所有情况都落入 1D element-wise gather，因为标量索引计算在 NPU 上代价高。 在草图中用 `@llm_hint: layout_pattern=<pattern>` 标注所识别的模式。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 当算子属于 permute / transpose / contiguous / reshape-as-copy 等改变数据布局但不改变元素值的算子时，草图应优先采用以下模式。"
+  },
+  "observed": "当算子属于 **permute / transpose / contiguous / reshape-as-copy** 等改变数据布局但不改变元素值的算子时，草图应优先采用以下模式。",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 当算子属于 permute / transpose / contiguous / reshape-as-copy 等改变数据布局但不改变元素值的算子时，草图应优先采用以下模式。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/layout_transform_design.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

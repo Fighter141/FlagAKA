@@ -1,0 +1,41 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-custom-custom-macro-op",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.custom_macro",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "def CustomMacroOp : HIVM_CustomOp<\"custom_macro\", [MacroOpTrait]> {\n  let arguments = (ins StrAttr:$name,\n                       Variadic<AnyType>:$inputs,\n                       Variadic<AnyType>:$outputs);\n  let results = (outs Variadic<AnyType>:$results);\n}",
+   "%0 = hivm.hir.custom_macro\n     { hivm.tcore_type = #hivm.tcore_type<VECTOR>,\n       hivm.vf_mode = #hivm.vf_mode<SIMD>,\n       hivm.pipe_in = #hivm.pipe<PIPE_MTE2>,\n       hivm.pipe_out = #hivm.pipe<PIPE_V> }\n     \"my_custom_op\"\n     ins(%arg0, %arg1, ... : memref<?xf32>, tensor<3x3xi64>, ...)\n     outs(%empty : tensor<3x3xf32>) -> tensor<3x3xf32>"
+  ],
+  "semantics": "hivm.hir.custom_macro 操作语义：MacroOpTrait 标记的跨 Pipeline 自定义宏操作，hivm.pipe_in / hivm.pipe_out 双 Pipe 属性，编译器按宏操作自动注入跨 Pipe 同步。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 自定义跨 Pipe 宏操作（hivm.hir.custom_macro）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/custom_custom_macro_op"
+   }
+  ]
+ }
+}

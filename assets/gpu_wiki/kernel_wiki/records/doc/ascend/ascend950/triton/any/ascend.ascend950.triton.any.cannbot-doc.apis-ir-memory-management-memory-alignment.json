@@ -1,0 +1,135 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.apis-ir-memory-management-memory-alignment",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|apis-ir-memory-management-memory-alignment|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "apis-ir-memory-management-memory-alignment",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): 内存对齐 Memory Alignment（对齐 Pass、stride 对齐属性、硬件对齐约束）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): 内存对齐 Memory Alignment（对齐 Pass、stride 对齐属性、硬件对齐约束）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "NPU 硬件对齐约束的编译期保障：hivm-align-alloc-size / mark-stride-align / enable-stride-align / lift-lowest-stride 四个 Pass、stride_align_dims 等标注属性、UB/L1/L0C 对齐数值。"
+  },
+  "title": "内存对齐 Memory Alignment（对齐 Pass、stride 对齐属性、硬件对齐约束）",
+  "summary": "NPU 硬件对齐约束的编译期保障：hivm-align-alloc-size / mark-stride-align / enable-stride-align / lift-lowest-stride 四个 Pass、stride_align_dims 等标注属性、UB/L1/L0C 对齐数值。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "NPU 硬件对内存访问有严格对齐要求。对齐 Pass 确保缓冲区分配与 stride 满足硬件约束，避免未对齐访问的性能下降或执行错误。"
+   },
+   {
+    "heading": "对齐 Pass 链（mark → enable 两段式）",
+    "anchor": "pass-mark-enable",
+    "gist": "| Pass | 作用域 | 功能 | | `hivm-align-alloc-size` | ModuleOp | 自动对齐 `memref.alloc` 的大小：某些操作访问粒度只能对齐到硬件单元大小，调整 alloc 尺寸避免越界 | | `hivm-mark-stride-align` | FuncOp | 分析所有 HIVM 操作，为其 memref 操作数自动加 `stride_align_dims` + `stride_align_value_in_byte` 标注 | | `hivm-enable-"
+   },
+   {
+    "heading": "对齐标注属性",
+    "anchor": "item",
+    "gist": "| 属性 | 功能 | | `hivm.stride_align_dims` | 标记需 stride 对齐的维度 | | `hivm.stride_align_value_in_byte` | stride 对齐的字节值 | | `hivm.alloc_align_dims` | 分配时需对齐的维度 | | `hivm.alloc_align_value_in_byte` | 分配对齐的字节值 | 这些标注经 `annotation.mark` 挂在 memref 上，由 mark/enable 两个 Pass"
+   },
+   {
+    "heading": "硬件对齐约束（NPUTargetSpec.td，全架构一致）",
+    "anchor": "nputargetspec-td",
+    "gist": "| 地址空间 | 对齐大小 | 源码字段 | | UB | 256 bits（32B） | `UbAlignSize = 256` | | L1 | 256 bits（32B） | `L1AlignSize = 256` | | L0C | 4096 bits（512B） | `L0cAlignSize = 4096` | L0A/L0B 未在 TableGen 中显式定义对齐字段。注意 Reg-based 架构（310B/950）对非单位末维 stride 有更严格的对齐要求，架构差异见 [npu_hardwar"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td#L437-L449](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/Transforms/Passes.td#L437-L449) - [Passes.td#L451-L461"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n// 前：末维不连续（stride=8，元素 2 字节）\n%0 : memref<16xf16, strided<[8]>>\n// 后：拆出单位维，最内层连续\n%0 : memref<16x1xf32, strided<[8, 1]>>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/memory_management/memory_alignment.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

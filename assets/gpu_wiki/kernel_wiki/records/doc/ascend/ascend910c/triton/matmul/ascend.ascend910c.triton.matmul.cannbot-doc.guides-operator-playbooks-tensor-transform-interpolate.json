@@ -1,0 +1,129 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.guides-operator-playbooks-tensor-transform-interpolate",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|guides-operator-playbooks-tensor-transform-interpolate|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "interpolate_bilinear"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "compute-indexing",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-tensor-transform-interpolate",
+   "implementation",
+   "implementation-masking",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Interpolate bilinear 路径关键 kernel"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Interpolate bilinear 路径关键 kernel",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Interpolate 算子 bilinear 路径的 Triton kernel 实现与易错点。"
+  },
+  "title": "Interpolate bilinear 路径关键 kernel",
+  "summary": "Interpolate 算子 bilinear 路径的 Triton kernel 实现与易错点。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "主卡见 tensor_transform__interpolate card， 类别约束见 tensor_transform_constraints card。"
+   },
+   {
+    "heading": "L3.4b bilinear 下采样/general 预计算 x 坐标版 `bilinear_general_precomputed_x_kernel`（L1.14 强制）",
+    "anchor": "l3-4b-bilinear-general-x-bilinear-genera",
+    "gist": "L3.4 的 `bilinear_general_vec_kernel` 在 kernel 内重算 x 坐标，性能差。**必须**用本节版本：x0/x1/xlambda 由 host 预计算传入。 host 分派：bilinear 的 general/下采样分支（非 2x 上采样、非 0.5x 下采样）调用本 kernel，先 `x0,x1,xl = _precompute_bilinear_x_coords(W_in, W_out, align_corners, scale_w)` 再传入。"
+   },
+   {
+    "heading": "L3.5 上采样 2D 垂直分块 + host 预计算 x 坐标 `bilinear_2d_tiled_precomputed_x_kernel`",
+    "anchor": "l3-5-2d-host-x-bilinear-2d-tiled-precomp",
+    "gist": "**关键**：x 坐标（x0/x1/xlambda）对所有输出行相同，**必须 host 预计算**为三张量表传入 kernel，禁止 kernel 内每个 w tile 重算。kernel 内重算 x 坐标的旧版本（vec_kernel）会导致上采样 shape 极慢。 **Opt10：x 表 load 复用（2D tiled kernel）**：上面 kernel 中 `x0/x1/xlambda` 的 `tl.load` 在 `for dh` 内、`for w_start` 内，每个 dh 重复 load 同"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef bilinear_half_pool_kernel(\n    input_ptr, output_ptr,\n    N, C, H_in, W_in, H_out, W_out,\n    BLOCK_W: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    total_rows = N * C * H_out\n    num_programs = tl.num_programs(0)\n    rows_per_prog = (total_rows + num_programs - 1) // num_programs\n    row_start = pid * rows_per_prog\n    row_end = row_start + rows_per_prog\n    if row_end > total_rows:\n        row_end = total_rows\n\n    QUARTER = 0.25\n\n    for row in range(row_start, row_end):\n        n = row // (C * H_out)\n        tmp = row - n * C * H_out\n        c = tmp // H_out\n        h = tmp - c * H_out\n\n        y0 = 2 * h\n        y1 = y0 + 1\n        if y1 >= H_in:\n            y1 = H_in - 1\n\n        input_base = (n * C + c) * H_in * W_in\n        output_row_off = ((n * C + c) * H_out + h) * W_out\n\n        for w_start in range(0, W_out, BLOCK_W):\n            w_offs = tl.arange(0, BLOCK_W)\n            w_idx = w_start + w_offs\n            mask = w_idx < W_out\n\n# 一次 contiguous load 2*BLOCK_W 元素，禁止拆成 4 次 strided load\n            in_start = 2 * w_start\n            in_offs = tl.arange(0, 2 * BLOCK_W)\n            in_idx = in_start + in_offs\n            in_mask = in_idx < W_in\n\n            row0 = tl.load(input_ptr + input_base + y0 * W_in + in_idx,\n                           mask=in_mask, other=0.0).to(tl.float32)\n            row1 = tl.load(input_ptr + input_base + y1 * W_in + in_idx,\n                           mask=in_mask, other=0.0).to(tl.float32)\n\n            row0_pairs = tl.reshape(row0, [BLOCK_W, 2])\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/tensor_transform__interpolate_bilinear.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,148 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-kernel-warmup",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-kernel-warmup|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "guides-workflows-kernel-warmup",
+   "testing"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): kernel.warmup：只编译不执行的预热用法"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): kernel.warmup：只编译不执行的预热用法",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton kernel.warmup 的正确用法与边界：dtype 占位免分配设备内存、未对齐指针必须传真实张量、Autotune 下逐候选配置编译与 FutureKernel 处理、warmup 不做 benchmark 不选优、缓存命中验证方法。"
+  },
+  "title": "kernel.warmup：只编译不执行的预热用法",
+  "summary": "Triton kernel.warmup 的正确用法与边界：dtype 占位免分配设备内存、未对齐指针必须传真实张量、Autotune 下逐候选配置编译与 FutureKernel 处理、warmup 不做 benchmark 不选优、缓存命中验证方法。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "触发条件：希望在服务启动或 CI 阶段提前承担 Triton kernel 的编译开销，或只验证 kernel 能否编译 而不实际执行。"
+   },
+   {
+    "heading": "1. 机制与适用场景",
+    "anchor": "1",
+    "gist": "`kernel.warmup(*args, grid=...)` 只编译 kernel，不执行；编译产物写入 Triton 缓存，后续真实 launch 直接命中。适用场景： - **降低首次推理时延**：真实请求不再等待编译，冷启动无卡顿； - **提前暴露编译错误**：编译问题在启动或 CI 阶段即可发现，避免推迟到运行时； - **只验证编译、不执行**：可不分配输出、不实际运行，仅确认 kernel 能否编译。"
+   },
+   {
+    "heading": "2. 普通 JIT kernel",
+    "anchor": "2-jit-kernel",
+    "gist": "`warmup()` 只依赖参数类型和指针属性，不读取张量内容，因此可以用 dtype 占位、不分配设备内存 （设备内存紧张或启动脚本尚未准备输入数据时尤其方便）： 两个要点： - `grid` 必须显式传入； - 返回值是 `CompiledKernel`，可以读取 `metadata`、`asm` 等编译结果。 **什么时候必须传真实张量**：dtype 占位符按“指针 16 字节对齐”的普通张量处理；如果真实输入是 切片、偏移视图等可能未对齐的指针，应传真实张量，否则编译特化可能不同："
+   },
+   {
+    "heading": "3. Autotune kernel",
+    "anchor": "3-autotune-kernel",
+    "gist": "带 `@triton.autotune` 的 kernel，warmup 会编译**每个候选配置**： 与普通 kernel 的三点不同： - 返回值是列表，每个候选配置一项；Ascend 后端默认并行编译，元素可能是 `FutureKernel`， 用 `.result()` 取到 `CompiledKernel` 后统一处理； - `configs=[]` 的自动 Tiling 同样支持；并行编译的异常会在 `warmup()` 返回前抛出； - warmup **不做 benchmark、不选最优配置**——"
+   },
+   {
+    "heading": "4. 注意事项（失效边界）",
+    "anchor": "4",
+    "gist": "- warmup 不会读写输入输出，也**不会**发现越界、数值错误、UB 溢出等运行时问题；这些仍要靠 真实执行与精度对比来发现。 - warmup 的收益依赖缓存命中：真实 launch 应与 warmup 使用相同的 Triton 缓存目录 （`TRITON_CACHE_DIR`）和编译选项。 - 验证是否命中：开启 `TRITON_DEBUG=1`，真实 launch 命中缓存后不会再出现该 kernel 的编译日志。 - 来源 host 说明：本卡来源页只存在于 `github.com/triton-la"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "- warmup_guide card（primary） - [README_zh card](https://github.com/triton-lang/triton-ascend/blob/ae07d3d13917a53300bb74127604242f7bf0"
+   }
+  ],
+  "key_facts": [
+   "**降低首次推理时延**：真实请求不再等待编译，冷启动无卡顿；",
+   "**提前暴露编译错误**：编译问题在启动或 CI 阶段即可发现，避免推迟到运行时；",
+   "**只验证编译、不执行**：可不分配输出、不实际运行，仅确认 kernel 能否编译。",
+   "`grid` 必须显式传入；",
+   "返回值是 `CompiledKernel`，可以读取 `metadata`、`asm` 等编译结果。",
+   "返回值是列表，每个候选配置一项；Ascend 后端默认并行编译，元素可能是 `FutureKernel`，",
+   "`configs=[]` 的自动 Tiling 同样支持；并行编译的异常会在 `warmup()` 返回前抛出；",
+   "warmup **不做 benchmark、不选最优配置**——选优仍发生在第一次真实 launch，不要把 warmup"
+  ],
+  "implementation": {
+   "snippet": "```python\ncompiled = add_kernel.warmup(\n    torch.float32, torch.float32, torch.float32, n,\n    BLOCK_SIZE=256, grid=grid,\n)\nprint(compiled.metadata)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/kernel_warmup.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

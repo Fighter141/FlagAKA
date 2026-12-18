@@ -1,0 +1,43 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-overview",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.vector-overview",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "HIVM_Op（前缀 hir.）\n  └── HIVM_StructuredOp（HIVMStructuredOpInterface / MemoryEffects / Flatten / LibraryFunction）\n        └── HIVM_VectorOp（PIPE_V, VectorCoreTypeTrait, AlwaysSpeculatable,\n                            SinglePipeOpTrait, DestinationStyleOpInterface）\n              ├── HIVM_ElementwiseNaryOp（AttrSizedOperandSegments, 同 rank,\n              │     UniformReassociationFlatten, CollapsibleConsecutiveTargetDims, TransposableOTF）\n              │     ├── HIVM_ElementwiseUnaryOp   （N=1）\n              │     ├── HIVM_ElementwiseBinaryOp  （N=2）\n              │     └── HIVM_ElementwiseTernaryOp （N=3）\n              └── 独立向量操作（vbrc / vreduce / vtranspose / varange / vgather ...）"
+  ],
+  "semantics": "HIVM 向量操作族总览：HIVM_VectorOp 基类与 Elementwise N-ary 模板、PIPE_V 归属、OTF 广播/转置 traits、操作分类索引与 HFusion/linalg 降级关系。",
+  "constraints": [
+   "标准算术（vadd/vsub/vmul/vdiv/vabs/vexp/vln 等）→ `linalg` 对应操作（linalg.add/exp 等）。",
+   "特殊语义操作 → HFusion：vrelu/vnot → `hfusion.elemwise_unary`；vcast → `hfusion.cast`；vcmp → `hfusion.compare`；vreduce → `hfusion.reduce[_with_index]`；varange → `hfusion.arange`；vinterleave/vdeinterleave → `hfusion.interleave/deinterleave`。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 向量操作总览（PIPE_V、继承层次与操作分类）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_overview"
+   }
+  ]
+ }
+}

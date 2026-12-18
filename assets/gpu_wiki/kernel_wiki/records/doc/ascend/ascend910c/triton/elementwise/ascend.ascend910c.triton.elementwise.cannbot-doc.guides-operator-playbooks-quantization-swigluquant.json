@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.guides-operator-playbooks-quantization-swigluquant",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-operator-playbooks-quantization-swigluquant|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "swigluquant"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-elementwise-activation",
+   "compute-quantization",
+   "guides-operator-playbooks-quantization-swigluquant",
+   "implementation",
+   "implementation-masking",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): SwigluQuant 算子（quantization-activation） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): SwigluQuant 算子（quantization-activation） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: quantizationactivation。"
+  },
+  "title": "SwigluQuant 算子（quantization-activation） 实现手册",
+  "summary": "算子类别: quantizationactivation。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 quantization_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§3 SwigluQuant 算子（quantization-activation）",
+    "anchor": "3-swigluquant-quantization-activation",
+    "gist": "**算子类别**: `quantization-activation` **典型特征**: 对 SwiGLU 激活结果做逐行静态或动态 INT8/INT4 量化，支持 smooth scales、offsets、group index **性能基准**: 52 cases 精度全过；纯 Triton 实现几何平均 **0.5067x** vs torch，implementation latency 约 **0.265 ms** **评判口径**: framework 参考实现为高度优化的 `torch_npu.n"
+   },
+   {
+    "heading": "§3.0 算子语义",
+    "anchor": "3-0",
+    "gist": "**输入**: - `x`: 任意前缀 shape + 最后一维 `2 * half_dim` 的激活张量 - `smooth_scales`: 可选，1D `[num_groups]` 或 2D `[num_groups, half_dim]` 缩放 - `offsets`: 可选，仅 static 模式有效，1D 或 2D 偏移 - `group_index`: 可选，映射每行属于哪个 group - `activate_left`: bool，决定 SwiGLU 用 `sigmoid(left) * righ"
+   },
+   {
+    "heading": "L1.1 必须拆分 static / dynamic 两个 kernel",
+    "anchor": "l1-1-static-dynamic-kernel",
+    "gist": "- **必须**为 `quant_mode=0`（static）和 `quant_mode=1`（dynamic）分别编写 `@triton.jit` kernel，host 侧通过 `_route` 二选一启动 - **Why:** - static 模式直接量化，dynamic 模式需要 Pass 1 求 `max_abs`、Pass 2 量化 - 合并为单一 kernel 会在内部引入大量 `tl.where(quant_mode==1, ...)` 分支，向量利用率低、编译器难以优化 - **How to"
+   },
+   {
+    "heading": "L1.2 必须使用 1D Grid + 核内循环，且 grid 必须钳制到 VEC_CORE_NUM",
+    "anchor": "l1-2-1d-grid-grid-vec-core-num",
+    "gist": "（通用模式见 §1 Q2） - **必须** `grid = (min(M, VEC_CORE_NUM),)`，kernel 内 `for row in range(pid, M, num_programs)` 循环处理多行 - **禁止** `grid = (M,)`（每行一个 program，M 大时严重过饱和，全部串行排队，实测性能 0.01x，损失 10-50 倍） - **禁止** 多维 grid（未带来收益，增加调度复杂度） - static kernel 内部按 `rows_per_prog` 循环处"
+   },
+   {
+    "heading": "L1.3 禁止在 kernel 内或 forward 中调用 torch / torch_npu 计算",
+    "anchor": "l1-3-kernel-forward-torch-torch-npu",
+    "gist": "（见 §1 Q6） - **禁止**使用 `torch_npu.npu_swiglu_quant` 预计算 dynamic scale - **Why:** 违反 Triton-Ascend 算子实现约束；虽然可能提升 `speedup_vs_torch`，但失去纯 Triton 意义，无法沉淀为可复用 kernel - **How to apply:** dynamic scale 必须在 Triton kernel 内部通过 `tl.max` + vector division 计算"
+   },
+   {
+    "heading": "L1.4 禁止 `tl.sigmoid`，必须手写 sigmoid",
+    "anchor": "l1-4-tl-sigmoid-sigmoid",
+    "gist": "- **必须**使用 `x / (1.0 + tl.exp(-x))` - **禁止**使用 `tl.sigmoid` - **Why:** `tl.sigmoid` 在 Ascend 后端会产生系统性数值偏差，导致大量 case 精度 fail - **How to apply:** 所有场景"
+   },
+   {
+    "heading": "L1.5 INT4 输出必须按 (odd << 4) | even 打包",
+    "anchor": "l1-5-int4-odd-4-even",
+    "gist": "- **必须**将相邻两个 INT8 值各取低 4 位：`packed = ((q_odd & 0x0F) << 4) | (q_even & 0x0F)` - **Why:** 与 `torch.quint4x2` 存储布局一致 - **How to apply:**"
+   },
+   {
+    "heading": "L1.6 dynamic 模式下 scale 必须使用 vector division 路径",
+    "anchor": "l1-6-dynamic-scale-vector-division",
+    "gist": "- **必须**先按行将 `max_abs` 存入全局内存，再以 tile 为单位 load 一个短向量 `max_vec`，执行 `int_scale / max_vec` - **禁止**在量化的内层循环里对每行单独做标量除法 `int_scale / max_abs` - **Why:** - Triton-Ascend 标量除法与向量除法的 ULP 行为不同 - 标量路径会在大 fp32 dynamic-int8 shape 上产生 off-by-1 - **How to apply:** - Pass 1"
+   },
+   {
+    "heading": "L1.7 clip 必须在 int32 阶段使用 `tl.maximum/tl.minimum`",
+    "anchor": "l1-7-clip-int32-tl-maximum-tl-minimum",
+    "gist": "- **必须**按 `nearbyint → .to(tl.int32) → tl.maximum/tl.minimum → .to(tl.int8)` 顺序执行 - **禁止**对 int32 使用 `tl.clamp` - **Why:** `tl.clamp` 仅支持浮点；`tl.maximum/tl.minimum` 在 int32 上效率更优 - **How to apply:** 所有量化路径"
+   },
+   {
+    "heading": "L1.8 Grid 大小必须动态读取实际 vector core 数量",
+    "anchor": "l1-8-grid-vector-core",
+    "gist": "（见 §1 Q1） - **禁止**硬编码 `num_cores`"
+   },
+   {
+    "heading": "L1.9 禁止在 kernel 内使用 `continue` / `break`",
+    "anchor": "l1-9-kernel-continue-break",
+    "gist": "（见 §1 Q7）"
+   }
+  ],
+  "key_facts": [
+   "`x`: 任意前缀 shape + 最后一维 `2 * half_dim` 的激活张量",
+   "`smooth_scales`: 可选，1D `[num_groups]` 或 2D `[num_groups, half_dim]` 缩放",
+   "`offsets`: 可选，仅 static 模式有效，1D 或 2D 偏移",
+   "`group_index`: 可选，映射每行属于哪个 group",
+   "`activate_left`: bool，决定 SwiGLU 用 `sigmoid(left) * right` 还是 `sigmoid(right) * left`",
+   "`quant_mode`: 0=static, 1=dynamic",
+   "`dst_type`: `torch.int8` 或 `torch.quint4x2`",
+   "`out_quant`: 量化后的 int8/int4 张量"
+  ],
+  "implementation": {
+   "snippet": "```python\nVEC_CORE_NUM = triton.runtime.driver.active.utils.get_device_properties(device).get(\"num_vectorcore\", 48)\n  grid = (min(M, VEC_CORE_NUM),)\n  kernel[grid](..., num_cores=VEC_CORE_NUM, ...)\n# kernel 内：\n  for row in range(pid, M, num_programs):\n      ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/quantization__swigluquant.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

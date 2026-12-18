@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-techniques-core-mapping",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-techniques-core-mapping|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "memory",
+   "optimization",
+   "optimizations-techniques-core-mapping",
+   "parallelism",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Core Mapping 策略",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend Core Mapping 三种策略（列优先/行优先/对角线）的选择决策、GROUP_SIZE 调参与 L2 局部性原理。"
+  },
+  "technique": "Core Mapping 策略",
+  "what": "Triton Ascend Core Mapping 三种策略（列优先/行优先/对角线）的选择决策、GROUP_SIZE 调参与 L2 局部性原理。 — Core Mapping 决定每个 AI Core 处理哪个 (M,N) 输出 tile。策略选择直接影响 L2 缓存复用、负载均衡和 bank conflict 模式。选择不当可损失 20-40% 性能。",
+  "when": "Optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "M≥512 且 N≥512 → 对角映射（`dl.grouped_launch_diagonal`）",
+   "两档都稳定在 **1.29–1.34×**，轮间波动 ≤2%；`GM=0`/`GM=8` 的时间区间也各只有 1–2% 宽度；",
+   "收益来源：同组并发 program 共享同一 B 面板，减少 HBM 重复流量；B 足迹越大、并发 program 越多，收益越明显（本探针 34 MB 已起效）；",
+   "仍**不能当固定倍数**：换 shape/tile/网格要按本协议复测；但\"**它能带来 1.3× 量级**\"是可复现的结论；"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nimport statistics, time\nimport torch, torch_npu  # noqa: F401\nimport triton\nimport triton.language as tl\n\nBM, BN, BK = 128, 256, 64\n\n\n@triton.jit\ndef gemm(a_ptr, b_ptr, c_ptr, M, N, K, BM: tl.constexpr, BN: tl.constexpr,\n         BK: tl.constexpr, GM: tl.constexpr):\n    pid = tl.program_id(0); npg = tl.num_programs(0)\n    nt_n = tl.cdiv(N, BN); nt_m = tl.cdiv(M, BM); total = nt_m * nt_n\n    for t in range(pid, total, npg):\n        if GM > 0:                                        # L2 分组\n            tpg = GM * nt_n; gid = t // tpg\n            first = gid * GM; gsz = tl.minimum(nt_m - first, GM)\n            rem = t - gid * tpg\n            tm = first + (rem % gsz); tn = rem // gsz\n        else:                                             # 行优先\n            tm = t // nt_n; tn = t % nt_n\n        rm = tm * BM + tl.arange(0, BM)\n        rn = tn * BN + tl.arange(0, BN)\n        acc = tl.zeros((BM, BN), dtype=tl.float32)\n        for k0 in range(0, K, BK):\n            rk = k0 + tl.arange(0, BK)\n            av = tl.load(a_ptr + rm[:, None] * K + rk[None, :])\n            bv = tl.load(b_ptr + rn[:, None] * K + rk[None, :])\n            acc += tl.dot(av, bv.T)\n        tl.store(c_ptr + rm[:, None] * N + rn[None, :], acc.to(tl.bfloat16))\n\n\ndef once(fn):                                             # 单次耗时：前后各 sync\n    torch.npu.synchronize(); t0 = time.perf_counter()\n    fn(); torch.npu.synchronize()\n    return (time.perf_counter() - t0) * 1e3\n\n\ndef burn(ms=800):                                         # 烧机稳定频率\n    x = torch.randn(4096, dtype=torch.float32, device=\"npu\")\n    end = time.time() + ms / 1e3\n    while time.time() < end:\n        torch.mul(x, 1.0001, out=x)\n    torch.npu.synchronize()\n\n\nM, K = 8192, 2048\na = torch.randn((M, K), dtype=torch.bfloat16, device=\"npu\")\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/core_mapping.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

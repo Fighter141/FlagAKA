@@ -1,0 +1,177 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-hfusion-transforms",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-hfusion-transforms|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-hfusion-transforms",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 变换 Pass（融合、调度、向量化与规范化）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 变换 Pass（融合、调度、向量化与规范化）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HFusion 方言 40+ 变换 Pass 分类清单：HFusionOpFusion / AutoSchedule / AutoVectorize(V2) 核心链路与关键选项，外联、规范化、归约优化、缓冲管理、Tiling、符号函数管理与 Triton 适配 Pass。"
+  },
+  "title": "HFusion 变换 Pass（融合、调度、向量化与规范化）",
+  "summary": "HFusion 方言 40+ 变换 Pass 分类清单：HFusionOpFusion / AutoSchedule / AutoVectorize(V2) 核心链路与关键选项，外联、规范化、归约优化、缓冲管理、Tiling、符号函数管理与 Triton 适配 Pass。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HFusion 阶段的变换完成算子融合、自动调度、向量化与各类规范化，是从前端图到硬件映射前的全部高层优化。HFusion 方言操作见 overview，方言层变换视角见 transforms；在完整 pipeline 中的执行顺序见 pass_dependencies card。"
+   },
+   {
+    "heading": "HFusionOpFusion（`hfusion-fuse-ops`，ModuleOp）",
+    "anchor": "hfusionopfusion-hfusion-fuse-ops-moduleo",
+    "gist": "将多个算子融合为一个 kernel。关键选项： | 选项 | 默认 | 说明 | | `output-mode` | `Multiple` | 外联函数输出模式：`multi`/`single`/`single-aggr` | | `fusion-mode` | `Unknown` | 融合类型，由标签决定 | | `always-inline` | false | 外联函数始终内联 | | `move-out-to-param` | true | tensor 输出移到参数 | | `max-horizontal"
+   },
+   {
+    "heading": "AutoSchedule（`hfusion-auto-schedule`，ModuleOp）",
+    "anchor": "autoschedule-hfusion-auto-schedule-modul",
+    "gist": "自动调度融合后的 kernel。关键选项：`block-dim`（块数，默认 1）、`enable-auto-multi-buffer`、`enable-deterministic-computing`（默认 true）、`max-buffer-count-tuning`、`enable-count-buffer-dma-opt`、`cube-tiling-tuning`、`external-tiling-func-path`（外部 tiling 函数路径）。"
+   },
+   {
+    "heading": "向量化",
+    "anchor": "item",
+    "gist": "| Pass | CLI 参数 | 说明与关键选项 | | AutoVectorize | `hfusion-auto-vectorize` | linalg 命名算子 → 向量操作；`vector-length`（默认 256 字节）、`peel-loops`、`max-vectorize-axes`、`tree-reduce` | | AutoVectorizeV2 | `hfusion-auto-vectorize-v2` | 第二代，支持 tile/fuse/vectorize；`max-fused-ops"
+   },
+   {
+    "heading": "函数外联",
+    "anchor": "item",
+    "gist": "| Pass | CLI 参数 | 说明 | | OutlineVectorFunction | `outline-vector-function` | 外联向量函数 | | OutlineSingleOp | `hfusion-outline-single-op` | 单 linalg 算子外联为 kernel；`move-out-to-param` | | PullSliceIntoVectorFunction | `hfusion-pull-slice-into-vector-function` | extr"
+   },
+   {
+    "heading": "形状与类型规范化",
+    "anchor": "item",
+    "gist": "| Pass | CLI 参数 | 说明 | | FlattenOps | `hfusion-flatten-ops` | 展平 linalg/hfusion 算子；`flatten-mode`（greedy/tidy）、`multi-dynamic-shape`、`register-based`、`skip-scope` | | Normalize | `hfusion-normalize-ops` | 规范化 HFusion 操作；`enable-high-precision`（sin/cos 高精度，默认 t"
+   },
+   {
+    "heading": "算子变换",
+    "anchor": "item",
+    "gist": "| Pass | CLI 参数 | 说明 | | ConvertGenericToNamedOp | `hfusion-convert-generic-to-named` | linalg.generic → 命名算子 | | HFusionInlineBrc | `hfusion-inline-brc` | 内联广播类操作 | | SimplifyOps | `hfusion-simplify-ops` | 简化操作 | | ReorderOpsByBFS | `hfusion-reorder-ops` | 按"
+   },
+   {
+    "heading": "归约优化",
+    "anchor": "item",
+    "gist": "- **ComposeMultiReduce**（`hfusion-compose-multi-reduce`）：多归约组合；`max-compose`、`max-dist-diff`、`aggressive`（激进 reshape 匹配）。 - **DecomposeMulti**（`hfusion-decompose-multi`）：多输出算子分解为单输出算子。"
+   },
+   {
+    "heading": "缓冲与内存管理",
+    "anchor": "item",
+    "gist": "CacheIO（`hfusion-cache-io`）、CacheIOForReturnArg、ReCacheIO、RemoveCacheIO 为一组 IO 缓存 Pass；HoistTensorEmpty（`hfusion-hoist-tensor-empty`）把 tensor.empty 提升并合并为一个函数参数；TensorResToOutParams（`hfusion-tensor-results-to-out-params`）把张量结果移到输出参数，支持 `include-symbols` 过滤与 `e"
+   },
+   {
+    "heading": "Tiling 与形状推断",
+    "anchor": "tiling",
+    "gist": "- **PackTilingData**（`hfusion-pack-tiling-data`）：动态 tiling 信息打包为结构体；`pack-tiling-key`（默认 true）、`emit-get-tiling-struct-size-function`。 - **ConstantizeTilingData**（`hfusion-constantize-tiling-data`）：tiling 函数与设备函数间传播常量。 - **InferOutShapesPass**（`hfusion-infer-o"
+   },
+   {
+    "heading": "符号与函数管理",
+    "anchor": "item",
+    "gist": "FoldSymbolicDim / UnfoldSymbolicDim（`hfusion-fold-symbolic-dim` / `hfusion-unfold-symbolic-dim`，tensor.dim ↔ hfusion::SymbolicDimOp）、DropSymbols、EliminateDuplicateFuncs、InferFuncFusionKind、SimplifyVFArgs、MergeVecScope（`hfusion-merge-vf`，`merge-level` 0/1/2、`me"
+   },
+   {
+    "heading": "Triton 适配",
+    "anchor": "triton",
+    "gist": "- **AdaptTritonKernel**（`adapt-triton-kernel`）：适配 Triton kernel。 - **PreVectorizationFusion**（`hfusion-pre-vectorization-fusion`）：向量化前逐元素融合与泛化；`enable-triton-compile`、`max-fused-elementwise-ops`。 - **AddFFTSAddr**（`hfusion-add-ffts-addr`）：为函数参数和注解添加 FFTS 基地址；`"
+   }
+  ],
+  "key_facts": [
+   "**ComposeMultiReduce**（`hfusion-compose-multi-reduce`）：多归约组合；`max-compose`、`max-dist-diff`、`aggressive`（激进 reshape 匹配）。",
+   "**DecomposeMulti**（`hfusion-decompose-multi`）：多输出算子分解为单输出算子。",
+   "**PackTilingData**（`hfusion-pack-tiling-data`）：动态 tiling 信息打包为结构体；`pack-tiling-key`（默认 true）、`emit-get-tiling-struct-size-function`。",
+   "**ConstantizeTilingData**（`hfusion-constantize-tiling-data`）：tiling 函数与设备函数间传播常量。",
+   "**InferOutShapesPass**（`hfusion-infer-out-shapes`）：为 kernel 生成输出张量形状函数。",
+   "**AdaptTritonKernel**（`adapt-triton-kernel`）：适配 Triton kernel。",
+   "**PreVectorizationFusion**（`hfusion-pre-vectorization-fusion`）：向量化前逐元素融合与泛化；`enable-triton-compile`、`max-fused-elementwise-ops`。",
+   "**AddFFTSAddr**（`hfusion-add-ffts-addr`）：为函数参数和注解添加 FFTS 基地址；`force-add-ffts-addr`。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/hfusion_transforms.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

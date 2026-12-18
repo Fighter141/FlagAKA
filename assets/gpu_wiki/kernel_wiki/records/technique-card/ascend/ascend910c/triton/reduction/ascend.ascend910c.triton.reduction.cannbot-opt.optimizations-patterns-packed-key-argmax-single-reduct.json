@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-opt.optimizations-patterns-packed-key-argmax-single-reduct",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|optimizations-patterns-packed-key-argmax-single-reduct|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-ordering",
+   "compute-reduction",
+   "optimization",
+   "optimizations-patterns-packed-key-argmax-single-reduct"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 打包 Key 单次 Argmax 归约",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "把带首次出现位置的极值归约打包为单次 key 归约，或以 pair32/pair64 双归约规避慢的宽整数比较路径。"
+  },
+  "technique": "打包 Key 单次 Argmax 归约",
+  "what": "把带首次出现位置的极值归约打包为单次 key 归约，或以 pair32/pair64 双归约规避慢的宽整数比较路径。 — Any reduction that must emit an **extremum together with the position of its first occurrence** (argmax/argmin, top-k extraction rounds, cummin/cummax-style scans, pooling-with-indices) normally costs two reductions per extraction — one for the value, one for",
+  "when": "The kernel reduces a whole tile and must return both an extremum value and the position of its first occurrence — argmax/argmin, top-k extraction rounds, or pooling-with-indices. The current implementation pays two reductions per extraction: one for the value",
+  "caveats": [
+   "**Per-element serial scans**: building a packed key per scalar element inside a sequential `for k in range(red_size)` loop can cost more than the native `compare + two selects` chain. The pattern is intended for tile-level reduction; restructure to tile loads first, then apply the key.",
+   "The required ordering is not (value, then smaller position) — e.g. stable sort or lexicographic multi-key.",
+   "The position range exceeds the low field (use chunk-local positions plus a merge pass instead of widening the key blindly).",
+   "A wide-key reduction is measured slower than the pair form on the target (on Ascend 950, int64 vector ALU is slow enough that pair32 usually wins for fp32/int32 inputs)."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nbest_val = tl.max(work, axis=1)\nbest_idx = tl.argmax(work, axis=1)   # second full reduction over the same tile\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/packed_key_argmax_single_reduction.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

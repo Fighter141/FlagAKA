@@ -1,0 +1,49 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.arch-feature.npu-memory-alignment-and-dma-coalescing",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "feature": "npu-memory-alignment-and-dma-coalescing",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950",
+    "ascend950dt"
+   ]
+  }
+ },
+ "facts": {
+  "what": "MTE2/MTE3 DMA engines transfer data in 32-byte UB bursts (and 512-byte L2/Cube fractal alignments). Unsigned integer dtypes (uint8/16/32/64) are absent from HiVM load/store hardware mappings, requiring int8/16/32/64 bit-reinterpretation.",
+  "why_it_matters": "Non-contiguous inner-dimension gather/scatter degrades MTE bandwidth by an order of magnitude compared to contiguous inner-axis DMA transfers, and unaligned tail sizes require padding or masked burst loads.",
+  "parameters": {
+   "ub_alignment_bytes": 32,
+   "cube_l0_alignment_bytes": 512,
+   "l2_cacheline_bytes_a5": 512,
+   "native_unsigned_int_dma": false
+  },
+  "related_instructions": [
+   "hivm.hir.load",
+   "hivm.hir.store"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "npu-memory-alignment-and-dma-coalescing",
+    "kind": "third-party-analysis",
+    "ref": "cannbot-knowledge/common/platforms/concepts/npu_memory_model"
+   }
+  ]
+ }
+}

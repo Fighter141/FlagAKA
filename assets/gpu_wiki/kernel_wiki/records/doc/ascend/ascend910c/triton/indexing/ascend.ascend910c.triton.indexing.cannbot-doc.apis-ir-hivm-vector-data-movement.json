@@ -1,0 +1,170 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.apis-ir-hivm-vector-data-movement",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|apis-ir-hivm-vector-data-movement|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-vector-data-movement",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 数据搬移向量运算（vbrc/vtranspose/vinterleave/vdeinterleave/vflip/vpad/vconcat/vgather）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 数据搬移向量运算（vbrc/vtranspose/vinterleave/vdeinterleave/vflip/vpad/vconcat/vgather）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM UB 内数据搬移操作族：vbrc 广播、vtranspose 转置、vinterleave/vdeinterleave 交错、vflip 翻转、vpad 填充、vconcat 拼接、vgather 索引收集的语义、类型白名单与降级映射。"
+  },
+  "title": "HIVM 数据搬移向量运算（vbrc/vtranspose/vinterleave/vdeinterleave/vflip/vpad/vconcat/vgather）",
+  "summary": "HIVM UB 内数据搬移操作族：vbrc 广播、vtranspose 转置、vinterleave/vdeinterleave 交错、vflip 翻转、vpad 填充、vconcat 拼接、vgather 索引收集的语义、类型白名单与降级映射。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "UB 内的数据重排/复制操作族，对应 Triton 的 `tl.broadcast`、`tl.trans`、reshape 类变换。与 DMA 搬移（dma_overview card）不同，本族不产生跨地址空间传输。"
+   },
+   {
+    "heading": "vbrc（广播）",
+    "anchor": "vbrc",
+    "gist": "标量或向量沿 `broadcast_dims` 复制扩展。 - 标量输入：`broadcast_dims` 为空；向量输入：非空，维度 ∈ [0, rank(src))，src 在这些维 size 为 1。 - 类型：I8~UI64, F16, BF16, F32, F8E4M3FN, F8E5M2, I1；**I1 输出尾轴需 16 对齐**。"
+   },
+   {
+    "heading": "vtranspose（转置）",
+    "anchor": "vtranspose",
+    "gist": "`permutation` 必须是 range(rank) 的排列；`dim(dst, i) = dim(src, permutation[i])`。类型：AnyI8~AnyI32, I64, UI64, F16, BF16, F32, F8E4M3FN, F8E5M2。"
+   },
+   {
+    "heading": "vinterleave / vdeinterleave（交错/解交错）",
+    "anchor": "vinterleave-vdeinterleave",
+    "gist": "- `vinterleave`：N 个张量在最后一维交错合并，`interleave_channel_nums`（默认 2）必须等于 src 个数；rank 1；→ `hfusion.interleave`。 - `vdeinterleave`：逆操作，`channel_num`（默认 2）+ `index_mode`：`CHANNEL_0(0) / CHANNEL_1(1) / ALL_CHANNELS(999)`（取指定通道或全部）；→ `hfusion.deinterleave`。 - 类型：I8/I16/U"
+   },
+   {
+    "heading": "vflip（翻转）",
+    "anchor": "vflip",
+    "gist": "`flip_axis`（I64Attr，必选）指定翻转轴；rank 1；类型 I8~UI64, F16, F32, BF16。"
+   },
+   {
+    "heading": "vpad（填充）",
+    "anchor": "vpad",
+    "gist": "`pad_value` + `low`/`high`（Variadic<Index>）与 `static_low`/`static_high`（DenseI64ArrayAttr）指定各维两侧填充量；带 NoLibraryFunctionTrait（内联展开）。"
+   },
+   {
+    "heading": "vconcat（拼接）",
+    "anchor": "vconcat",
+    "gist": "`dim`（I64Attr）+ 变长 src；SameOperandsElementType；NoLibraryFunctionTrait；→ `tensor.concat`。"
+   },
+   {
+    "heading": "vgather（索引收集）",
+    "anchor": "vgather",
+    "gist": "`dst[i] = src[indices[i]]`（最后一轴）；data 类型 I1, I8, I16, UI16, I32, UI32, F16, BF16, F32, F8E4M3FN, F8E5M2；indices 为 I32；rank 1。**indices 越界行为未定义**，使用前需保证在界内。"
+   },
+   {
+    "heading": "选型提示",
+    "anchor": "item",
+    "gist": "- OTF 广播（见 vector_overview card）可在计算时随路完成，优先于显式 vbrc。 - vinterleave/vdeinterleave 在 i64 或 SIMT VF 模式下降级，见 vector_scalar_lowering card。 - 跨地址空间的 gather/scatter 用 DMA 族 dma_gather_scatter card"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMVectorOps.td#L1056-L1123](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMVectorOps.td#L1056-L1123) - [HIVMVecto"
+   }
+  ],
+  "key_facts": [
+   "标量输入：`broadcast_dims` 为空；向量输入：非空，维度 ∈ [0, rank(src))，src 在这些维 size 为 1。",
+   "类型：I8~UI64, F16, BF16, F32, F8E4M3FN, F8E5M2, I1；**I1 输出尾轴需 16 对齐**。",
+   "`vinterleave`：N 个张量在最后一维交错合并，`interleave_channel_nums`（默认 2）必须等于 src 个数；rank 1；→ `hfusion.interleave`。",
+   "`vdeinterleave`：逆操作，`channel_num`（默认 2）+ `index_mode`：`CHANNEL_0(0) / CHANNEL_1(1) / ALL_CHANNELS(999)`（取指定通道或全部）；→ `hfusion.deinterleave`。",
+   "类型：I8/I16/UI16/I32/UI32/I64/UI64, F16, F32, BF16, F8E4M3FN, F8E5M2（interleave 无 I8）。",
+   "OTF 广播（见 vector_overview card）可在计算时随路完成，优先于显式 vbrc。",
+   "vinterleave/vdeinterleave 在 i64 或 SIMT VF 模式下降级，见 vector_scalar_lowering card。",
+   "跨地址空间的 gather/scatter 用 DMA 族 dma_gather_scatter card。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_data_movement.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

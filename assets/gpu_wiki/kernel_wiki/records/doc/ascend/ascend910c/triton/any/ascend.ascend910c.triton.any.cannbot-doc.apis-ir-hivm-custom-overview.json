@@ -1,0 +1,143 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-custom-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-custom-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-custom-overview",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM Custom 操作机制总览（Builtin 与自定义扩展）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM Custom 操作机制总览（Builtin 与自定义扩展）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM Custom 扩展机制：hir.custom（单 Pipe）与 hir.custom_macro（跨 Pipe）两级粒度，name 属性标识操作，__builtin 前缀内置操作（__builtin_gather_load / __builtin_index_select），BuiltinInfo 结构与必需属性清单。"
+  },
+  "title": "HIVM Custom 操作机制总览（Builtin 与自定义扩展）",
+  "summary": "HIVM Custom 扩展机制：hir.custom（单 Pipe）与 hir.custom_macro（跨 Pipe）两级粒度，name 属性标识操作，__builtin 前缀内置操作（__builtin_gather_load / __builtin_index_select），BuiltinInfo 结构与必需属性清单。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Custom 机制是 HIVM 的通用扩展接口：现有操作无法满足需求（功能缺失、性能不佳或需私有实现）时，用 Custom 操作承载自定义实现。编译器按 `name` 属性查找实现——`__builtin` 前缀为编译器自带实现，其余 name 需用户提供。"
+   },
+   {
+    "heading": "两级粒度",
+    "anchor": "item",
+    "gist": "| 操作 | 助记符 | Trait | Pipe 属性 | 详细卡 | | CustomOp | `hir.custom` | SinglePipeOpTrait | `hivm.pipe`（单个） | custom_custom_op card | | CustomMacroOp | `hir.custom_macro` | MacroOpTrait | `hivm.pipe_in` + `hivm.pipe_out` | [custom_custom_macro_op"
+   },
+   {
+    "heading": "Builtin 操作",
+    "anchor": "builtin",
+    "gist": "| Builtin Name | 说明 | Core Type | Pipe | | `__builtin_gather_load` | Gather Load | VECTOR | PIPE_V | | `__builtin_index_select` | Index Select | VECTOR | PIPE_V |"
+   },
+   {
+    "heading": "BuiltinInfo 结构",
+    "anchor": "builtininfo",
+    "gist": "| 字段 | CustomOp | CustomMacroOp | | coreType | TCoreType | TCoreType | | pipe / inPipe | PIPE | PIPE | | outPipe | — | PIPE | | vfMode | VFMode | VFMode | | getOpLibraryCallName | function\\<string(Op)\\> | function\\<string(Op)\\> | | gmAddrArgsIndices | SmallVec"
+   },
+   {
+    "heading": "必需属性",
+    "anchor": "item",
+    "gist": "| 属性 | 适用 | 说明 | | `hivm.tcore_type` | 两者 | 执行的 Core 类型（TCoreTypeAttr，见 attr_enumerations card） | | `hivm.vf_mode` | 两者 | Vector 运行模式（VFModeAttr；Cube Core 时忽略） | | `hivm.pipe` | 仅 custom | 执行的 Pipe | | `hivm.pipe_in` / `hivm.pipe_out` | 仅"
+   },
+   {
+    "heading": "可选属性",
+    "anchor": "item",
+    "gist": "| 属性 | 说明 | | `gm_addr_args_indices` | DenseI32ArrayAttr，指示哪些参数是 GM 纯地址，lowering 时保留地址值而不从 memref 取数 | 内置操作可省略上述必需属性，编译器自动推断并规范化。 相关：custom_custom_op card、custom_custom_macro_op card、[macro_overview card](macro_ove"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMOps.td#L904-L1167](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMOps.td#L904-L1167) - [custom-op.mlir](https:/"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/custom_overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

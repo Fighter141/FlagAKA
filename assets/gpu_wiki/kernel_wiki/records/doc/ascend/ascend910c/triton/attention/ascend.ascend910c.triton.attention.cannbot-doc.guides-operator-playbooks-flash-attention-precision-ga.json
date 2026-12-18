@@ -1,0 +1,172 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-flash-attention-precision-ga",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-flash-attention-precision-ga|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "precision_gate_and_measureme"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-normalization",
+   "guides-operator-playbooks-flash-attention-precision-ga",
+   "implementation",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FA 精度闸门与测量口径"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FA 精度闸门与测量口径",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Flash Attention 的精度验收闸门与性能测量口径；不过闸门谈性能无意义。"
+  },
+  "title": "FA 精度闸门与测量口径",
+  "summary": "Flash Attention 的精度验收闸门与性能测量口径；不过闸门谈性能无意义。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 flash_attention_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§6 精度闸门（先过闸门，再谈性能）",
+    "anchor": "6",
+    "gist": "- 完整四条逐位契约、1-ulp 匹配率诊断法、误差放大链算法： `@../../../ops-triton-precision-debug-references-attention-lowprec-contract card` - **判据推论**：若失败集合**严格与 dtype 相关**（如\"全部且仅仅是 fp16/bf16 case\"），基本可直接判为**算术路径不匹配**，不用去搜 tiling。 - **判据推论（参数版）**：若失败集合**严格按某个运行时参数划分**（如\"全部且仅仅 `sparse_mo"
+   },
+   {
+    "heading": "§6.1 ⭐ CANN 语义探针先行（golden = `npu_*` op 时**必做**）",
+    "anchor": "6-1-cann-golden-npu-op",
+    "gist": "`torch_npu.npu_xxx` 的 golden 是**真实 op 行为**，可能与文件内 torch fallback（docstring）**相反**。 每个参数 5 分钟独立探针：固定其他输入，只改该参数，比对三输出 diff。 **判别信号**：失败集合严格按某参数划分 → 探该参数，不要改 kernel。 已实测（FusionAttention `npu_fusion_attention`）语义表： | 参数 | 文档/直觉语义 | **实测真实语义** | | `sink` | per-head"
+   },
+   {
+    "heading": "§6.2 CANN 输出契约（`npu_*` op 的返回值形状必须先钉死）",
+    "anchor": "6-2-cann-npu-op",
+    "gist": "`npu_fusion_attention` 返回 **7 元组**： `(attention_out, softmax_max, softmax_sum, reserved, seed, offset, mask_length)`，其中： | 输出 | 形状 / 值 | 从零生成最容易错 | | `attention_out` | 按输入 layout 的 `[B,S,H]` / `[B,N,S,D]` 等 | 布局错位 → 全错 | | `softmax_max` | **`[B,N,Sq,8]`（尾维 pad"
+   },
+   {
+    "heading": "§6.3 精度契约会倒逼结构",
+    "anchor": "6-3",
+    "gist": "当参考要求\"先用最终的 `l` 归一化再舍入\"时，online softmax 只能拿到滚动的 m/l ⇒ 必须多趟（见 §3.3）。 各步实测收益：三趟 → 单块单趟 **+21.9%**；多块三趟 → 两趟 **+10.1%**。 ⚠️ **首选是延迟归一化而非\"在线两趟\"**（0811/3 61/61 vs 0818/3 57/61，见 §3.3）： 延迟归一化（softmax 写未归一化 E，`Out=E@V/sum`）从结构上绕开滚动 alpha 舍入，是 FP 精度全过的根本方案。\"在线 softmax"
+   },
+   {
+    "heading": "§7.0 ★★★ 官方 `speedup_vs_torch` 是**几何平均**，优化要盯最慢的用例",
+    "anchor": "7-0-speedup-vs-torch",
+    "gist": "`benchmark.py` 的 `_geomean_speedup()` 取的是**逐 case speedup 的几何平均**， 不是总时间比、也不是算术平均。这一条决定了优化的**投入方向**： 几何平均在对数空间 ⇒ **把一个 0.5x 的用例修到 1.0x，收益等于把一个 2x 的用例提到 4x。** 盯着已经很快的大 shape 继续调，对总分几乎没有贡献。 实测杠杆（op54，50 个用例，其中 16 个 <1.0x、均值 0.753）： | 情形 | 几何平均 | | 现状 | 1.7413 |"
+   },
+   {
+    "heading": "§7.1 环境闸门与噪声",
+    "anchor": "7-1",
+    "gist": "- torch 参考代码恒定，其时延是天然环境探针。**必须用双探针**（全量几何平均 + 大 shape 子集）：实测某轮全量探针在带内、大 shape 探针却比基线高 31%，该轮大 shape 数据整体失真。 - **噪声水平**：20 case 单次 ±2%；同一份代码复测两次可差 2.2%；10 case 基线包夹（base→A→base）可到 ±0.3%。 ⇒ **≤3% 的改动必须用包夹协议复测**，否则会把噪声当收益采纳（实测有 4 个候选栽在这里）。 - ⚠️ **闸门必须双侧——异常变快和异常变"
+   },
+   {
+    "heading": "§7.2 ⚠️ benchmark 时延口径（写报告时必须注明）",
+    "anchor": "7-2-benchmark",
+    "gist": "`benchmark.py` 按 **kernel Name 分组**，同名 kernel 一次 forward 内发射 L 次**只被计成 1 次**（低估 L 倍）。 - ✗ **禁止**为迎合口径把多次发射合并成同一个 Name（用 `MODE: tl.constexpr` 分支合并 kernel）——**不改变任何真实性能，纯粹利用口径缺陷**。 - ✗ 也**不要**因为口径而放弃真实优化（如三个投影融合成一次 GEMM 是真实收益，但会让口径分数变差）。 - **做天花板估算前先确认分数口径**：实测某"
+   },
+   {
+    "heading": "§7.3 ⚠️ 历史结论会随编译器 / CANN 版本失效——成功与失败都会",
+    "anchor": "7-3-cann",
+    "gist": "| 改动 | 旧编译器 | 新编译器 | | KV 循环整块/尾块拆分 | **+4.5%** | **−11.7%**（撤销它反而更快） | | `BLOCK_SQ=256` | **0/50 全线编译失败** | **编过且 +3.2%** | | 原始基线代码（同一份） | 0.1052 | **0.8390**（快 8 倍） | **规则：换编译器 / CANN 版本后，全部结论作废，必须重新标定基线并重扫参数。不要查历史失败清单。** 这条与 L1.4（参考实现算术路径一变、精度结论全废）是同一类风险的两"
+   },
+   {
+    "heading": "§7.4 编译器已经做了的事，不要手工做",
+    "anchor": "7-4",
+    "gist": "手工循环不变量外提、手工 buffer 复用、手工删除常量张量——**三次实证全部 no-op**（其中一次还有 UB 副作用）。 **UB 手算模型（把张量尺寸相加）预测不了真实边界，边界只能实测撞出来。** ⚠️ **UB 超限在 MLIR 层的表现要与精度失败区分**： **这是编译失败，不是精度失败**，处置路径完全不同。 ---"
+   }
+  ],
+  "key_facts": [
+   "完整四条逐位契约、1-ulp 匹配率诊断法、误差放大链算法：",
+   "**判据推论**：若失败集合**严格与 dtype 相关**（如\"全部且仅仅是 fp16/bf16 case\"），基本可直接判为**算术路径不匹配**，不用去搜 tiling。",
+   "**判据推论（参数版）**：若失败集合**严格按某个运行时参数划分**（如\"全部且仅仅 `sparse_mode=4` 的 case\"），先探该参数在 golden 里的真实语义（§6.1），**不要去改 kernel 数学**——多半是 golden 行为与文档/直觉相反。",
+   "**正式结论一律走 `verify.py`，不改阈值、不用 `--verify_not_required`。** 扫参阶段可用单 case 脚本秒级淘汰明显错误的变体。",
+   "⚠️ 探针要在**直接调 `npu_xxx` 的环境**里做，不要信任静态代码阅读——实测 sink 忽略、mode4 忽略窗口、atten_mask 掩蔽方向都是探针实锤的，与文件内 fallback 完全不同。",
+   "torch 参考代码恒定，其时延是天然环境探针。**必须用双探针**（全量几何平均 + 大 shape 子集）：实测某轮全量探针在带内、大 shape 探针却比基线高 31%，该轮大 shape 数据整体失真。",
+   "**噪声水平**：20 case 单次 ±2%；同一份代码复测两次可差 2.2%；10 case 基线包夹（base→A→base）可到 ±0.3%。",
+   "⚠️ **闸门必须双侧——异常变快和异常变慢一样会伪造结论**。实测两次拦截：机器高负载时 torch 时延 +85%（若不拦会把污染数据当成 +3% 提升）；机器临时空闲时 torch 时延 **−40%**（若不拦会把一个**回归**当成 **+52.4% 的最大突破**合入）。只设上界差点收下假突破。"
+  ],
+  "implementation": {
+   "snippet": "```python\n'hivm.hir.vcast' op Unsupported op for finding the root alloc\n'hivm.hir.vexp'  op Unsupported op\n[ERROR] Failed to run BiShengIR pipeline\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/flash_attention__precision_gate_and_measurement.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

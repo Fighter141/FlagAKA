@@ -1,0 +1,113 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-care-padding",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-care-padding|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-memory_access",
+   "implementation-masking",
+   "optimization",
+   "optimizations-techniques-care-padding"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 950 (Atlas A5) (triton-ascend): care_padding 优化",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "tl.load 的 NPU 专属 care_padding 参数：padding 区域填充行为、对 MTE2/Vector 并行度的影响、安全使用条件与禁忌场景。"
+  },
+  "technique": "care_padding 优化",
+  "what": "tl.load 的 NPU 专属 care_padding 参数：padding 区域填充行为、对 MTE2/Vector 并行度的影响、安全使用条件与禁忌场景。 — - 访存密集型算子使用 mask load，需消除 Vector 初始化与 MTE2 的依赖 - 配合 for 循环 Tiling 最大化存算并行",
+  "when": "- 访存密集型算子使用 mask load，需消除 Vector 初始化与 MTE2 的依赖 - 配合 for 循环 Tiling 最大化存算并行",
+  "caveats": [
+   "访存密集型算子使用 mask load，需消除 Vector 初始化与 MTE2 的依赖",
+   "配合 for 循环 Tiling 最大化存算并行"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\ntl.load(pointer, mask=mask, other=None, care_padding=True)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/care_padding.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

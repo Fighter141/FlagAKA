@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-transformer-inference-sparse",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-transformer-inference-sparse|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "sparseflashattention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-indexing",
+   "compute-reduction",
+   "guides-operator-playbooks-transformer-inference-sparse",
+   "implementation",
+   "implementation-masking",
+   "implementation-memory_management"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): SparseFlashAttention 算子（sparse-attention） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): SparseFlashAttention 算子（sparse-attention） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: sparseattention。"
+  },
+  "title": "SparseFlashAttention 算子（sparse-attention） 实现手册",
+  "summary": "算子类别: sparseattention。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 transformer_inference_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§7 SparseFlashAttention 算子（sparse-attention）",
+    "anchor": "7-sparseflashattention-sparse-attention",
+    "gist": "**算子类别**: `sparse-attention` **典型特征**: MLA-absorb (attention_mode=2)、MQA/N2=1、按 `sparse_indices` gather KV、`rightDownCausal` mask **性能基准**: ascend910_9362 / 72-case 全量，几何平均 **0.9251x**，72/72 pass；37+/72 shape 快于 PyTorch ⚠️ **关键区分**：SFA 的核心瓶颈是 **sparse gather 的"
+   },
+   {
+    "heading": "L1.1 精度基准必须用纯 PyTorch golden",
+    "anchor": "l1-1-pytorch-golden",
+    "gist": "- 禁止直接调用 `torch_npu.npu_sparse_flash_attention` 或 CANN 原生 op 作为 golden。 - native SFA 的 bf16 累加与纯 PyTorch 存在 ~1% 系统误差，在 MERE 容差下会导致正确实现也被判失败。 - 参考：[[sfa-golden-native-vs-purepytorch]]"
+   },
+   {
+    "heading": "L1.2 布局转换与连续化",
+    "anchor": "l1-2",
+    "gist": "- Q/K 必须先 pack 成 contiguous `[.., d_qk]`；V 转成 `[t2, n2, d_v]` 连续。 - BSND: `permute(0,2,1,3).reshape(t1, n2, g, d).contiguous()` - TND: `reshape(t1, n2, g, d).contiguous()` - PA_BSND: 按 `block_table` 物理块顺序展平"
+   },
+   {
+    "heading": "L1.3 预计算 per-(b,s1) 标量",
+    "anchor": "l1-3-per-b-s1",
+    "gist": "- 预计算 `b_idx`、`s1_idx`、`cur_s2`、`cur_s1`、`s2_start`、`threshold` 等 per-t1 标量。 - 避免在 compute kernel 里做 cumsum 搜索或 Python `.item()` 同步循环。"
+   },
+   {
+    "heading": "L1.4 统一双 kernel 骨架",
+    "anchor": "l1-4-kernel",
+    "gist": "- **必须**采用 **gather kernel + compute kernel** 结构。 - 禁止使用 `partial_kernel + reduce_kernel` 的 HBM part_m/part_l/part_out 往返方案。 - base_par < 32 时走 split-KV 分支；否则走 direct online-softmax。"
+   },
+   {
+    "heading": "L1.5 gather 向量化 + span-select 去重广播",
+    "anchor": "l1-5-gather-span-select",
+    "gist": "- 禁止用逐行 masked gather 遍历 sparse row（同地址 gather 会被硬件串行化，实测 11x 退化）。 - 用 `BLOCK_N=64` 批量 gather；tile 内不同 src 地址数 ≤ BS 时走 span-select：只加载 `[src_lo, src_lo+BS]` 窗口内连续行，再等值选择广播。 - **窗口必须钳制到 `min(BS, 4)`**：BS>4 时仅 span<4 走 span-select，否则回退逐行 masked gather。BS≥16 时窗口>"
+   },
+   {
+    "heading": "L1.6 双源 rope 免拼接",
+    "anchor": "l1-6-rope",
+    "gist": "- 禁止在 host 侧把 `q_nope + q_rope`、`k_nope + k_rope` 拼接。 - kernel 内 main 和 rope 两个独立 tensor：`QK = Σ dot(q_main, k_main) + dot(q_rope, k_rope)`，fp32 累加。 - rope 主 tile 固定 `BLOCK_DR=64`，chunk 顺序 main 在前 rope 在后。"
+   },
+   {
+    "heading": "L1.7 Tiling 参数硬性边界",
+    "anchor": "l1-7-tiling",
+    "gist": "- `M_TILE = 16` 固定，更大值在 D≤128 时容易 UB 溢出。 - `BLOCK_G = 32` 固定（combine kernel 中 BLOCK_G=64 会 UB 溢出）。 - `BLOCK_ROW` 在 direct 路径可选手动调度：g>=64 时推荐 `BLOCK_G=64, BLOCK_ROW=128`；否则 `BLOCK_G=32, BLOCK_ROW=256`。 - `BLOCK_D_GATHER` 按 BS 分档：BS==1 用 256；BS>1 用 128（span-sele"
+   },
+   {
+    "heading": "L1.8 加法掩码替代 bool 2D where",
+    "anchor": "l1-8-bool-2d-where",
+    "gist": "- 禁止 softmax 关键路径上的 `tl.where(row_ok[None,:], ..., -2e35)`。 - 改为 1D f32 bias：`bias = tl.where(row_ok, 0.0, -2e35)`，`scores = acc * scale + bias[None, :]`。 - invalid 行精确舍入到 `-2e35`，`exp=0`；全无效行边界 `m_ij == -2e35` 时亦得 `exp(-2e35)=0`。"
+   },
+   {
+    "heading": "L1.9 fp32 累加全链（又见 §1 T2）",
+    "anchor": "l1-9-fp32-1-t2",
+    "gist": "- `tl.dot` 输出 dtype 必须为 fp32；`m_i`、`l_i`、`acc` 全程 fp32，仅在 store 时 cast 回 bf16/fp16。 - 禁止 p 量化 fp16/bf16，禁止 QK K 维合并（会改变 fp32 归约分组，verify 0 容差失败）。"
+   },
+   {
+    "heading": "L1.10 环境修复",
+    "anchor": "l1-10",
+    "gist": "- 文件头部必须插入 sys.path 修复代码，优先使用 `megablock_env_extract` 或本地 `pylibs/` 的 triton-ascend。 - 参考：L3B.1 代码片段。"
+   }
+  ],
+  "key_facts": [
+   "禁止直接调用 `torch_npu.npu_sparse_flash_attention` 或 CANN 原生 op 作为 golden。",
+   "native SFA 的 bf16 累加与纯 PyTorch 存在 ~1% 系统误差，在 MERE 容差下会导致正确实现也被判失败。",
+   "参考：[[sfa-golden-native-vs-purepytorch]]",
+   "Q/K 必须先 pack 成 contiguous `[.., d_qk]`；V 转成 `[t2, n2, d_v]` 连续。",
+   "BSND: `permute(0,2,1,3).reshape(t1, n2, g, d).contiguous()`",
+   "TND: `reshape(t1, n2, g, d).contiguous()`",
+   "PA_BSND: 按 `block_table` 物理块顺序展平",
+   "预计算 `b_idx`、`s1_idx`、`cur_s2`、`cur_s1`、`s2_start`、`threshold` 等 per-t1 标量。"
+  ],
+  "implementation": {
+   "snippet": "```python\nimport os as _os\nimport sys as _sys\n_here = _os.path.dirname(_os.path.abspath(__file__))\nfor _cand in (_os.path.expanduser(\"~/megablock_env_extract\"),\n              _os.path.join(_here, \"..\", \"pylibs\"),\n              _os.path.join(_here, \"pylibs\")):\n    _cand = _os.path.abspath(_cand)\n    if _os.path.isdir(_os.path.join(_cand, \"triton\", \"backends\", \"ascend\")):\n        if _cand not in _sys.path:\n            _sys.path.insert(0, _cand)\n        break\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/transformer_inference__sparseflashattention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

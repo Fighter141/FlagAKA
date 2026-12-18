@@ -1,0 +1,141 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.attention.cannbot-doc.examples-flash-attention-walkthrough",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|attention|examples-flash-attention-walkthrough|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-normalization",
+   "data_movement-memory_access",
+   "examples-flash-attention-walkthrough",
+   "implementation",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): Flash Attention 教学 Walkthrough（block_ptr + online softmax）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): Flash Attention 教学 Walkthrough（block_ptr + online softmax）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "逐步教学：Flash Attention 前向 kernel 的 STAGE 分块、online softmax（exp2/log2 域）、make_block_ptr 用法及 NPU 注意事项。"
+  },
+  "title": "Flash Attention 教学 Walkthrough（block_ptr + online softmax）",
+  "summary": "逐步教学：Flash Attention 前向 kernel 的 STAGE 分块、online softmax（exp2/log2 域）、make_block_ptr 用法及 NPU 注意事项。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "定位：upstream tutorial 风格的逐步讲解（block_ptr 版，含 STAGE 机制教学）。经验沉淀的生产骨架（GQA/MQA、causal 变体）见 flash_attention_causal card。"
+   },
+   {
+    "heading": "要点讲解",
+    "anchor": "item",
+    "gist": "- **2D grid**：`(N_CTX // BLOCK_M, Z * H)`——axis0 为 Q 行块，axis1 为 batch×head 组合（`off_z = off_hz // H`, `off_h = off_hz % H`）。 - **STAGE 机制**：1=非因果（[0, N_CTX)）；2=因果对角块（[start_m*BLOCK_M, (start_m+1)*BLOCK_M)，块内做 causal mask）；3=因果完整（先 off-band 无 mask 循环再 on-band 带"
+   },
+   {
+    "heading": "NPU 注意",
+    "anchor": "npu",
+    "gist": "- **`make_block_ptr` 的 `order`**：行优先 `order=(1, 0)`，列优先 `order=(0, 1)`（K 的转置靠 `shape=(HEAD_DIM, N_CTX)` + `order=(0, 1)` 表达）。NPU **只允许**用 `order` 表达转置，不能靠调整 stride 顺序。block_ptr 与复杂循环/分支搭配可能编译失败，此时改手动指针算术。 - **fp8 不支持**：NPU 当前无 `tl.float8e5`，V 用 fp16/bf16。 - **"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [06-fused-attention.py](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/tutorials/06-fused-attention.py)"
+   }
+  ],
+  "key_facts": [
+   "**2D grid**：`(N_CTX // BLOCK_M, Z * H)`——axis0 为 Q 行块，axis1 为 batch×head 组合（`off_z = off_hz // H`, `off_h = off_hz % H`）。",
+   "**STAGE 机制**：1=非因果（[0, N_CTX)）；2=因果对角块（[start_m*BLOCK_M, (start_m+1)*BLOCK_M)，块内做 causal mask）；3=因果完整（先 off-band 无 mask 循环再 on-band 带 mask 循环）。主 kernel 用 `STAGE & 1` / `STAGE & 2` 组合调用。",
+   "**online softmax 状态**：`m_i`（running max，初值 -inf）、`l_i`（running sum，初值 1.0）、`acc`（fp32 累加器）。每块：`m_ij = max(m_i, rowmax(qk))`，`alpha = exp2(m_i - m_ij)`，`l_i = l_i*alpha + rowsum(p)`，`acc = acc*alpha + p@v`。收尾 `acc /= l_i`。",
+   "**log2 域优化**：`qk_scale *= 1.44269504`（即 1/ln2），配合 `exp2/log2` 替代 `exp/log`，硬件上更高效；结果不一致时首先检查此转换。",
+   "**推荐块大小**：BLOCK_M ∈ {64, 128}，BLOCK_N ∈ {32, 64}，HEAD_DIM ∈ {64, 128}。",
+   "**`make_block_ptr` 的 `order`**：行优先 `order=(1, 0)`，列优先 `order=(0, 1)`（K 的转置靠 `shape=(HEAD_DIM, N_CTX)` + `order=(0, 1)` 表达）。NPU **只允许**用 `order` 表达转置，不能靠调整 stride 顺序。block_ptr 与复杂循环/分支搭配可能编译失败，此时改手动指针算术。",
+   "**fp8 不支持**：NPU 当前无 `tl.float8e5`，V 用 fp16/bf16。",
+   "**num_stages=1**：NPU 软件流水线策略与 GPU 不同，autotune 时固定 `num_stages=1`，`num_warps ∈ {4, 8}`。"
+  ],
+  "implementation": {
+   "snippet": "```python\nimport torch\nimport torch_npu\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _attn_fwd_inner(acc, l_i, m_i, q,\n                    K_block_ptr, V_block_ptr,\n                    start_m, qk_scale,\n                    BLOCK_M: tl.constexpr, HEAD_DIM: tl.constexpr, BLOCK_N: tl.constexpr,\n                    STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr,\n                    N_CTX: tl.constexpr, fp8_v: tl.constexpr):\n    if STAGE == 1:\n        lo, hi = 0, start_m * BLOCK_M\n    elif STAGE == 2:\n        lo, hi = start_m * BLOCK_M, (start_m + 1) * BLOCK_M\n        lo = tl.multiple_of(lo, BLOCK_M)\n    else:\n        lo, hi = 0, N_CTX\n\n    K_block_ptr = tl.advance(K_block_ptr, (0, lo))\n    V_block_ptr = tl.advance(V_block_ptr, (lo, 0))\n\n    for start_n in range(lo, hi, BLOCK_N):\n        start_n = tl.multiple_of(start_n, BLOCK_N)\n        k = tl.load(K_block_ptr)\n        qk = tl.dot(q, k)\n        if STAGE == 2:\n            mask = offs_m[:, None] >= (start_n + offs_n[None, :])\n            qk = qk * qk_scale + tl.where(mask, 0, -1.0e6)\n            m_ij = tl.maximum(m_i, tl.max(qk, 1))\n            qk -= m_ij[:, None]\n        else:\n            m_ij = tl.maximum(m_i, tl.max(qk, 1) * qk_scale)\n            qk = qk * qk_scale - m_ij[:, None]\n        p = tl.math.exp2(qk)\n        l_ij = tl.sum(p, 1)\n        alpha = tl.math.exp2(m_i - m_ij)\n        l_i = l_i * alpha + l_ij\n        acc = acc * alpha[:, None]\n        v = tl.load(V_block_ptr)\n        if fp8_v:\n            p = p.to(tl.float8e5)\n        else:\n            p = p.to(tl.float16)\n        acc = tl.dot(p, v, acc)\n        m_i = m_ij\n        V_block_ptr = tl.advance(V_block_ptr, (BLOCK_N, 0))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/examples/flash_attention_walkthrough.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

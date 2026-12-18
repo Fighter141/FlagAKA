@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-opt.optimizations-operator-optimization-dimension-merge",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|optimizations-operator-optimization-dimension-merge|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "compute-normalization",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-dimension-merge",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 维度合并优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "for n in range(N):           # 64 次。"
+  },
+  "technique": "维度合并优化",
+  "what": "for n in range(N):           # 64 次。 — - **适用条件**：多层嵌套循环处理连续维度且维度间无依赖 - **命中条件**：存在 3 层及以上连续维度嵌套循环可合并",
+  "when": "- **适用条件**：多层嵌套循环处理连续维度且维度间无依赖 - **命中条件**：存在 3 层及以上连续维度嵌套循环可合并",
+  "caveats": [
+   "**适用条件**：多层嵌套循环处理连续维度且维度间无依赖",
+   "**命中条件**：存在 3 层及以上连续维度嵌套循环可合并",
+   "外层循环总次数：N × H = 64 × 512 = 32768 次",
+   "base_offset 计算：32768 次"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 问题代码：3层循环\nfor n in range(N):           # 64 次\n    for h in range(H):       # 512 次\n        for w_start in range(0, W, BLOCK_SIZE):  # 1 次\n# 每次外层循环都要重新计算\n            base_offset = n * stride_n + c * stride_c + h * stride_h\n            data = tl.load(input_ptr + base_offset + ...)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/dimension_merge.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

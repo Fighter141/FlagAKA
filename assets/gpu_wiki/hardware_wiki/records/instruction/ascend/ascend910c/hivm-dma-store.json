@@ -1,0 +1,44 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-dma-store",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.store",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.store ins(%src : memref<16x16xf16, #hivm.address_space<ub>>)\n               outs(%dst : memref<16x16xf16, #hivm.address_space<gm>>)\nhivm.hir.store ins(%src : memref<16x16xf32, #hivm.address_space<ub>>)\n               outs(%dst : memref<16x16xf32, #hivm.address_space<gm>>)\n               atomic = #hivm.atomic_kind<add>"
+  ],
+  "semantics": "hivm.hir.store 操作语义：UB→GM 的 MTE3 数据写回，atomic_kind 原子属性（ADD/MAX/MIN 硬件实现，AND/OR/XOR/CAS/XCHG 软件实现）、验证约束与 lowering 规则。",
+  "constraints": [
+   "`tt.store` → `hivm.hir.store`；原子 store → `hivm.hir.store atomic = #hivm.atomic_kind<...>`。",
+   "最终 lowering 为库函数 `store_ubuf_to_gm_{rank}d_{datatype}`。",
+   "可用 `hir.set_atomic kind=#hivm.atomic_kind<add>` 设置全局原子模式使后续 store 自动带原子语义，用 `kind<NONE>` 重置（`hir.set_atomic` 属 Custom 操作族）。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM DMA Store（hivm.hir.store）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_store"
+   }
+  ]
+ }
+}

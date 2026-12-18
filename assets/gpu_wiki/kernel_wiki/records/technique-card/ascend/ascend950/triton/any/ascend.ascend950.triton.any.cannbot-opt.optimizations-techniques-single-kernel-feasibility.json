@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-single-kernel-feasibility",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-single-kernel-feasibility|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "implementation-pipeline",
+   "implementation-synchronization",
+   "memory",
+   "optimization",
+   "optimizations-techniques-single-kernel-feasibility"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 950 (Atlas A5) (triton-ascend): 单 kernel 单 launch 的可行性体系（门、交接形态、归因、预算与取证）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "单 kernel/单 launch 的可行性判定、正确性收敛路径（跨 program 交接与原子写可见性）、性能预算与优化顺序（相位屏障开销、UB 预算与 tile、重复计算、稀疏项代价模型与行块归属折叠）。 失败归因的同构矩阵、并行度下限估算、共 phase 的 UB 预算表、launch 计数测法、融合税分解与回退记录模板。"
+  },
+  "technique": "单 kernel 单 launch 的可行性体系（门、交接形态、归因、预算与取证）",
+  "what": "单 kernel/单 launch 的可行性判定、正确性收敛路径（跨 program 交接与原子写可见性）、性能预算与优化顺序（相位屏障开销、UB 预算与 tile、重复计算、稀疏项代价模型与行块归属折叠）。 失败归因的同构矩阵、并行度下限估算、共 phase 的 UB 预算表、launch 计数测法、融合税分解与回退记录模板。 — 本卡把\"这个算子能不能单 launch\"从一句结论拆成**可执行的判定体系**：先过阶段门，再按交接形态取证，最后才允许回退。 交付判定本身仍用 多输出 GEMM 链的融合与单 launch 化 的三分支表； 回退多 kernel 只是\"待确认的替代方案\"，验收状态仍为未通过。",
+  "when": "Optimizing Triton any kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend).",
+  "caveats": [
+   "**tile 缩水**：多相位共享 UB（§5）→ 单 kernel 的 tile/流水深度下降（§7 的 \"UB 降级\" 项）；",
+   "**相位屏障**：每次\"全核屏障链\"= 全核停顿，相位数 × 屏障数直接叠加，cube/vector 无法跨相位流水；",
+   "**重复计算**：为绕开可见性问题让消费者各自计算中间量 → 工作量成倍（见 §1.5）；",
+   "编译参数（num_stages/num_warps）、CV 流水、padding、标量退化等未调时还会继续放大差距"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nimport torch, torch_npu  # noqa: F401\nimport triton\nimport triton.language as tl\nfrom triton.language.extra.cann.extension import sync_block_all\n\nNPROG = 28\n\n\n@triton.jit\ndef scatter_cross(buf_ptr, out_ptr, TILE: tl.constexpr, NPROG: tl.constexpr):\n    pid = tl.program_id(0)\n    dst = ((pid + 1) % NPROG) * TILE\n    i = tl.arange(0, TILE)\n    pos = (i * 7 + pid) % TILE\n    tl.store(buf_ptr + dst + pos, tl.full((TILE,), 1.0, dtype=tl.bfloat16))\n    sync_block_all(\"all\", 0)\n    v = tl.load(buf_ptr + pid * TILE + i)\n    tl.store(out_ptr + pid, tl.sum(v.to(tl.float32)))\n\n\n@triton.jit\ndef scatter_owner(buf_ptr, out_ptr, TILE: tl.constexpr, NPROG: tl.constexpr):\n    pid = tl.program_id(0)\n    i = tl.arange(0, TILE)\n    pos = (i * 7 + pid) % TILE\n    tl.store(buf_ptr + pid * TILE + pos, tl.full((TILE,), 1.0, dtype=tl.bfloat16))\n    v = tl.load(buf_ptr + pid * TILE + i)      # 同 program 消费，无交接\n    tl.store(out_ptr + pid, tl.sum(v.to(tl.float32)))\n\n\ndef run_scatter(TILE=16384, rounds=5):\n    buf = torch.zeros(TILE * NPROG, dtype=torch.bfloat16, device=\"npu\")\n    out = torch.zeros(NPROG, dtype=torch.float32, device=\"npu\")\n    for name, kern in ((\"cross\", scatter_cross), (\"owner\", scatter_owner)):\n        passed = 0\n        detail = []\n        for _ in range(rounds):\n            buf.zero_()                                  # 每轮清零，避免脏值掩盖错读\n            kern[(NPROG,)](buf, out, TILE=TILE, NPROG=NPROG)\n            torch.npu.synchronize()\n            good = int((out.cpu() == float(TILE)).sum())\n            detail.append(good)\n            passed += 1 if good == NPROG else 0\n        print(\"%s pass=%d/%d per_round=%s\" % (name, passed, rounds, detail))\n\n\nrun_scatter()   # 本机：cross 5/5、owner 5/5\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/single_kernel_feasibility.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

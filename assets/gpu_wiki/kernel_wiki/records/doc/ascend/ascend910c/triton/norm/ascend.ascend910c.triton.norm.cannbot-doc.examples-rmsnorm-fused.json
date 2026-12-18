@@ -1,0 +1,126 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-doc.examples-rmsnorm-fused",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|examples-rmsnorm-fused|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-normalization",
+   "examples-rmsnorm-fused",
+   "implementation"
+  ],
+  "triggers": [
+   "consulting Triton norm reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): RMSNorm 融合代码骨架"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): RMSNorm 融合代码骨架",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "支持 Skip Add + RMSNorm 融合的代码骨架。适用 fp16/bf16，任意 batch/seq/hidden 维度。"
+  },
+  "title": "RMSNorm 融合代码骨架",
+  "summary": "支持 Skip Add + RMSNorm 融合的代码骨架。适用 fp16/bf16，任意 batch/seq/hidden 维度。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "经验来源：exp_rmsnorm_npu_001 列分块 (35%), exp_skip_layernorm_001 Skip+Norm (30%)"
+   },
+   {
+    "heading": "关键设计点",
+    "anchor": "item",
+    "gist": "1. **Auto BLOCK_SIZE_N**：用 `@triton.heuristics` 自动选整行或最大 4096，不超 UB 2. **Column Blocking**：hidden_dim 超过 UB 容量时分列处理，两次 pass 完成（一次 mean_sq，一次 normalize） 3. **Skip Add 融合**：`HAS_RESIDUAL=True` 时 `x + residual` 与 RMSNorm 在单 kernel 完成，避免中间 HBM 写；整行与大 hidden 列分块两个"
+   },
+   {
+    "heading": "完整骨架",
+    "anchor": "item",
+    "gist": "以下为 KKB 骨架源码全文（固定提交 `e195a77`），已内联到知识卡，避免迁移后 `skeletons/` 路径失效。"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n@triton.heuristics({'BLOCK_SIZE_N': lambda args: ...})\n@triton.jit\ndef rmsnorm_kernel(x_ptr, residual_ptr, weight_ptr, out_ptr,\n                   residual_out_ptr, M, N, ...,\n                   HAS_RESIDUAL: tl.constexpr, BLOCK_SIZE_N: tl.constexpr):\n    pid = tl.program_id(0)\n# grid-stride over rows → load row + (optional residual add)\n# → compute mean_sq in fp32 → rsqrt → scale by weight → store\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/examples/rmsnorm_fused.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

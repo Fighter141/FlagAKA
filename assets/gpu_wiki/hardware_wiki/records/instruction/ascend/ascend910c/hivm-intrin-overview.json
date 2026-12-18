@@ -1,0 +1,40 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-intrin-overview",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.intrin-overview",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "config = 0x0001 | ((mode & 0x0f) << 4) | ((flagID & 0x0f) << 8)\nmode: 0=跨 Block，1=跨 Sub-Block，2=Block 内\nflagID: 8-bit，每个 flag ID 有一个计数器"
+  ],
+  "semantics": "HIVM 内建指令（hivm.GET.BLOCK.IDX / SET.FLAG.IMM / SET.CROSS.CORE / SET.INTRA.BLOCK 等）：继承 LLVM_IntrOpBase 的最低层操作，六类指令清单、SET.CROSS.CORE config 编码、INTRA.BLOCK 的 ID 映射与计数器语义、高层操作到内建指令映射表。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 内建指令操作总览（Intrin Operations）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/intrin_overview"
+   }
+  ]
+ }
+}

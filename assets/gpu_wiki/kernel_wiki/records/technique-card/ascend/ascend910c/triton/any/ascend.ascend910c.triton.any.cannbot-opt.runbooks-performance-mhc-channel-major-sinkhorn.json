@@ -1,0 +1,112 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.runbooks-performance-mhc-channel-major-sinkhorn",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|runbooks-performance-mhc-channel-major-sinkhorn|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-layout_transform",
+   "optimization",
+   "runbooks-performance-mhc-channel-major-sinkhorn"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): mHC coefficients 的通道主序 Sinkhorn 归约",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "mHC 投影按通道写出数据时，比较固定 4×4 Sinkhorn 后处理的两种归约布局。"
+  },
+  "technique": "mHC coefficients 的通道主序 Sinkhorn 归约",
+  "what": "mHC 投影按通道写出数据时，比较固定 4×4 Sinkhorn 后处理的两种归约布局。 — A2 mHC coefficients 的投影生产者按通道写出 24 个投影值，其中通道 0–7 供 pre/post 使用，通道 8–23 组成 Sinkhorn 矩阵，同一通道的 token 连续。后处理为每个 token 执行固定 4×4 的 Sinkhorn，最后返回 token 在前的矩阵。先核对生产者写出的 stride 和后处理的热指令。若投影已按 token 连续，构造 16 份独立向量并在输出时多级 interleave 会引入额外布局操作。",
+  "when": "A2 mHC coefficients 的投影生产者按通道写出 24 个投影值，其中通道 0–7 供 pre/post 使用，通道 8–23 组成 Sinkhorn 矩阵，同一通道的 token 连续。后处理为每个 token 执行固定 4×4 的 Sinkhorn，最后返回 token 在前的矩阵。先核对生产者写出的 stride 和后处理的热指令。若投影已按 token 连续，构造 16 份独立向量并在输出时多级 interleave 会引入额外布局操作。",
+  "caveats": [
+   "（来源平台：Ascend 910B3；证据等级：artifact_verified）M63 父版与通道主序候选分别通过 107/107 个正式精度用例，均以 NPU 上的 Torch 输出为参考。第二个完整窗口中，最长 BF16 例的系数段由 101.362 降至 54.041 µs。[条目 18：两组逐例时延与精度记录](https://gitcode.com/cann/cannbot-knowledge/issues/171#note_208324183)",
+   "（来源平台：Ascend 910B3；证据等级：tool_observed）本次用两组带尾 token 的形状比较三个输出，最大绝对差低于 9e−8。对新的矩阵阶数、迭代数或生产者 stride，需重新检查精度及时间。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef _normalize(matrix, axis: tl.constexpr, eps):\n    total = tl.sum(matrix, axis=axis, keep_dims=True)\n    return matrix * (1.0 / (total + eps))\n\n\n@triton.jit\ndef _sinkhorn(matrix, eps):\n    weights = tl.exp(matrix - tl.max(matrix, axis=1, keep_dims=True))\n    matrix = weights * (1.0 / tl.sum(weights, axis=1, keep_dims=True)) + eps\n    matrix = _normalize(matrix, 0, eps)\n    for _ in range(19):\n        matrix = _normalize(matrix, 1, eps)\n        matrix = _normalize(matrix, 0, eps)\n    return matrix\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/runbooks/performance/mhc_channel_major_sinkhorn.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

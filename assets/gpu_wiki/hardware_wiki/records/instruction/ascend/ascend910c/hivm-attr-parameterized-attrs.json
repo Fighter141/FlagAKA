@@ -1,0 +1,41 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-attr-parameterized-attrs",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.attr-parameterized-attrs",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "#hivm.data_layout<ND>\n#hivm.data_layout<dotA_ND, transpose = true>\n#hivm.data_layout<dotB_ND, transpose = false>\n#hivm.data_layout<nZ>",
+   "#hivm.address_space<gm>    // 全局内存\n#hivm.address_space<cbuf>  // L1\n#hivm.address_space<ca>    // L0A\n#hivm.address_space<cb>    // L0B\n#hivm.address_space<cc>    // L0C\n#hivm.address_space<ub>    // UB"
+  ],
+  "semantics": "HIVM 参数化属性定义：DataLayoutAttr（transpose/fractalSizes 约束）、AddressSpaceAttr、PipeAttr、Core 类型三属性、Event/UnitFlag/SyncBlock 属性、BlockMapping/SubBlockMapping/TightlyCoupledBuffer 的参数、IR 格式与推断规则。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 参数化属性（DataLayoutAttr / AddressSpaceAttr / BlockMappingAttr 等）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_parameterized_attrs"
+   }
+  ]
+ }
+}

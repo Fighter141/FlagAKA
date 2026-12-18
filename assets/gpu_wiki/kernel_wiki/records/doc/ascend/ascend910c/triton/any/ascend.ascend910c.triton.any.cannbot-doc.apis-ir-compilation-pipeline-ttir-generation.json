@@ -1,0 +1,158 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-ttir-generation",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-ttir-generation|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-ttir-generation",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): AST → TTIR 生成（CodeGenerator 与 Ascend 扩展注入）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): AST → TTIR 生成（CodeGenerator 与 Ascend 扩展注入）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend 前端 ast_to_ttir/CodeGenerator 的工作原理：Python AST 节点到 Triton IR 的映射规则、constexpr 编译期求值、builtin 处理，及 ascend_builder/buffer_builder/WITH_DISPATCH/extension.parallel 的 Ascend 扩展注入机制。"
+  },
+  "title": "AST → TTIR 生成（CodeGenerator 与 Ascend 扩展注入）",
+  "summary": "Triton-Ascend 前端 ast_to_ttir/CodeGenerator 的工作原理：Python AST 节点到 Triton IR 的映射规则、constexpr 编译期求值、builtin 处理，及 ascend_builder/buffer_builder/WITH_DISPATCH/extension.parallel 的 Ascend 扩展注入机制。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "编译流水线第一阶段：`@triton.jit` 函数 → Python AST → TTIR Module，由 `code_generator.py` 的 `CodeGenerator`（ast.NodeVisitor）完成。前后阶段见 triton_pipeline_overview card。"
+   },
+   {
+    "heading": "CodeGenerator 架构",
+    "anchor": "codegenerator",
+    "gist": "入口 `ast_to_ttir(fn, specialization, context, options, codegen_fns, module_map, module=None)`：构建 prototype（含 constexpr 与 specialization），创建 CodeGenerator，`generator.visit(fn.parse())` 返回 Module。"
+   },
+   {
+    "heading": "AST → IR 映射规则",
+    "anchor": "ast-ir",
+    "gist": "语句映射： | Python AST | Triton IR | 说明 | | `FunctionDef` | `tt.func` | kernel 定义 | | `Assign` / `AnnAssign` | `tt.store` / SSA 赋值 | | | `AugAssign` | 展开为 Assign + BinOp | | | `Return` | `tt.return` | | | `If` | `scf.if` / 条件编译 | 条件为 constexpr/Python bool 时只生成一个分支"
+   },
+   {
+    "heading": "constexpr 处理",
+    "anchor": "constexpr",
+    "gist": "`tl.constexpr` 标记的值在 IR 生成期直接求值为 Python 值，不产生 IR 操作： 来源：参数注解 `x: tl.constexpr`、全局注解、`tl.constexpr(42)`。 **全局变量访问限制**：仅当是 constexpr、模块导入、JITFunction、Triton builtin 或 `triton.dtype` 时才可在 kernel 中访问；否则需 `TRITON_ALLOW_NON_CONSTEXPR_GLOBALS=1`（不保证长期支持）。"
+   },
+   {
+    "heading": "builtin 与静态求值",
+    "anchor": "builtin",
+    "gist": "`builtin_namespace` 含 `len/list/range/float/int/isinstance/getattr`，并重映射 `print→device_print`、`min→minimum`、`max→maximum`。编译期直接求值、不生成 IR 的函数：`tl.static_assert`、`tl.static_print`、`int`、`len`、`extension.int64`。 调用 `@triton.jit` 子函数时 `call_JitFunction()`：分离 const"
+   },
+   {
+    "heading": "Ascend 扩展注入",
+    "anchor": "ascend",
+    "gist": "- **扩展模块**：`triton.language.extra.cann.extension`，提供 `extension.parallel`（并行迭代器）、`extension.int64`、`extension.is_builtin(fn)`。 - **builder 选择**：`visit_Call()` 中 `extension.is_builtin(fn)` 为真时用 `ascend_builder`，否则用标准 `builder`——kernel 代码透明使用 Ascend 扩展。 - **WITH"
+   },
+   {
+    "heading": "TTIR 示例（向量加法）",
+    "anchor": "ttir",
+    "gist": "constexpr 参数（如 `BLOCK_SIZE: tl.constexpr = 1024`）在 TTIR 中已被替换为常量；`if flag:`（flag 为 tensor）生成 `scf.if` 双分支。"
+   },
+   {
+    "heading": "添加新 Ascend IR 操作的步骤",
+    "anchor": "ascend-ir",
+    "gist": "1. 在 `triton.language.extra.cann.extension` 定义 Python 接口 2. C++ 端实现对应 Dialect/Operation 3. 在 `ascend_builder` 注册操作创建方法 4. 经 `setup_unified_builder()` 注入标准 builder"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [code_generator.py](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/triton/compiler/code_generator.py) - [code_generator.py#L1354](https://gitcode.com/Ascend"
+   }
+  ],
+  "key_facts": [
+   "**扩展模块**：`triton.language.extra.cann.extension`，提供 `extension.parallel`（并行迭代器）、`extension.int64`、`extension.is_builtin(fn)`。",
+   "**builder 选择**：`visit_Call()` 中 `extension.is_builtin(fn)` 为真时用 `ascend_builder`，否则用标准 `builder`——kernel 代码透明使用 Ascend 扩展。",
+   "**WITH_DISPATCH**：`WITH_DISPATCH.update(ASCEND_WITH_DISPATCH)` 注册 Ascend 扩展 `with` 语句处理器（如 `al.sync_block_*` 同步操作）。",
+   "**extension.parallel**：`visit_For()` 中处理，设置 `hivm.parallel_loop` unit 属性。额外参数："
+  ],
+  "implementation": {
+   "snippet": "```mlir\nmodule {\n  tt.func public @add_kernel(%arg0: !tt.ptr<f32> {tt.divisibility = 16 : i32},\n                              %arg1: !tt.ptr<f32> {tt.divisibility = 16 : i32},\n                              %arg2: !tt.ptr<f32> {tt.divisibility = 16 : i32},\n                              %arg3: i32 {tt.divisibility = 16 : i32}) {\n    %0 = tt.get_program_id x : i32\n    %1 = arith.constant dense<1024> : tensor<1024xi32>\n    %2 = arith.muli %0, %1 : i32\n    %3 = tt.make_range {end = 1024 : i32, start = 0 : i32} : tensor<1024xi32>\n    %4 = arith.addi %2, %3 : tensor<1024xi32>\n    %5 = arith.cmpi slt, %4, %arg3 : tensor<1024xi1>\n    %6 = tt.addptr %arg0, %4 : !tt.ptr<f32>, tensor<1024xi32>\n    %7 = tt.load %6, %5 : tensor<1024xf32>\n    %8 = tt.addptr %arg1, %4 : !tt.ptr<f32>, tensor<1024xi32>\n    %9 = tt.load %8, %5 : tensor<1024xf32>\n    %10 = arith.addf %7, %9 : tensor<1024xf32>\n    %11 = tt.addptr %arg2, %4 : !tt.ptr<f32>, tensor<1024xi32>\n    tt.store %11, %10, %5 : !tt.ptr<f32>\n  }\n}\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/ttir_generation.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

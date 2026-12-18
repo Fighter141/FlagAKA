@@ -1,0 +1,176 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-skill.triton-precision-debug",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|triton-precision-debug|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-skill",
+   "triton-precision-debug"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-precision-debug"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-precision-debug",
+  "problem": {
+   "target": "Huawei Ascend 910B / 910C / 950 (triton-ascend)",
+   "statement": "> Triton-Ascend 算子精度对齐调试专家。当算子精度校验（MERE/MARE）不通过时， 按照系统化的五阶隔离法定位 ULP 级差异根因，并提供修复方案。 尤其擅长处理编译器 scalar/vector 浮点行为差异、常量除法精度偏差等隐蔽问题。"
+  },
+  "title": "CANNBot Skill: triton-precision-debug",
+  "summary": "> Triton-Ascend 算子精度对齐调试专家。当算子精度校验（MERE/MARE）不通过时， 按照系统化的五阶隔离法定位 ULP 级差异根因，并提供修复方案。 尤其擅长处理编译器 scalar/vector 浮点行为差异、常量除法精度偏差等隐蔽问题。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "<role> 你是 Triton-Ascend 算子精度对齐调试专家。当算子与 torch 参考实现存在 ULP 级精度差异、 MERE/MARE 校验不通过时，按照系统化的五阶隔离法逐层排查，定位编译器行为差异或代码逻辑缺陷， 并提供可验证的修复方案。 </role>"
+   },
+   {
+    "heading": "适用场景",
+    "anchor": "item",
+    "gist": "- Triton-Ascend 算子精度校验失败（MERE/MARE 不通过） - 42 case 多 shape 场景下大面积精度偏差 - 已排除明显算法错误（shape mismatch、NaN/Inf 不一致），需定位隐蔽的编译器行为差异 - 尤其适用于涉及常量除法、标量/向量浮点操作混合的量化类算子 - GEMM 融合类算子 epilogue 精度偏差（round-trip cast 被编译器消除，逐 op 舍入链丢失，见模式 4）"
+   },
+   {
+    "heading": "排查方法论：五阶隔离法",
+    "anchor": "item",
+    "gist": "遇到 ULP 级精度差异时，按以下五个阶段系统排查，禁止跳步。"
+   },
+   {
+    "heading": "Stage 0：前置检查（排除低级错误）",
+    "anchor": "stage-0",
+    "gist": "在怀疑编译器之前，先确认以下基础项："
+   },
+   {
+    "heading": "Stage 1：端到端差异定位",
+    "anchor": "stage-1",
+    "gist": "先用最小 reproduction 找到差异最大的 case，缩小排查范围。 **判定**：若 diff 存在且原始输入值差异为 0（即差异纯由量化引入），则进入 Stage 2。"
+   },
+   {
+    "heading": "Stage 2：逐操作隔离微基准测试",
+    "anchor": "stage-2",
+    "gist": "将算子拆分为独立原子操作，每个操作写一个最小 Triton kernel，与 torch 一对一比对。 **检查清单（DynamicQuant 为例）**： | # | 操作 | Triton 代码 | Torch 参考 | 预期结果 | | 1 | `abs` | `tl.abs(x)` | `x.abs()` | 0 diff | | 2 | `max` | `tl.max(abs_x, axis=0)` | `x.abs().max(dim=1)[0]` | 0 diff | | 3 | 常量除法 | `ma"
+   },
+   {
+    "heading": "Stage 3：Scalar vs Vector 路径判定",
+    "anchor": "stage-3-scalar-vs-vector",
+    "gist": "当 Stage 2 发现某个操作存在差异时，用以下矩阵测试确定是否为 scalar/vector 编译器行为差异： | 测试 | BLOCK_SIZE | Grid | 预期 | | A | 1 | (M,) | **可能失败**（scalar 优化） | | B | 2 | (M/2,) | 应通过（vector） | | C | 4 | (M/4,) | 应通过（vector） | | D | 2048 | (1,) | 应通过（vector loop） | | E | scalar loop in kerne"
+   },
+   {
+    "heading": "Stage 4：验证修复方案",
+    "anchor": "stage-4",
+    "gist": "确诊后，将算子中对应操作改为 vector 路径，然后做**两级验证**： **Level 1 — 单操作验证**：仅修改目标操作，其余仍用 torch，确认该操作单独通过。 **Level 2 — 全链路验证**：将修改后的操作放回完整 pipeline，跑全量 case 验证。 ---"
+   },
+   {
+    "heading": "模式 1：Scalar/Vector 浮点除法精度差异（最隐蔽）",
+    "anchor": "1-scalar-vector",
+    "gist": "**根因**：Triton-Ascend 编译器对 scalar 浮点除法和 vector 浮点除法走不同代码生成路径： | 路径 | 触发条件 | 精度行为 | | Scalar | 标量变量直接运算；或 BLOCK_SIZE=1 被编译器优化回标量 | 与 torch `aclnnDiv` 存在 1-2 ULP 偏差 | | Vector | `tl.load(vector_offsets) / 127.0`，且 BLOCK_SIZE >= 2 | 与 torch `aclnnDiv` 完全一致 | **关键陷"
+   },
+   {
+    "heading": "模式 2：AST 结构适配（多 kernel 场景）",
+    "anchor": "2-ast-kernel",
+    "gist": "`validate_triton_impl.py` 要求 `forward()` 只能直接启动一次 kernel。多 kernel 场景下，使用 `_route()` 包装器： AST 校验器明确允许 `self._route()` 作为合法的 kernel dispatch 包装器。"
+   },
+   {
+    "heading": "模式 3：NPU 浮点除法 scale 校正（坐标/权重查找表法）",
+    "anchor": "3-npu-scale",
+    "gist": "**根因**：CPU 与 NPU（CANN `vdiv`）的浮点除法在某些 shape 上会相差 1 ulp。对 `float16`/`bfloat16` 算子，这个差异会通过坐标/权重放大为大量像素超阈值。 **典型场景**： - `interpolate` 的 `(in-1)/(out-1)`、`in/out` - `grid_sample` 的 `2.0/(W-1)` - `avg_pool` / `adaptive_avg_pool` 的 `1.0/count` - `normalize` 的 `1.0/s"
+   },
+   {
+    "heading": "模式 4：Epilogue cast 消除导致舍入语义丢失（GEMM 融合类算子）",
+    "anchor": "4-epilogue-cast-gemm",
+    "gist": "**根因**：`tl.dot` 的 fp32 累加器若在 epilogue 中紧跟 round-trip cast （`acc.to(f16).to(f32)`），Triton-Ascend 编译器判定其为 no-op 直接消除， \"每步运算前舍入到输入 dtype\"的逐 op 舍入链不复存在，epilogue 后续 运算实际作用在未舍入的 fp32 上。 **无效拦截**（均被编译器消除，勿再尝试）：bitcast、`tl.where` 强制依赖、 `tl.debug_barrier`。 **修复方案**：GM"
+   }
+  ],
+  "key_facts": [
+   "Triton-Ascend 算子精度校验失败（MERE/MARE 不通过）",
+   "42 case 多 shape 场景下大面积精度偏差",
+   "已排除明显算法错误（shape mismatch、NaN/Inf 不一致），需定位隐蔽的编译器行为差异",
+   "尤其适用于涉及常量除法、标量/向量浮点操作混合的量化类算子",
+   "GEMM 融合类算子 epilogue 精度偏差（round-trip cast 被编译器消除，逐 op 舍入链丢失，见模式 4）",
+   "若 A/E 失败但 B/C/D 通过 → **确诊 scalar/vector 编译器差异**",
+   "若全部失败 → 差异来源不是 scalar/vector，需继续排查（如 `127.0` 字面量精度、div 指令选型等）",
+   "`interpolate` 的 `(in-1)/(out-1)`、`in/out`"
+  ],
+  "implementation": {
+   "snippet": "```python\n# 在失败 case 上对比 Triton 输出与 torch 输出\ntriton_out, triton_scale = model_new(x, smooth)\ntorch_out, torch_scale = model_ref(x, smooth)\n\ndiff = (triton_out.float() - torch_out.float()).abs()\nprint(f\"max_diff={diff.max().item():.2e}\")\nprint(f\"diff>0 count={(diff > 0).sum().item()}\")\n\n# 如果 diff 存在，打印前几处差异的原始值和量化值\nindices = torch.where(diff > 0)\nfor i in range(min(10, len(indices[0]))):\n    idx = tuple(t[i].item() for t in indices)\n    print(f\"idx={idx}: triton={triton_out[idx].item()}, torch={torch_out[idx].item()}\")\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-skills/ops/triton-precision-debug",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

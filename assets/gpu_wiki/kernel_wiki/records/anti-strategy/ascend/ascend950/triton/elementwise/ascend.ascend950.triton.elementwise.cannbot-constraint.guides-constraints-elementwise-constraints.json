@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.elementwise.cannbot-constraint.guides-constraints-elementwise-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|elementwise|guides-constraints-elementwise-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compute-elementwise-arithmetic",
+   "design",
+   "guides-constraints-elementwise-constraints",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend) risks the 'elementwise 类算子设计约束（逐元素激活）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): elementwise 类算子设计约束（逐元素激活）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "逐元素非线性激活（GELU / SiLU / SwiGLU）的判别特征与设计硬约束：1D 展平连续访存、动态 grid 钳制核数、fp32 计算存回原 dtype、compiler hints 逐算子独立判断。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (elementwise 类算子设计约束（逐元素激活）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "逐元素非线性激活（GELU / SiLU / SwiGLU）的判别特征与设计硬约束：1D 展平连续访存、动态 grid 钳制核数、fp32 计算存回原 dtype、compiler hints 逐算子独立判断。 **1D 展平是默认姿态**：输入 `reshape(-1)` + 1D grid + grid-stride；2D tile / 双层 mask / 跨步 tile 循环一律禁止（L1.2）。 **网格按元素数动态钳制**，小 tensor 不启动满核 grid（L1.3）。 **fp32 计算、存回原 dtype**（L1.4）；数学公式与 torch 参考严格一致（L1.1）。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 逐元素非线性激活（GELU / SiLU / SwiGLU）的判别特征与设计硬约束：1D 展平连续访存、动态 grid 钳制核数、fp32 计算存回原 dtype、compiler hints 逐算子独立判断。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（`GC-1`~`GC-15`）。 适用范围：**逐元素非线性激活**（GELU / SiLU / SwiGLU），锚定算子 `_gelu_fwd_kernel` (op14) / `_silu_fwd_kernel` (op15) / `_swiglu_fwd_kernel` (op16)。 核心优化哲学：逐元素算子**没有空间局部性收益**，2D tiling 只增加索引开销——一律 **1D 展平 +",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 逐元素非线性激活（GELU / SiLU / SwiGLU）的判别特征与设计硬约束：1D 展平连续访存、动态 grid 钳制核数、fp32 计算存回原 dtype、compiler hints 逐算子独立判断。",
+  "implementation": {
+   "snippet": "```python\n@triton.autotune(configs=[triton.Config({\"BLOCK_SIZE\": b}) for b in (512,1024,2048,4096,8192,16384,32768)], key=[\"numel\"])\n@triton.jit\ndef _activation_fwd_kernel(x_ptr, y_ptr, numel, BLOCK_SIZE: tl.constexpr):\n    pid = tl.program_id(0); num_progs = tl.num_programs(0)\n    for off_start in range(pid * BLOCK_SIZE, numel, num_progs * BLOCK_SIZE):\n        off = off_start + tl.arange(0, BLOCK_SIZE)\n        mask = off < numel\n        x_val = tl.load(x_ptr + off, mask=mask, other=0.0)\n        y_f32 = compute_fn(x_val.to(tl.float32))      # GELU / SiLU / SwiGLU 替换\n        tl.store(y_ptr + off, y_f32.to(x_val.dtype), mask=mask)\n\ndef activation_impl(x, *args):\n    x_flat = x.reshape(-1) if x.is_contiguous() else x.contiguous().reshape(-1)\n    grid = (min(triton.cdiv(x_flat.numel(), 512), _NUM_VCORE),)\n    _activation_fwd_kernel[grid](x_flat, y, x_flat.numel())   # GELU/SwiGLU 加 multibuffer=True,unit_flag=True；SiLU 不加\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/elementwise_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

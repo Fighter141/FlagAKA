@@ -1,0 +1,45 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-dma-indirect-access",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.indirect_load",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "dst[i] = mask[i] ? src[offsets[i]] : other[i]",
+   "%result = hivm.hir.indirect_load ins(%src : memref<?xf32>, %offsets : tensor<16xi32>,\n                                     %mask : tensor<16xi1>, %other : tensor<16xf32>)\n                                 outs(%dst : tensor<16xf32>) -> tensor<16xf32>"
+  ],
+  "semantics": "hivm.hir.indirect_load 与 hivm.hir.indirect_store 操作语义：SIMT 模板、PIPE_V 的按偏移张量间接访存，DestinationStyle 接口，支持 1D-5D 与 mask/other。",
+  "constraints": [
+   "最大 rank 5；Pipeline 固定 `PIPE_V`；带 `LibraryFunctionOpInterface`（有库函数实现）。",
+   "indirect_load：src/dst/other 元素类型一致；可变操作数段大小由 `AttrSizedOperandSegments` 控制。",
+   "indirect_store：src 与 dst 元素类型一致。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 间接访存（hivm.hir.indirect_load / hivm.hir.indirect_store）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_indirect_access"
+   }
+  ]
+ }
+}

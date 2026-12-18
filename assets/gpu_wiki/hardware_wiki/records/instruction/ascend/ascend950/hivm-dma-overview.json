@@ -1,0 +1,43 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend950.instruction.hivm-dma-overview",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend950",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.dma-overview",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "arch35"
+   ],
+   "products": [
+    "ascend950"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "GM（片外全局内存）\n                /  |            \\\n       MTE2 load   | MTE2 nd2nz  \\\n              v    v              v\n              UB   L1 <-----------+\n              |    ^  \\ MTE3 nz2nd\n   PIPE_V copy|    |MTE1 l12ub\n              v    |\n              UB --+-- MTE3 store --> GM",
+   "hir.load (MTE2) → set_flag[MTE2→V] → hir.vadd (V) → set_flag[V→MTE3] → hir.store (MTE3)\n                  wait_flag 消费方等待                                 wait_flag 消费方等待"
+  ],
+  "semantics": "HIVM DMA 操作族总览：GM/L1/UB/L0C 间的数据通路、hir.load/store/copy/fixpipe/nd2nz/nz2nd/l12ub 的 Pipeline 归属表、copy 动态 Pipeline 规则与同步模式。",
+  "constraints": [
+   "Pipeline 间：`hir.set_flag` / `hir.wait_flag`；Pipeline 内顺序：`hir.pipe_barrier`",
+   "块间：`hir.sync_block` / `hir.sync_block_set` / `hir.sync_block_wait`"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM DMA 操作总览（内存层级数据通路与 Pipeline 归属）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_overview"
+   }
+  ]
+ }
+}

@@ -1,0 +1,159 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-pipeline-options",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-pipeline-options|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-pipeline-options",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Pipeline 选项参考（HIVMPipelineOptions / HFusionPipelineOptions 全字段）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Pipeline 选项参考（HIVMPipelineOptions / HFusionPipelineOptions 全字段）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVMPipelineOptions、ConvertToHIVMPipelineOptions、HFusionPipelineOptions 的全部字段、默认值与典型配置组合（纯 SIMD / 纯 SIMT / MIX / 调试），及 buildHFusionPipelines / buildLowerHIVMPipelines 等 pipeline 入口函数签名。"
+  },
+  "title": "Pipeline 选项参考（HIVMPipelineOptions / HFusionPipelineOptions 全字段）",
+  "summary": "HIVMPipelineOptions、ConvertToHIVMPipelineOptions、HFusionPipelineOptions 的全部字段、默认值与典型配置组合（纯 SIMD / 纯 SIMT / MIX / 调试），及 buildHFusionPipelines / buildLowerHIVMPipelines 等 pipeline 入口函数签名。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Pipeline 选项是各变换 Pass 的总开关：下表字段如何映射到具体 Pass 见 hivm_transforms card 与 hfusion_transforms card，条件启用关系见 pass_dependencies card。"
+   },
+   {
+    "heading": "特性与优化控制",
+    "anchor": "item",
+    "gist": "| 选项 | 默认 | 说明 | | `enable-triton-kernel-compile` | false | 启用 Triton kernel 编译 | | `enable-dot-scaled-compile` | false | 启用 dot_scaled 编译 | | `enable-mixed-cv` | false | 启用混合 Cube-Vector 编译（MIX 路径） | | `enable-layout-optimization` | false | 启用布局优化 | | `pure-s"
+   },
+   {
+    "heading": "同步控制",
+    "anchor": "item",
+    "gist": "| 选项 | 默认 | 说明 | | `enable-hivm-inject-barrier-all-sync` | false | barrier-all 模式同步注入（仅调试，见 sync_sync_injection） | | `enable-hivm-inject-block-all-sync` | false | 全块同步注入 | | `disable-auto-inject-block-sync` | false | 禁用自动 sync"
+   },
+   {
+    "heading": "编译策略与调优",
+    "anchor": "item",
+    "gist": "| 选项 | 默认 | 说明 | | `target` | `Ascend910B1` | 目标设备名称 | | `enable-code-motion` | true | 代码移动/子集提升 | | `enable-vf-merge-level` | 1 | VF 合并级别（0=不合并，1=无依赖合并，2=全部合并） | | `enable-direct-hivm-lowering` | false | 直接 HIVM lowering | | `enable-fused-multiply-add` | fals"
+   },
+   {
+    "heading": "MultiBufferStrategy 枚举",
+    "anchor": "multibufferstrategy",
+    "gist": "`NO_LIMIT`（无限制）、`CUBE_NO_L0C`（禁止 L0C 多缓冲）、`ONLY_CUBE`（仅 Cube）、`ONLY_VECTOR`（仅 Vector）。"
+   },
+   {
+    "heading": "ConvertToHIVMPipelineOptions",
+    "anchor": "converttohivmpipelineoptions",
+    "gist": "`enable-triton-kernel-compile`（false）、`enable-auto-blockify-loop`（false，逻辑块 > 物理块自动循环）、`enable-regbase-hivmpipe`（false，基于寄存器的 HIVM pipeline）。"
+   },
+   {
+    "heading": "特性与优化控制",
+    "anchor": "item",
+    "gist": "| 选项 | 默认 | 说明 | | `enable-manage-host-resources` | false | Host 函数资源管理 | | `enable-triton-kernel-compile` | false | Triton kernel 编译 | | `disable-ffts` | false | 强制禁用 FFTS | | `disable-hfusion-vectorize` | false | 禁用 HFusion 自动向量化 | | `multi-kernel` | false |"
+   },
+   {
+    "heading": "调优",
+    "anchor": "item",
+    "gist": "| 选项 | 默认 | 说明 | | `max-horizontal-fusion-size` | -1 | 最大水平融合大小 | | `max-fused-elementwise-ops` | -1 | PreVectorizationFusion 最大逐元素融合数 | | `max-fused-ops-in-auto-vectorize-v2` | -1 | AutoVectorizeV2 最大融合算子数 | | `max-buffer-count-tuning` | 0 | 调优最大缓冲计数 | | `cub"
+   },
+   {
+    "heading": "典型配置组合",
+    "anchor": "item",
+    "gist": "| 场景 | 关键开关 | | 纯 SIMD（Cube） | `enable-triton-kernel-compile=true pure-simt=false enable-mixed-cv=false target=Ascend910B1` | | 纯 SIMT（Vector） | `pure-simt=true enable-mixed-cv=false use-dpx=true target=Ascend910B1` | | MIX（Cube+Vector） | `enable-mixed-cv=true"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.h](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/Pipelines/Passes.h) - [Passes.h](https://gitcode.com/Ascend/Ascen"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```cpp\n// HFusion\nvoid buildHFusionPipelines(OpPassManager &pm, const HFusionPipelineOptions &options);\nvoid buildHFusionRegBasePipeline(OpPassManager &pm, const HFusionPipelineOptions &options);\nvoid registerLowerHFusionPipelines();\nbool enableSIMDVFFusion(const HFusionPipelineOptions &options);\n// HIVM\nvoid buildConvertToHIVMPipeline(OpPassManager &pm, const ConvertToHIVMPipelineOptions &options);\nvoid buildHIVMTensorOptimizations(OpPassManager &pm, const HIVMPipelineOptions &options);\nvoid buildLowerHIVMPipelines(OpPassManager &pm, const HIVMPipelineOptions &options);\nvoid registerConvertToHIVMPipelines();\nvoid registerLowerHIVMPipelines();\nvoid canonicalizationHIVMPipeline(OpPassManager &pm);\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/pipeline_options.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

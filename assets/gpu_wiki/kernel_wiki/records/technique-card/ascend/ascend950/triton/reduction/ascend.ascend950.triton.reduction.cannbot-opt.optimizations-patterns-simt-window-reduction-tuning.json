@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.reduction.cannbot-opt.optimizations-patterns-simt-window-reduction-tuning",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|reduction|optimizations-patterns-simt-window-reduction-tuning|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-reduction",
+   "optimization",
+   "optimizations-patterns-simt-window-reduction-tuning",
+   "performance-analysis"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 950 (Atlas A5) (triton-ascend): SIMT 窗口归约调参",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "每个输出点映射到仿射布局固定输入窗口的 kernel 在 SIMT 路径上的调参方法论与反模式表。"
+  },
+  "technique": "SIMT 窗口归约调参",
+  "what": "每个输出点映射到仿射布局固定输入窗口的 kernel 在 SIMT 路径上的调参方法论与反模式表。 — Tuning methodology for kernels that map **each output point** to a **fixed-size input window** over an **affine N-D layout** (e.g. NCDHW/NCHW), then **reduce** (sum, max, etc.) under **Ascend 950 `force_simt_only=True`**. Teaches how to **derive** dispatch, in",
+  "when": "Your kernel reduces a fixed-size input window for each output point, as in pooling-style ops over NCDHW/NCHW layouts. The window position is an affine function of the output coordinate, the kernel size is fixed at compile time, and the inner loop does discrete",
+  "caveats": [
+   "Not Ascend 950 SIMT, or compute-bound dense vector math dominates.",
+   "Cube/matmul kernels, irregular gather indices, or value-dependent window sizes — none of these match the fixed affine window signature.",
+   "Mixing **SIMT** and **non-SIMT scalar row** kernels in the **same module/process**.",
+   "**BLOCK** tiers with `n_out`; cap lower when `stack_pressure` high (often 512)."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nstart = out_coord * STRIDE - PAD        # affine output→input map\nfor tap in tl.static_range(KERNEL_D * KERNEL_H * KERNEL_W):\n    acc += tl.load(x_ptr + base + start + tap, mask=in_bounds)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/simt_window_reduction_tuning.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

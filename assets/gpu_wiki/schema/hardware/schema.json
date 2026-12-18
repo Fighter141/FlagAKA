@@ -108,7 +108,12 @@
           "enum": [
             "ptx",
             "sass",
-            null
+            null,
+            "hivm",
+            "triton-ascend",
+            "ascendc",
+            "bang",
+            "xmlir"
           ]
         },
         "mnemonic": {
@@ -307,7 +312,10 @@
                     "unit_kind": {
                       "enum": [
                         "tensor-core",
-                        "cuda-core"
+                        "cuda-core",
+                        "cube-core",
+                        "vector-core",
+                        "aiu-tensor-core"
                       ]
                     },
                     "dense": {

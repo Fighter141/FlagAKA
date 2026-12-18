@@ -1,0 +1,49 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-scalar-lowering",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.vector-scalar-lowering",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.vector-scalar-lowering"
+  ],
+  "semantics": "HIVM 向量操作标量降级机制：ImplByScalarOpInterface 的 shouldLowerToScalarLoops/lowerToLoops、五组触发条件（i64/SIMT-VF/vcmp 整数/vmulext/cumsum 尾轴/vreduce 芯片差异）、arith 映射与 10x-100x 性能损失规避策略。",
+  "constraints": [
+   "接口方法：`shouldLowerToScalarLoops()`（判定）+ `lowerToLoops()`（展开）。",
+   "常见前置条件：`hasPureBufferSemantics()`（已 bufferize 后判定）。",
+   "降级产物：逐元素 `scf.for` 循环 + `arith` 标量 op。",
+   "`OptMemPlanForPipeline`：内存规划需感知降级后的标量访存模式。",
+   "`AdjustAlignUtil`：降级操作跳过 stride 对齐调整。",
+   "`HIVMDecomposeOp`：vcmp 的 i1 输出先分解为 i8 临时缓冲 + VCastOp 回写。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 向量操作标量降级（ImplByScalarOpInterface）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_scalar_lowering"
+   }
+  ]
+ }
+}

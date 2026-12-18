@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-autotune-on-npu",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-autotune-on-npu|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "ascend",
+   "cannbot-optimization",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-techniques-autotune-on-npu",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): NPU Autotune 配置与 AutoTilingTuner",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "NPU 上 @triton.autotune 与 GPU 的核心差异（Config 仅含 Tiling 参数）、候选配置空间、key/hints/reset_to_zero 用法，以及 AutoTilingTuner 自动分块调优机制。"
+  },
+  "technique": "NPU Autotune 配置与 AutoTilingTuner",
+  "what": "NPU 上 @triton.autotune 与 GPU 的核心差异（Config 仅含 Tiling 参数）、候选配置空间、key/hints/reset_to_zero 用法，以及 AutoTilingTuner 自动分块调优机制。 — 触发场景：GPU kernel 迁移到 NPU 需重配 autotune；固定 Tiling 需适配多 shape；已有配置性能不理想需调整候选范围或 key。",
+  "when": "Optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend).",
+  "caveats": [
+   "910_95 UB 为 **248KB**（256KB 预留 8KB；910B 为 192KB），候选值上限可适当增大：fp16 单 buffer 最大元素数 910_95 ≈ 126976，910B ≈ 98304",
+   "Tiling 值须满足 32B 对齐（fp16 元素数为 16 的倍数；2 的幂次天然满足）",
+   "910_95 支持 SIMT VF 模式与 L0C→UB fixpipe 直通，CV 融合 kernel 的候选值可更激进",
+   "估算公式：`最大 Tiling 元素数 ≈ UB_SIZE / (dtype字节数 × buffer数)`"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\ntriton.Config({\"BLOCK_M\": 128, \"BLOCK_N\": 64}, num_stages=2, num_warps=4)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/autotune_on_npu.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

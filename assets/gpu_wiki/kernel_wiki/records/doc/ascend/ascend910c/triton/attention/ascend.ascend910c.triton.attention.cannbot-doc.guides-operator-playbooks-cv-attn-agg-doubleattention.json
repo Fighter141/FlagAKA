@@ -1,0 +1,157 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-cv-attn-agg-doubleattention",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-cv-attn-agg-doubleattention|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "doubleattention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "compute-normalization",
+   "guides-operator-playbooks-cv-attn-agg-doubleattention",
+   "implementation",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): DoubleAttention 算子（doubleattention） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): DoubleAttention 算子（doubleattention） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: conv 特征-双 softmax 汇聚——conv1x1 变换（convA/convB/convV）→ 2 次 softmax-over-hw + 2 次 bmm 汇聚（gather GD），分发双路（结合律重排 vs golden-order）后聚合回空间；终态 P10 gather 重关联（convA 折进 WGD GEMM，2.2794x）。"
+  },
+  "title": "DoubleAttention 算子（doubleattention） 实现手册",
+  "summary": "典型特征: conv 特征-双 softmax 汇聚——conv1x1 变换（convA/convB/convV）→ 2 次 softmax-over-hw + 2 次 bmm 汇聚（gather GD），分发双路（结合律重排 vs golden-order）后聚合回空间；终态 P10 gather 重关联（convA 折进 WGD GEMM，2.2794x）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../cv_attn_agg_constraints card， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§4.2 DoubleAttention 算子（doubleattention）",
+    "anchor": "4-2-doubleattention-doubleattention",
+    "gist": "**算子类别**: `cv_attn_agg`　**典型特征**: conv 特征-双 softmax 汇聚——conv1x1 变换（A/B/V）→ 2 次 softmax-over-hw + 2 次 bmm 汇聚（gather `GD=bmm(A,Bᵀ)`），分发双路（结合律重排 vs golden-order）后聚合回空间（§0.2-(c)）。 **性能基准**: 50/50 精度通过，几何平均 **2.2794x**（NPU0 空闲设备，2026-08-26，iter5_wgd_dtype，best=Phas"
+   },
+   {
+    "heading": "§4.2.1 Layer 1 设计约束（算子专属）",
+    "anchor": "4-2-1-layer-1",
+    "gist": "本算子逐条适用 ../cv_attn_agg_constraints card 的 C1~C8（〔L1〕C1/C2/C3/C6/C7 载入 precheck，〔优化〕C4/C5/C8 不载入）。算子级要点： 1. **重排双路 + 精度门控**（C7，T2）是本形态第一杠杆，但 14/50 case 必须走 golden-order 兜底——**先标定再门控，禁止无门控全量重排**。 2. **路由判据含 cube tile 深度"
+   },
+   {
+    "heading": "§4.2.2 Layer 2 算法骨架（100% Triton rebuild，5-launch / P10 重关联）",
+    "anchor": "4-2-2-layer-2-100-triton-rebuild-5-launc",
+    "gist": "形态：`A=convA(x)[b,c,hw]`、`B/V=softmax_over_hw(convB/V(x))[b,c/8,hw]`、`GD=bmm(A,Bᵀ)[b,c,c_n]`（gather）→ 分发。**100% Triton rebuild**（统一 `_gemm_kernel` + softmax/bmm/WGD-OUT kernel），**取代**早期\"CANN conv 作 golden 复刻 + HF32 配方\"路线（该配方仅存档，勿再引用为现状）。 **P9 5-launch 路径（iter5_"
+   },
+   {
+    "heading": "§4.2.3 Layer 3 关键技巧（按贡献排序，可参考不可照抄）",
+    "anchor": "4-2-3-layer-3",
+    "gist": "- **T13 ★★ P10 gather 重关联（fold convA 进 WGD GEMM，消除 A[c,hw] 物化；同窗口 +24.2%）**：`GD = W_A@(X@SM_B^T)+Ba`，缓存 `WRWA/WRBa` 把 convA 权重折进 WGD gemm。T-gemm 与 WGD-gemm 均小输出（[c,c_n]），比写出大 A 便宜；对 hw 8633 级 case 省掉一整次大 N 往返。**T-gemm 必须复用 bmm1 路由器**（hw>4096 时 BK=512），普通 GEMM"
+   },
+   {
+    "heading": "§4.2.4 性能瓶颈画像（msprof op 采集；当前结构 = iter5_wgd_dtype，stage 隔离计时占比）",
+    "anchor": "4-2-4-msprof-op-iter5-wgd-dtype-stage",
+    "gist": "| Kernel（每 forward） | 占比 | 说明 | | `_conv1x1`(packed) | **45-60%**（多数 shape 主瓶颈） | case36 59.6% / case42 44.1% / case20 51.1%；MTE2 带宽 bound，X 按 num_M tile 重读 | | `_out_gemm` | **case34 55.5%** | 仅 c 巨大/hw 中等 case 主导（[5,896,65,41], c_n=112 小 K 大 N 尾声）；其余 case 15"
+   },
+   {
+    "heading": "§4.2.5 陷阱 / 证伪方向",
+    "anchor": "4-2-5",
+    "gist": "| 方向 | 结果 | 来源 | | conv tile fine-sweep（P8） | **无普适赢面**（conv 是 MTE2 带宽 bound，128/256/128 近最优；BM=64/BN=512 在 case36/37/48 UB overflow 编译失败） | iter5_wgd_dtype | | out_gemm tile fine-sweep（P8） | **单 shape 4-6% 收益被稀释**（无普适规则，现状 (256,128,256) 已合理） | iter5_wgd_dtype"
+   }
+  ],
+  "key_facts": [
+   "**T13 ★★ P10 gather 重关联（fold convA 进 WGD GEMM，消除 A[c,hw] 物化；同窗口 +24.2%）**：`GD = W_A@(X@SM_B^T)+Ba`，缓存 `WRWA/WRBa` 把 convA 权重折进 WGD gemm。T-gemm 与 WGD-gemm 均小输出（[c,c_n]），比写出大 A 便宜；对 hw 8633 级 case 省掉一整次大 N 往返。**T-gemm 必须复用 bmm1 路由器**（hw>4096 时 BK=512），普通 GEMM 路由在大 hw 档 6/6 拒绝该 T-ge",
+   "**T8 ★★ G034 packed conv（3 conv 发射 → 1 次，X 只读一遍；iter5_wgd_dtype 提速地基，+18.0%）**：convA/B/V 三发射打包为单次 `_conv1x1`，权重拼接 `W_cat[c_total, c]`（c_total = c + 2·c_n），一次 launch 输出 `OUT3[b, c_total, hw]`。本质是 **MTE2 带宽 bound**——X 被每个 num_M tile 重读，tile 128/256/128 近最优（P8 无普适赢面）。",
+   "**T2/T3 结合律重排 F1-REORDER + 精度门控**（结构杠杆，大 N 写出 2→1 次）：golden 次序要写大 N `Z[c,hw]` 再写 `OUT[c,hw]`；重排后只写 `OUT[c,hw]` 一次 + 小 WGD `[c,c_n]`。**必须配 fail-sigs**（14/50 case 重排路径 MERE 9.3e-4~1.9e-2 vs 阈 9.77e-4(fp32)/7.81e-3(fp16)）。",
+   "**T9 P6 softmax 融合（BR/VR 2 次 softmax → 1 次）**：BR/VR 在 OUT3 中相邻 → 单次 `_softmax` 对 `[b, 2*c_n, hw]` 做行 softmax；SM_B/SM_V 成为 OUT3 行切片，下游用 view-aware `SV.stride(0)` 访问，零复制。",
+   "**T10 G034b WGD dtype（非 fp32 路径 WGD 存 dt，out_gemm 纯 cube）**：fp16/bf16 路径 WGD 存 dt（不强制 fp32），out_gemm 变纯 cube fp16×fp16，省 fp32 workspace 中转。精度前提：重排路径舍入门控（T2）仍生效。",
+   "**T12 P9 conv512 白名单（per-shape 签名收益，非 band 门控；同窗口 +1.70%）**：对精确 signature `{(4,192,4671,fp16),(8,320,5917,fp16),(6,320,7979,bf16),(8,448,10553,bf16)}` 改用 BM=64/BN=512/BK=128。收益逐 shape 确定性（case20 +9.14% / case5 +6.36% / case24 +4.36% / case42 +4.27%）；机理是 BN=512 → 每行 1024B 连续，MTE2 ",
+   "**T11 P7 conv router 2500**：packed conv 走大 tile 直连的路由判据 `hw >= 3000` 降为 `hw >= 2500`（仅命中 case34）。**教训**：阈值档调整只影响极窄 shape 带，收益判据必须逐 shape 确定性归因。",
+   "**T4 G029 占用率地板**（占用 floor 20→40 / BM floor 16，+4.1%）：小 case 不再落到单 block 长尾。"
+  ],
+  "implementation": {
+   "snippet": "```python\n每 forward 5 个 launch 点：\n  _conv1x1(packed) → _softmax(fused) → _bmm1 → _wgd_gemm → _out_gemm\n  convA/B/V 打包为单次 packed _conv1x1（T8，X 只读一遍）\n  BR/VR softmax 融合为单次 _softmax（T9）\n  非 fp32 路径 WGD 存 dt（T10，out_gemm 走纯 cube fp16×fp16）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/cv_attn_agg__doubleattention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

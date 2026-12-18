@@ -1,0 +1,135 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-operator-design-solve-tril",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-operator-design-solve-tril|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "design",
+   "guides-operator-design-solve-tril",
+   "programming_model",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): solve_tril 三角矩阵求逆"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): solve_tril 三角矩阵求逆",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend solve_tril 的分层分块递推架构：16×16 原子单元、逐层 merge、结构零元消除与寄存器预加载策略。"
+  },
+  "title": "solve_tril 三角矩阵求逆",
+  "summary": "Triton Ascend solve_tril 的分层分块递推架构：16×16 原子单元、逐层 merge、结构零元消除与寄存器预加载策略。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "计算 `(I+A)^(-1)`，A 为严格下三角矩阵。用于 Flash Linear Attention (FLA) 中分块求解注意力矩阵。 核心架构：以 16×16 为原子单元，BT=16 直接递推，BT=32/64 逐层 merge。所有 (batch, head) 对完全独立，grid = (NT, B×H)。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- 严格下三角矩阵求逆 - BT ∈ {16, 32, 64} - Flash Linear Attention 分块求解场景"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 关键技术 | | 结构零元 mask 消除 | exp_solve_tril_001 | 利用矩阵结构删除 `tl.where` (1.33-1.87x) | | 寄存器预加载 | [exp_solve_tril_002](../../optimizations-experiences-misc_experiences card#exp_sol"
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **分层分块递推**：16×16 原子单元 → 逐层 merge（32×32, 64×64） - **结构零元消除**：利用严格下三角结构删除冗余 mask/where - **寄存器预加载**：load 到寄存器后用 `extract_slice` 切片，消除 HBM 重读"
+   }
+  ],
+  "key_facts": [
+   "BT ∈ {16, 32, 64}",
+   "Flash Linear Attention 分块求解场景",
+   "**分层分块递推**：16×16 原子单元 → 逐层 merge（32×32, 64×64）",
+   "**结构零元消除**：利用严格下三角结构删除冗余 mask/where",
+   "**寄存器预加载**：load 到寄存器后用 `extract_slice` 切片，消除 HBM 重读"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/solve_tril.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,182 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-attention-multiheadattention",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-attention-multiheadattention|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "multiheadattention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-normalization",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-attention-multiheadattention",
+   "implementation",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MultiHeadAttention 算子（mha） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MultiHeadAttention 算子（mha） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: queryB,S_Q,D / key,valueB,S_K,D，n_heads 为 attr。含家族相邻写法（无投影单头大 C SDPA，mha-plain-sdpa）的 910b2 复跑实测。"
+  },
+  "title": "MultiHeadAttention 算子（mha） 实现手册",
+  "summary": "典型特征: queryB,S_Q,D / key,valueB,S_K,D，n_heads 为 attr。含家族相邻写法（无投影单头大 C SDPA，mha-plain-sdpa）的 910b2 复跑实测。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 attention_constraints card， 全局约束见 global_constraints card。  **家族通用规则引用**：投影段硬约束（M1~M4）、家族通用经验（F-M1~F-M5：权重预转置 / fp32 ieee dot 头号杠杆、权重复刻配方、精度契约三档）与测量口径方法论见 [mha_constraints card]"
+   },
+   {
+    "heading": "§2 MultiHeadAttention 算子（mha）",
+    "anchor": "2-multiheadattention-mha",
+    "gist": "**算子类别**: `mha` **典型特征**: `query[B,S_Q,D]` / `key,value[B,S_K,D]`，`n_heads` 为 attr；4 个 `nn.Linear(D,D,bias=False)` 权重由参考实现内部以 `manual_seed(42)` 现场初始化；fp32/fp16/bf16 混合；`head_dim = D/n_heads` 普遍非 2 的幂 **精度基准**: 50/50 pass（fp32 17 / fp16 17 / bf16 16；覆盖 `head_di"
+   },
+   {
+    "heading": "§2.0 首次生成必读：先对齐 host 侧语义，再写 kernel",
+    "anchor": "2-0-host-kernel",
+    "gist": "该算子最致命的两条缺陷**不在 kernel 里**，而在 host 侧那二十行 PyTorch 胶水代码：权重复现与 `nn.Linear` 转置。二者各自独立致命且互相掩盖 —— 修好任意一条 `passed_cases` 仍为 0，迭代循环拿不到梯度信号。 **因此首次生成必须按此顺序**：① 权重与参考逐位一致 → ② `y = x @ Wᵀ` 语义正确 → ③ 再写 attention kernel。规则见 `ops-triton-op-coding-SKILL card`「参考实现的 nn.Module 语"
+   },
+   {
+    "heading": "L1.1 FP32 路径禁用 `tl.dot`",
+    "anchor": "l1-1-fp32-tl-dot",
+    "gist": "- **禁止** 对 `torch.float32` 输入使用 `tl.dot(q, k_t)` —— Ascend 上会产生 NaN 或错误结果。 - **必须** 回退到逐维度循环（见 A2 路径 (a)）或 rank-1 外积。 - **How to apply:** 见 A2 路径 (a)。"
+   },
+   {
+    "heading": "L1.2 `tl.dot` 两操作数必须显式 cast 到同一 dtype",
+    "anchor": "l1-2-tl-dot-cast-dtype",
+    "gist": "- **必须** 两侧都 `.to(a_ptr.dtype.element_ty)` —— `tl.load(..., other=0.0)` 会把结果推成 fp32。 - **Why:** 否则 `semantic.dot` 断言失败：`Both operands must be same dtype. Got fp32 and fp16`。实测该错误导致 33/50 个非 fp32 case 全部编译失败。"
+   },
+   {
+    "heading": "L1.3 `BLOCK_D` 必须覆盖完整 `head_dim`",
+    "anchor": "l1-3-block-d-head-dim",
+    "gist": "- **必须** `BLOCK_D = triton.next_power_of_2(head_dim)`，并对 `d_offs < D` 做 mask。 - **禁止** 硬编码 `BLOCK_D`（如 16），也**禁止**把 `BLOCK_D` 放进 `@triton.autotune` 搜索空间。 - **Why:** `head_dim > BLOCK_D` 时只计算了前 `BLOCK_D` 维，静默错。"
+   },
+   {
+    "heading": "L1.4 Grid 必须按实际 tile 数裁剪",
+    "anchor": "l1-4-grid-tile",
+    "gist": "- **必须** `num_cores_actual = tl.minimum(num_cores, total_tiles)`，其中 `total_tiles = B * H * cdiv(S_Q, BLOCK_SQ)`。 - **Why:** tile 数少于物理核时产生空核调度开销。"
+   },
+   {
+    "heading": "L1.5 online softmax 必须同步缩放 `acc` 与 `l`",
+    "anchor": "l1-5-online-softmax-acc-l",
+    "gist": "- **必须** 每轮 KV tile：`m_new = max(m, rowmax(scores))`；`delta = exp(m - m_new)`；`l = l * delta + sum(p)`；`acc = acc * delta`；`m = m_new`。 - **禁止** 只更新 `l` 而漏掉 `acc *= delta`（结果偏大）或漏掉 `m = m_new`（下一轮基准错）。"
+   },
+   {
+    "heading": "L1.6 归约与累加全程 fp32",
+    "anchor": "l1-6-fp32",
+    "gist": "- **必须** load 后 `.to(tl.float32)`，`scores` / `p` / `acc` / `l` 全部 fp32，最后再 cast 回输出 dtype。 - **Why:** 参考实现普遍写作 `q.float() @ k.float().T` + `F.softmax(...)`，attention 主链本身就是 fp32 语义。"
+   },
+   {
+    "heading": "L1.7 张量的运行时索引与元素赋值均不支持",
+    "anchor": "l1-7",
+    "gist": "- **禁止** `q_tile[:, d]`（`d` 为循环变量）→ `ValueError: unsupported tensor index: int32[]`；**禁止** `acc[:, d] = x`。 - **必须** 需要按维度取向量时直接从 GM 按 `d * stride` load；需要按维度写回时用 `acc += tl.where(d_offs[None, :] == d, x[:, None], 0.0)`。 ---"
+   },
+   {
+    "heading": "§2.2 家族相邻写法实测：单头大 C SDPA（CrossformerAttention，`mha-plain-sdpa`）",
+    "anchor": "2-2-c-sdpa-crossformerattention-mha-plai",
+    "gist": "同一家族内**不含投影段**的相邻写法（经 mha_constraints card §6 与 attention_writing_classification card 行 6d 路由）， 二次环境（910b2 / CANN 8.5.1 / NPU=5）完整复跑实测。本算子命中该写法时，首版按 [mha_constraints card](../"
+   },
+   {
+    "heading": "§6.5 落地：宽松容差下 hi/lo + PV1 合规不保守",
+    "anchor": "6-5-hi-lo-pv1",
+    "gist": "- 该写法 fp16 标杆 **atol=9e-2**（松约 5 个数量级）⇒ 宽容差标杆：hi/lo 是 p=p1+p2 **分解**（p1 原生 dtype 精确表示，非 L1.5 禁止的\"直接降\"），PV1 丢 p2 残差以**全量 verify 通过**为前提。**禁止**把 PV 操作数 `.to(tl.float32)` 升精度 dot（fp16 cube 4x 吞吐损失）。保守仲裁会把正确草图判成 A 类——异环境批跑 precheck 完整加载终态知识仍被 压到 geomean **0.4921**"
+   }
+  ],
+  "key_facts": [
+   "**禁止** 对 `torch.float32` 输入使用 `tl.dot(q, k_t)` —— Ascend 上会产生 NaN 或错误结果。",
+   "**必须** 回退到逐维度循环（见 A2 路径 (a)）或 rank-1 外积。",
+   "**How to apply:** 见 A2 路径 (a)。",
+   "**必须** 两侧都 `.to(a_ptr.dtype.element_ty)` —— `tl.load(..., other=0.0)` 会把结果推成 fp32。",
+   "**Why:** 否则 `semantic.dot` 断言失败：`Both operands must be same dtype. Got fp32 and fp16`。实测该错误导致 33/50 个非 fp32 case 全部编译失败。",
+   "**必须** `BLOCK_D = triton.next_power_of_2(head_dim)`，并对 `d_offs < D` 做 mask。",
+   "**禁止** 硬编码 `BLOCK_D`（如 16），也**禁止**把 `BLOCK_D` 放进 `@triton.autotune` 搜索空间。",
+   "**Why:** `head_dim > BLOCK_D` 时只计算了前 `BLOCK_D` 维，静默错。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/attention__multiheadattention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

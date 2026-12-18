@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-memory-management-multi-buffer",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-memory-management-multi-buffer|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-memory-management-multi-buffer",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 多缓冲区 Multi-Buffer（mark/enable 两 Pass 与 cv-pipelining）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 多缓冲区 Multi-Buffer（mark/enable 两 Pass 与 cv-pipelining）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "多缓冲区流水线优化：hivm-mark-multi-buffer 标记 hivm.multi_buffer 属性、hivm-enable-multi-buffer 转换分配、MultiBufferStrategy 选项、PlanMemory 后多偏移 pointer_cast 形态与 cv-pipelining 配合。"
+  },
+  "title": "多缓冲区 Multi-Buffer（mark/enable 两 Pass 与 cv-pipelining）",
+  "summary": "多缓冲区流水线优化：hivm-mark-multi-buffer 标记 hivm.multi_buffer 属性、hivm-enable-multi-buffer 转换分配、MultiBufferStrategy 选项、PlanMemory 后多偏移 pointer_cast 形态与 cv-pipelining 配合。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "多缓冲区是流水线优化技术：为同一逻辑缓冲区分配多个物理实例，让 DMA 传输与计算重叠执行。Ascend NPU 上通常表现为双缓冲（Double Buffer）或多缓冲。"
+   },
+   {
+    "heading": "hivm-mark-multi-buffer（FuncOp）",
+    "anchor": "hivm-mark-multi-buffer-funcop",
+    "gist": "为操作标记 `hivm.multi_buffer` 属性。`enable-auto=true` 时自动为符合条件的操作标记；为 false 时不做任何事。**L0C 地址空间的缓冲区不会被标记为多缓冲**。 | 选项 | 类型 | 默认 | 说明 | | `enable-auto` | bool | false | 自动标记多缓冲 | | `limit-auto-multi-buffer-only-for-local-buffer` | bool | false | 禁止 workspace 的自动多缓冲标记 |"
+   },
+   {
+    "heading": "hivm-enable-multi-buffer（FuncOp）",
+    "anchor": "hivm-enable-multi-buffer-funcop",
+    "gist": "读取 `hivm.multi_buffer` 属性，把单缓冲区分配实际转换为多缓冲区分配。"
+   },
+   {
+    "heading": "IR 形态",
+    "anchor": "ir",
+    "gist": "标记阶段： PlanMemory 后，`pointer_cast` 携带与实例数相同数量的偏移： `hivm.multi_buffer` 属性为 i32，语义即缓冲区实例数（2=双缓冲，4=四缓冲）。读 last_pass.mlir 时，`pointer_cast` 的偏移个数可直接反映多缓冲深度。"
+   },
+   {
+    "heading": "cv-pipelining",
+    "anchor": "cv-pipelining",
+    "gist": "`cv-pipelining`（FuncOp）与多缓冲配合，对多缓冲化的 Mix CV 操作做 Cube-Vector 流水线调度；选项 `pipeline-depth`（int，默认 -1）指定流水线深度。Cube-Vector 数据通路背景见 memory_hierarchy 与 tightly_coupled_buffer card。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td#L55-L90](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/Transforms/Passes.td#L55-L90) - [Passes.td#L92-L100](htt"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n%src_ub = memref.alloc() : memref<16xf16, # hivm.address_space<ub>>\nannotation.mark %src_ub {hivm.multi_buffer = 2 : i32} : memref<16xf16, # hivm.address_space<ub>>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/memory_management/multi_buffer.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

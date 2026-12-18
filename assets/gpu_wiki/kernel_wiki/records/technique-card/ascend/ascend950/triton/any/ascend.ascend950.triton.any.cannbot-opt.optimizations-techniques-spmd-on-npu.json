@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-spmd-on-npu",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-spmd-on-npu|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "architecture",
+   "ascend",
+   "cannbot-optimization",
+   "migration",
+   "optimizations-techniques-spmd-on-npu",
+   "parallelism",
+   "quality-compatibility-version_migration",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): SPMD 模型在 NPU 上的映射",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton SPMD 编程模型从 GPU Thread Block 到 NPU AI Core 的映射机制，Grid 物理核绑定策略与 coreDim 65535 上限规避。"
+  },
+  "technique": "SPMD 模型在 NPU 上的映射",
+  "what": "Triton SPMD 编程模型从 GPU Thread Block 到 NPU AI Core 的映射机制，Grid 物理核绑定策略与 coreDim 65535 上限规避。 — - 从 GPU 迁移 Triton 算子，需要确定 Grid 配置 - kernel 并行度低或核启动开销高 - 编译报 `coreDim can't be greater than UINT16_MAX`",
+  "when": "- 从 GPU 迁移 Triton 算子，需要确定 Grid 配置 - kernel 并行度低或核启动开销高 - 编译报 `coreDim can't be greater than UINT16_MAX`",
+  "caveats": [
+   "从 GPU 迁移 Triton 算子，需要确定 Grid 配置",
+   "kernel 并行度低或核启动开销高",
+   "编译报 `coreDim can't be greater than UINT16_MAX`",
+   "纯 Vector 算子（无 `tl.dot`）：`NUM_CORE = num_vectorcore`"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nimport torch, torch_npu\nimport triton.runtime.driver as driver\n\ndevice = torch_npu.npu.current_device()\nproperties = driver.active.utils.get_device_properties(device)\nvectorcore_num = properties[\"num_vectorcore\"]\naicore_num = properties[\"num_aicore\"]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/spmd_on_npu.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

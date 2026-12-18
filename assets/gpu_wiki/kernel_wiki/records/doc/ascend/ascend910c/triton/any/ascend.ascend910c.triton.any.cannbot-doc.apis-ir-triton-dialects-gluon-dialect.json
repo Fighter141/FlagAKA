@@ -1,0 +1,140 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-triton-dialects-gluon-dialect",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-triton-dialects-gluon-dialect|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-triton-dialects-gluon-dialect",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Gluon 实验性方言（gluon.set_auto_layout）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Gluon 实验性方言（gluon.set_auto_layout）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Gluon 方言是 Triton 编译器的实验性布局推断方言，仅含 gluon.set_auto_layout 一个操作——把张量的 auto 布局编码替换为具体编码，将布局决策延迟到编译流程更晚阶段。"
+  },
+  "title": "Gluon 实验性方言（gluon.set_auto_layout）",
+  "summary": "Gluon 方言是 Triton 编译器的实验性布局推断方言，仅含 gluon.set_auto_layout 一个操作——把张量的 auto 布局编码替换为具体编码，将布局决策延迟到编译流程更晚阶段。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Gluon 方言（方言名 `gluon`，C++ 命名空间 `::mlir::triton::gluon`）是 Triton 编译器中的实验性方言，核心目的是提供布局推断基础设施：允许编译器在后续 Pass 中自动把 `auto` 编码替换为最优的具体编码类型。方言当前仅含一个操作 `gluon.set_auto_layout`。"
+   },
+   {
+    "heading": "gluon.set_auto_layout",
+    "anchor": "gluon-set-auto-layout",
+    "gist": "将张量的 `auto` 布局编码替换为具体编码类型。输入输出形状与元素类型必须相同（`SameOperandsAndResultShape` / `SameOperandsAndResultElementType`），带验证器。 验证规则：输入编码必须是 `auto` 或可推断类型；输出编码必须是具体编码属性；形状与元素类型保持不变。"
+   },
+   {
+    "heading": "设计动机",
+    "anchor": "item",
+    "gist": "- **延迟布局决策**：布局确定推迟到编译流程更晚阶段，使优化 Pass 掌握更多信息。 - **布局推断分离**：把布局推断逻辑从 TritonToTritonGPU 转换中解耦。 - **实验平台**：为新的布局推断算法提供试验载体。"
+   },
+   {
+    "heading": "昇腾适配场景",
+    "anchor": "item",
+    "gist": "- `auto` → `FractalSharedEncodingAttr`（Cube 操作数，编码语义见 tritongpu_encodings card）。 - `auto` → `BlockedEncodingAttr`（Vector 操作数）。 - 在 SIMD / SIMT / MIX 三种执行模式下选择不同布局策略。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [GluonOps.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/triton/include/triton/Dialect/Gluon/IR/GluonOps.td)"
+   }
+  ],
+  "key_facts": [
+   "**延迟布局决策**：布局确定推迟到编译流程更晚阶段，使优化 Pass 掌握更多信息。",
+   "**布局推断分离**：把布局推断逻辑从 TritonToTritonGPU 转换中解耦。",
+   "**实验平台**：为新的布局推断算法提供试验载体。",
+   "`auto` → `FractalSharedEncodingAttr`（Cube 操作数，编码语义见 tritongpu_encodings card）。",
+   "`auto` → `BlockedEncodingAttr`（Vector 操作数）。",
+   "在 SIMD / SIMT / MIX 三种执行模式下选择不同布局策略。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%result = gluon.set_auto_layout %src : tensor<128xf32, # auto> -> tensor<128xf32, #blocked>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/triton_dialects/gluon_dialect.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-opt.optimizations-patterns-attention-intermediate-vector-w",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|optimizations-patterns-attention-intermediate-vector-w|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-optimization",
+   "implementation-pipeline",
+   "optimization",
+   "optimizations-patterns-attention-intermediate-vector-w"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton attention kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Attention 中间 Vector 工作削减",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "缩短混合 attention kernel 中 Cube 生产者到 Vector 变换再到 Cube 消费者的串行路径，删除、共享或重塑中间 Vector 工作。"
+  },
+  "technique": "Attention 中间 Vector 工作削减",
+  "what": "缩短混合 attention kernel 中 Cube 生产者到 Vector 变换再到 Cube 消费者的串行路径，删除、共享或重塑中间 Vector 工作。 — Shorten the serialized Cube producer -> Vector transformation -> Cube consumer path in a mixed attention kernel by removing, sharing, or reshaping intermediate Vector work between the two Cube operations. Treat every rewrite as a measured candidate because few",
+  "when": "In a mixed attention kernel, a first Cube operation such as QK produces a tile that Vector scale, mask, normalization, or recurrence work must transform before a second Cube operation such as PV can start, and profiling shows the downstream Cube operation actu",
+  "caveats": [
+   "The candidate removes fully invisible attention tiles or peels fully valid tiles; use `attention-visibility-mask-specialization`.",
+   "The rewrite is an ordinary algebraic identity without a measured Cube -> Vector -> Cube serial-path issue; use `algebraic-optimization`.",
+   "The decision is whether a producer should be fused, recomputed, stored, or moved across a kernel boundary; use `kernel-fusion-and-value-placement`.",
+   "The decision changes the complete `exp`/`log` versus `exp2`/`log2` convention; use `normalization-base-convention-ablation`."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```diff\n- row_max = tl.maximum(row_max, tl.max(scores * sig, axis=1))\n- normalized = scores * sig - row_max[:, None]\n- probs = tl.exp(normalized)\n- acc = tl.dot(probs.to(value_dtype), values, acc)\n+scaled_scores = scores * sig\n+row_max = tl.maximum(row_max, tl.max(scaled_scores, axis=1))\n+normalized = scaled_scores - row_max[:, None]\n+probs = tl.exp(normalized)\n+acc = tl.dot(probs.to(value_dtype), values, acc)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/attention_intermediate_vector_work_reduction.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

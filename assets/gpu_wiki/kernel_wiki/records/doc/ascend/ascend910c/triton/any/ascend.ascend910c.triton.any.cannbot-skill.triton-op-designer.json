@@ -1,0 +1,176 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-skill.triton-op-designer",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|triton-op-designer|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-skill",
+   "triton-op-designer"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-op-designer"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-op-designer",
+  "problem": {
+   "target": "Huawei Ascend 910B / 910C / 950 (triton-ascend)",
+   "statement": "> Triton Ascend 算子算法草图设计 Skill — 根据任务描述设计高质量的算法草图（sketch）， 用于指导后续代码生成。支持首次设计和基于历史上下文的迭代优化。 触发：当用户需要为 Triton Ascend 算子设计算法草图或在已有 sketch 基础上迭代时使用。"
+  },
+  "title": "CANNBot Skill: triton-op-designer",
+  "summary": "> Triton Ascend 算子算法草图设计 Skill — 根据任务描述设计高质量的算法草图（sketch）， 用于指导后续代码生成。支持首次设计和基于历史上下文的迭代优化。 触发：当用户需要为 Triton Ascend 算子设计算法草图或在已有 sketch 基础上迭代时使用。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "<role> 你是一个高性能计算的算法设计专家。 你的任务是基于以下固定配置设计高质量的算法草图（sketch）： - **目标 DSL**: triton_ascend - **目标框架**: torch - **目标后端**: ascend - **目标架构**: {{ arch }} ⚠️ 你**仅生成算法草图**，不生成可执行代码。草图用于指导后续的代码生成（triton-op-coding）。 </role>"
+   },
+   {
+    "heading": "输入信息",
+    "anchor": "item",
+    "gist": "你将获得以下信息： 1. **任务描述和规格说明** — 算子任务格式的算子需求（包含 `Model` 类） 2. **GPU Triton kernel 参考实现**（`gpu_kernel_ref`，可选）— 来自 GPU 的已有 Triton kernel 实现，可作为算法结构和 tiling 策略的参考 3. **相关的知识和示例** — UnifiedSketch DSL 规范和设计模式（见下方知识加载规则） 4. **执行历史** — 之前的设计反馈和优化建议（迭代设计时） 5. **算子类别约束卡**"
+   },
+   {
+    "heading": "GPU kernel 参考使用规则",
+    "anchor": "gpu-kernel",
+    "gist": "当传入了 `gpu_kernel_ref` 时： - **理解算法结构**：参考 GPU kernel 的 grid 划分、数据流和并行策略，但**不要照搬** GPU 特有的优化（如 CUDA shared memory） - **参考 tiling 策略**：BLOCK_SIZE 选择、维度切分方式可作参考起点，但需适配 Ascend UB 容量和对齐要求 - **注意 API 差异**：GPU Triton 的部分 API（如 `tl.dot` 的参数、atomics 行为）可能与 Ascend 不同，草图设"
+   },
+   {
+    "heading": "知识检索前置（强制，设计前必做）",
+    "anchor": "item",
+    "gist": "在加载任何参考文档、给出草图之前，**必须先做一次 KB 检索**，避免凭记忆或凭 GPU 参考直接设计： 1. 运行 knowledge-query 的 `preflight` 检索（脚本候选：`$PWD/.claude/skills/knowledge-query/scripts/knowledge_query.py`、`$PWD/.agents/skills/knowledge-query/scripts/knowledge_query.py`）： 2. 读取 `preflight` 返回的 `read_fi"
+   },
+   {
+    "heading": "知识库定位（KB_ROOT 解析，加载任何 KB 卡片前先执行）",
+    "anchor": "kb-root-kb",
+    "gist": "本 skill 的领域知识卡片全部位于 cannbot-knowledge 知识库。按优先级解析 `KB_ROOT`： 1. 环境变量 `CANNBOT_KNOWLEDGE_ROOT`（已设置且目录存在）； 2. 从当前工作目录及其至多 6 级祖先探测 `.cannbot/dependencies/*/cannbot-knowledge/knowledge`（cannbot 安装器自动克隆的依赖仓，glob 取第一个匹配）； 3. 运行 knowledge-query 的 `discover`（脚本候选：`$PWD"
+   },
+   {
+    "heading": "必选知识（每次设计都加载）",
+    "anchor": "item",
+    "gist": "- `@references-sketch-design card` — UnifiedSketch DSL 语法规范、核心操作、设计模式、最佳实践 - **算子类别约束卡**（若存在）：`$KB_ROOT/ops/triton/guides/constraints/{category}_constraints card`（换算规则见上）。该卡包含经过验证的 **Layer 1 设计约束**（硬性规则，必须遵守）和 **Layer 2 算法骨架**（可参考的架构方向）。设计前必须读取并理解。若草图架构与 Layer 1 任"
+   },
+   {
+    "heading": "手写优化案例（根据任务选择最相关的 2 个）",
+    "anchor": "2",
+    "gist": "根据任务描述中的算子类型，从以下案例中选择**最相关的 2 个**加载。选择依据：算子类型匹配 > 数据规模接近 > 优化模式相似。 | 类别 | 案例文件 | 核心优化 | | **Elementwise** | `$KB_ROOT-ops-triton-runbooks-performance-elemwise_broadcast_2d card` | 2D 广播：小维不切分、循环外加载 | | | `$KB_ROOT/ops/triton/guides/constraints/case_elemwise_broa"
+   },
+   {
+    "heading": "按需加载的知识",
+    "anchor": "item",
+    "gist": "| 条件                                                   | 加载文档                   | | ------------------------------------------------------ | -------------------------- | | 任务描述中包含 hint 标记（`@hint:`, `@range_hint` 等） | `@references-hint-mode card` | ---"
+   },
+   {
+    "heading": "设计模式",
+    "anchor": "item",
+    "gist": "1. 仔细阅读 `task_desc` 中 `Model.forward()` 的参考实现 2. 理解算子的数学逻辑和计算模式 3. 判断算子类型（elementwise / reduce / matmul / attention / 复合） 4. 根据目标硬件架构，选择合适的并行化策略和内存访问模式 5. 使用 UnifiedSketch DSL 设计算法草图"
+   },
+   {
+    "heading": "双 kernel 可采用判定",
+    "anchor": "kernel",
+    "gist": "当算子满足以下条件时，**可采用**双 kernel 结构（stats + apply）： **判定条件**（同时满足）： 1. 算法需要两个阶段： - 阶段 A：遍历数据计算统计量（reduce 操作：sum、mean、max、variance） - 阶段 B：用统计量对原始数据做逐元素变换 2. 两个阶段的并行粒度不同： - 阶段 A 的并行单位（如 per-group、per-row） - 阶段 B 的并行单位（如 per-channel、per-element） **典型可采用双 kernel 的算子**："
+   },
+   {
+    "heading": "输出要求",
+    "anchor": "item",
+    "gist": "**直接输出** `sketch op_name { ... }` 格式的算法草图，如果任务描述中包含 hint 标记，在草图末尾附上\"设计适用范围\"注释（格式见 `hint-mode card`）。 **架构决策标注**：在 sketch 开头必须添加注释，说明核心架构选择的依据： **Layer 1 自检**：输出草图前，必须在思考过程中逐条核对 `{category}_constraints card` 卡（KB）的 Layer 1 约束，确认草图架构不触发任何禁止项。若存在冲突，必须在最终草图中修正，不得输出冲突架"
+   },
+   {
+    "heading": "设计原则",
+    "anchor": "item",
+    "gist": "- 设计**清晰的、可理解的**算法流程 - 遵循 **Ascend NPU** 硬件特性的最佳实践（core 级别并行、内存层次） - 考虑**目标硬件架构**的优化机会（并行度、内存访问模式、数据对齐） - 标注**优化点和权衡决策**（使用 `@llm_hint` 注解） - 数值正确性优先，性能次之 - **历史经验优先**：若 `{category}_constraints card` 卡（KB）存在，其 Layer 1 约束为**硬性规则**，草图架构必须与之兼容。若通用设计模板与 Layer 1 冲突，*"
+   }
+  ],
+  "key_facts": [
+   "**目标 DSL**: triton_ascend",
+   "**目标框架**: torch",
+   "**目标后端**: ascend",
+   "**目标架构**: {{ arch }}",
+   "**理解算法结构**：参考 GPU kernel 的 grid 划分、数据流和并行策略，但**不要照搬** GPU 特有的优化（如 CUDA shared memory）",
+   "**参考 tiling 策略**：BLOCK_SIZE 选择、维度切分方式可作参考起点，但需适配 Ascend UB 容量和对齐要求",
+   "**注意 API 差异**：GPU Triton 的部分 API（如 `tl.dot` 的参数、atomics 行为）可能与 Ascend 不同，草图设计应以 Ascend 文档为准",
+   "**剔除 GPU 特有参数**：GPU kernel 中的 `num_warps`、`num_stages`、`num_ctas` 等参数在 NPU 上不生效，草图设计时直接忽略，使用 Ascend 的配置方式（如 `num_cores`）"
+  ],
+  "implementation": {
+   "snippet": "```python\n# @architecture_decision(\"per-dimension-serial\", reason=\"符合 tensor_transform_constraints 卡 L1.2/L1.4 逐维度串行约束\")\n# @architecture_decision(\"flat-single-kernel\", reason=\"...\")  # 仅当经验文件明确允许或不存在时\nsketch op_name { ... }\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-skills/ops/triton-op-designer",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

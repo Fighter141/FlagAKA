@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-operator-optimization-block-size-scaling",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-operator-optimization-block-size-scaling|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-block-size-scaling",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Block Size Scaling 优化模式",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "在所有指令级优化策略（constexpr 静态化、int32 向量加法、load 重排、向量比较）应用完毕后，通过倍增 BLOCK_SIZE 来探索更大分块带来的性能收益。"
+  },
+  "technique": "Block Size Scaling 优化模式",
+  "what": "在所有指令级优化策略（constexpr 静态化、int32 向量加法、load 重排、向量比较）应用完毕后，通过倍增 BLOCK_SIZE 来探索更大分块带来的性能收益。 — 在所有指令级优化策略（constexpr 静态化、int32 向量加法、load 重排、向量比较）应用完毕后，通过倍增 `BLOCK_SIZE` 来探索更大分块带来的性能收益。更大的 BLOCK_SIZE 可以减少 kernel launch 次数、提高单次计算的数据吞吐量，但超过硬件 UB 容量后会导致 verify 失败。 **本策略是 latency-optimizer 的最终优化步骤，必须在其他策略之后执行。**",
+  "when": "**当代码满足以下全部条件时触发：** 1. Kernel 中存在**单维度** `BLOCK_SIZE` 参数（如 `BLOCK_SIZE`、`XBLOCK`） 2. 该参数在 forward() 中以字面量或变量赋值（可静态解析其数值） 3. Kernel **不含多维分块参数**（如同时存在 `BLOCK_SIZE_M`、`BLOCK_SIZE_N` 则跳过） **不触发的场景：** - 多维 BLOCK_SIZE（BLOCK_M / BLOCK_N / BLOCK_K 同时存在） - BLOCK_SIZE",
+  "caveats": [
+   "多维 BLOCK_SIZE（BLOCK_M / BLOCK_N / BLOCK_K 同时存在）",
+   "BLOCK_SIZE 由 `triton.autotune` 的 configs 管理（autotune 自身已覆盖搜索）",
+   "无法从代码中静态解析出当前 BLOCK_SIZE 数值",
+   "减少 grid 数量，降低 kernel launch 和调度开销"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nclass ModelNew(torch.nn.Module):\n    def forward(self, x):\n        n = x.numel()\n        BLOCK_SIZE = 1024\n        grid = (triton.cdiv(n, BLOCK_SIZE),)\n        output = torch.empty_like(x)\n        my_kernel[grid](x, output, n, BLOCK_SIZE=BLOCK_SIZE)\n        return output\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/block_size_scaling.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

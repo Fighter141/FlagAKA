@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-opt.optimizations-operator-optimization-ascend-interpolate",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|optimizations-operator-optimization-ascend-interpolate|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "compute-indexing",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-ascend-interpolate",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton indexing kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Ascend Interpolate 算子系统性优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "本文档覆盖 Ascend NPU 上 Triton Interpolate 算子（torch.nn.functional.interpolate，4D NCHW）。"
+  },
+  "technique": "Ascend Interpolate 算子系统性优化",
+  "what": "本文档覆盖 Ascend NPU 上 Triton Interpolate 算子（torch.nn.functional.interpolate，4D NCHW）。 — 本文档覆盖 Ascend NPU 上 Triton Interpolate 算子（`torch.nn.functional.interpolate`，4D NCHW） 的系统性性能优化方法。作为 `latency-optimizer` 的补充，应在完成通用优化点之后按 Phase 顺序执行。 Interpolate 是一个**计算特征高度异构**的算子：`nearest` / `bilinear` / `bicubic` / `area` 四种 mode 在 `align_corners=True/False`、上",
+  "when": "- `interpolate`（4D NCHW，支持 nearest / bilinear / bicubic / area） - `upsample_nearest2d` - `upsample_bilinear2d` - `upsample_bicubic2d` - `adaptive_avg_pool2d`（对应 area 模式） ---",
+  "caveats": [
+   "`interpolate`（4D NCHW，支持 nearest / bilinear / bicubic / area）",
+   "`upsample_nearest2d`",
+   "`upsample_bilinear2d`",
+   "`upsample_bicubic2d`"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\ndef _precompute_ac_true_coords(self, H_in, W_in, H_out, W_out):\n    key = (H_in, W_in, H_out, W_out)\n    if key not in self._coord_cache:\n        import numpy as np\n# 注意用 np.float32 匹配 PyTorch C++ 的 float32 计算路径\n        scale_y = np.float32(H_in - 1) / np.float32(max(H_out - 1, 1))\n        y0_l, y1_l, yl_l = [], [], []\n        for i in range(H_out):\n            s = np.float32(i) * scale_y\n            y0 = int(np.float32(np.floor(s)))\n            y1 = y0 + 1 if y0 < float(s) else y0\n            y0_l.append(max(0, min(y0, H_in - 1)))\n            y1_l.append(max(0, min(y1, H_in - 1)))\n            yl_l.append(float(s - np.float32(y0)))\n# ... 同理计算 x 方向 ...\n        self._coord_cache[key] = (y0, yl, x0, x1, xl)\n    return self._coord_cache[key]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/ascend_interpolate_optimization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-binary-ops",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.vadd",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "%r = hivm.hir.vadd ins(%a, %b : tensor<?x5x10xf32>, tensor<?x5x10xf32>)\n                   outs(%dst : tensor<5x?x10xf32>) transpose = [1, 0, 2] -> tensor<5x?x10xf32>\n// Vector-Scalar（src 为 AnyType，允许标量操作数）\nhivm.hir.vadd ins(%vec, %scalar : tensor<23x77xi32>, i32) outs(%dst : tensor<23x77xi32>)\n// OTF 广播：64x1 + 1x64 → 64x64\n%r = hivm.hir.vsub ins(%a, %b : tensor<64x1xf32>, tensor<1x64xf32>)\n                   outs(%dst : tensor<64x64xf32>) broadcast = [0, 1] -> tensor<64x64xf32>"
+  ],
+  "semantics": "HIVM 二元逐元向量操作族语义与约束：12 个 op 的元素类型白名单、交换律、Vector-Scalar 支持、vdiv 的 isSigned 属性、各 op 最大 rank 差异与 linalg/arith 降级映射。",
+  "constraints": [
+   "`vdiv.isSigned`（BoolAttr，默认 true）：整数除法的有/无符号选择，无符号需显式 `isSigned = false`。",
+   "`CommutativeOpTrait`：带交换律的 op 允许编译器交换输入操作数做优化。",
+   "vadd/vsub/vmul/vmax/vmin 在 i64 或 SIMT VF 模式下标量降级；vmul 不支持 I8 但 vadd/vsub 支持。降级条件详见 vector_scalar_lowering card。",
+   "`hir.vmulext`（I32 乘法取高 32 位）虽继承二元基类但**始终标量降级**，归入 vector_special_ops card。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 二元向量运算（hir.vadd/vsub/vmul/vdiv/vmax/vmin/vor/vand/vxor/vmod/vmodui/vpow）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_binary_ops"
+   }
+  ]
+ }
+}

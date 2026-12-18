@@ -1,0 +1,182 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.guides-operator-playbooks-quantization-weightquantbatc",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|guides-operator-playbooks-quantization-weightquantbatc|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "weightquantbatchmatmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-indexing",
+   "compute-quantization",
+   "guides-operator-playbooks-quantization-weightquantbatc",
+   "implementation",
+   "implementation-memory_management",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): WeightQuantBatchmatmul 算子（weight-quantized batch matrix multiplication） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): WeightQuantBatchmatmul 算子（weight-quantized batch matrix multiplication） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: matmul + quantization。"
+  },
+  "title": "WeightQuantBatchmatmul 算子（weight-quantized batch matrix multiplication） 实现手册",
+  "summary": "算子类别: matmul + quantization。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 quantization_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§4 WeightQuantBatchmatmul 算子（weight-quantized batch matrix multiplication）",
+    "anchor": "4-weightquantbatchmatmul-weight-quantize",
+    "gist": "**算子类别**: `matmul` + `quantization` **典型特征**: `x` fp16/bf16 `[M, K]`, `weight` int8 `[K, N]`, `antiquant_scale/offset` 支持 per-tensor `[1]` / per-channel `[1, N]` / per-group `[G, N]`；可选 `bias`；输出 dtype 与 `x` 相同 **性能基准**: 48/48 verify pass，几何平均加速比 **0.9133x** v"
+   },
+   {
+    "heading": "L1.1 必须按 group / non-group 分裂为两个专用 kernel",
+    "anchor": "l1-1-group-non-group-kernel",
+    "gist": "- **必须**为 `antiquant_group_size > 0`（group 模式）和 `antiquant_group_size == 0`（non-group 模式）分别编写 `@triton.jit` kernel，host 侧通过简单 `if is_group` 分支启动对应 kernel。 - **Why:** group 模式需要按 group id 加载 scale/offset，non-group 模式 scale/offset 在 K 维度恒定，合并会导致大量 `tl.where(IS_G"
+   },
+   {
+    "heading": "L1.2 group 模式必须保留原始 `[G, N]` scale/offset，禁止 host 侧物化为 `[K, N]`",
+    "anchor": "l1-2-group-g-n-scale-offset-host-k-n",
+    "gist": "- **必须**将 group scale/offset 以原始 `[G, N]` 布局传入 kernel，由 kernel 按 `group_id = k_start // group_size` 加载单条 `[1, N]` 行。 - **禁止**在 host 侧用 `view(G,1,N).expand(G,group_size,N).contiguous()` 物化为 `[K, N]`。 - **Why:** host 物化会引入大量 CPU 时间与额外 HBM 写入；原始 `[G, N]` 每 K-bloc"
+   },
+   {
+    "heading": "L1.3 group kernel 中每个 K-block 必须落在单一 group 内",
+    "anchor": "l1-3-group-kernel-k-block-group",
+    "gist": "- **必须**选择 `BLOCK_K` 满足 `BLOCK_K <= group_size` 且 `group_size % BLOCK_K == 0`。 - **Why:** 保证当前 K-block 内所有 K 位置共享同一个 group 的 scale/offset，从而只需加载一条 `[1, N]` scale/offset 行并广播到 `[BLOCK_K, N]`。 - **推荐配置**: - `group_size % 128 == 0` 且 dtype 为 fp16: `BLOCK_K = 128`"
+   },
+   {
+    "heading": "L1.4 dequant 域必须按 `x.dtype` 分流",
+    "anchor": "l1-4-dequant-x-dtype",
+    "gist": "- **fp16 输入**: 在 fp16 低精度域完成 `(weight + offset) * scale`，最后 cast 到 fp32 累加。 - **bf16 输入**: 在 fp32 域完成 `(weight + offset) * scale`，再 cast 到 bf16 后回 fp32（模拟 NPU cube L0C 行为）。 - **Why:** bf16 加法尾数损失会导致 verify fail；fp16 路径若在 fp32 域 dequant 也会与 NPU 参考实现产生微小差异。"
+   },
+   {
+    "heading": "L1.5 必须使用 1D Grid，grid 大小钳制到实际 Vector Core 数量",
+    "anchor": "l1-5-1d-grid-grid-vector-core",
+    "gist": "- **必须** `grid = (min(total_tiles, num_cores),)`，其中 `num_cores = triton.runtime.driver.active.utils.get_device_properties(device).get(\"num_vectorcore\", 48)`。 - **禁止**多维 grid。 - **Why:** 1D grid 配合核内 `for tile_idx in range(pid, total_tiles, num_programs)` 是 Asc"
+   },
+   {
+    "heading": "L1.6 `ModelNew.forward()` 中禁止任何 torch 计算，kernel 启动必须直接可见",
+    "anchor": "l1-6-modelnew-forward-torch-kernel",
+    "gist": "- **必须**所有核心计算在 `@triton.jit` kernel 内完成；`forward()` 仅做 shape 处理、contiguous、buffer 分配、条件分派。 - **Why:** `validate_triton_impl.py` 会 flag `forward()` 中的 torch 计算或间接 kernel 调用。"
+   },
+   {
+    "heading": "L1.7 必须使用 int32 索引",
+    "anchor": "l1-7-int32",
+    "gist": "- **必须**将 `tl.program_id`、`tl.arange` 结果 `.to(tl.int32)`，避免 int64 地址计算降级。"
+   },
+   {
+    "heading": "L1.8 bf16 group 路径必须保守选择 block size",
+    "anchor": "l1-8-bf16-group-block-size",
+    "gist": "- **必须**对 bf16 group 使用 `BLOCK_N = 128, BLOCK_K = 64`；更大的 `BLOCK_N` 或 `BLOCK_K` 会触发 `MLIRCompilationError` / `hivm.hir.vcast` 不支持。"
+   },
+   {
+    "heading": "L1.9 non-group 大 N fp16 路径可放大 block size",
+    "anchor": "l1-9-non-group-n-fp16-block-size",
+    "gist": "- 当 `x.dtype == fp16` 且 `N > 1024` 时，可安全使用 `BLOCK_N = 256, BLOCK_K = 128`。 - 当 `x.dtype == bf16` 或 group 模式时，`BLOCK_N = 256` 容易触发编译错误，应保持 `BLOCK_N = 128`。"
+   },
+   {
+    "heading": "L1.10 non-group 大 M 路径必须解耦为「dequant workspace + 纯 GEMM」（msprof Roofline 验证）",
+    "anchor": "l1-10-non-group-m-dequant-workspace-gemm",
+    "gist": "- **必须**对 `is_group == False` 且 `M >= 256` 的 case 走**两 kernel 解耦**路径： 1. `dequant_weight_kernel`：int8 weight 一次性 dequant 到 low_dtype workspace `[K, N]`（消除 fused kernel 中 dequant 被 M/BLOCK_M 个 tile 重复执行的冗余）； 2. `matmul_kernel`：纯 GEMM `x[M,K] @ w_fp[K,N]`（+bias）"
+   }
+  ],
+  "key_facts": [
+   "**必须**为 `antiquant_group_size > 0`（group 模式）和 `antiquant_group_size == 0`（non-group 模式）分别编写 `@triton.jit` kernel，host 侧通过简单 `if is_group` 分支启动对应 kernel。",
+   "**Why:** group 模式需要按 group id 加载 scale/offset，non-group 模式 scale/offset 在 K 维度恒定，合并会导致大量 `tl.where(IS_GROUP, ...)` 分支，降低向量利用率并增加 UB 压力。",
+   "**注意**: 当前项目的 `validate_triton_impl.py` 要求 `kernel[grid](...)` 必须直接出现在 `ModelNew.forward()` 内部，不能封装到 `self._route()` 等辅助方法中。",
+   "**必须**将 group scale/offset 以原始 `[G, N]` 布局传入 kernel，由 kernel 按 `group_id = k_start // group_size` 加载单条 `[1, N]` 行。",
+   "**禁止**在 host 侧用 `view(G,1,N).expand(G,group_size,N).contiguous()` 物化为 `[K, N]`。",
+   "**Why:** host 物化会引入大量 CPU 时间与额外 HBM 写入；原始 `[G, N]` 每 K-block 只读一条 `[1, N]`，总读取量仅为 `K/group_size * N`，远低于物化后的 `K * N`。",
+   "**必须**选择 `BLOCK_K` 满足 `BLOCK_K <= group_size` 且 `group_size % BLOCK_K == 0`。",
+   "**Why:** 保证当前 K-block 内所有 K 位置共享同一个 group 的 scale/offset，从而只需加载一条 `[1, N]` scale/offset 行并广播到 `[BLOCK_K, N]`。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/quantization__weightquantbatchmatmul.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

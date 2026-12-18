@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.reduction.cannbot-opt.optimizations-operator-optimization-avoid-scalar-lower",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|reduction|optimizations-operator-optimization-avoid-scalar-lower|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-reduction",
+   "implementation-masking",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-avoid-scalar-lower",
+   "programming_model-execution_unit-scalar",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): 标量降级",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "标量降级是指：编译器把本该一次处理多个数据的向量操作，降级成逐个元素执行的标量循环。"
+  },
+  "technique": "标量降级",
+  "what": "标量降级是指：编译器把本该一次处理多个数据的向量操作，降级成逐个元素执行的标量循环。 — - **适用条件**：向量操作可能被编译器降级为标量循环 - **命中条件**：算术/比较/扩展乘法/cumsum/cumprod/reduce 满足降级条件",
+  "when": "- **适用条件**：向量操作可能被编译器降级为标量循环 - **命中条件**：算术/比较/扩展乘法/cumsum/cumprod/reduce 满足降级条件",
+  "caveats": [
+   "**适用条件**：向量操作可能被编译器降级为标量循环",
+   "**命中条件**：算术/比较/扩展乘法/cumsum/cumprod/reduce 满足降级条件",
+   "i64 类型的累积操作无条件降级。",
+   "非 i64 类型下，如果累积维度是张量的最后一个维度，就会降级。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# ❌ 一维张量：唯一的维度就是最后维度，触发标量降级\nx_cumsum = tl.cumsum(x_1d, axis=0)\n\n# ✅ 折叠成二维 (SUB_N, COLS)，cumsum 在 axis=0，避开最后维度\n# 例子：SUB_N=4, COLS=3，一维下标 [0,1,2,3,4,5,6,7,8,9,10,11] 重排为列主序\n#       col0   col1   col2\n# row0    0      4      8\n# row1    1      5      9\n# row2    2      6     10\n# row3    3      7     11\n# 这样 axis=0 是\"从上到下累加\"，不是最后维度\n\n# ⚠️ 必须先从 GM 连续加载为一维，再在寄存器里 reshape/trans，不要构造 col_major_idx 做跨步加载\nx = tl.load(x_ptr + tl.arange(0, BLOCK_N))       # 1D 连续加载\nx_col = tl.trans(tl.reshape(x, (COLS, SUB_N)))   # 寄存器内重排为列主序，shape (SUB_N, COLS)\ncumsum_col = tl.cumsum(x_col, axis=0)            # ✅ axis=0 不是最后维度，走向量加速\n\n# 列间补偿：第 j 列的结果要加上前面所有列的总和\n# 例如 col1 的每个元素都要加上 col0 的总和\ncol_sums = tl.sum(x_col, axis=0)                 # 每列一个总和，shape (COLS,)\ncol_prefix = tl.cumsum(col_sums, axis=0) - col_sums  # [0, sum(col0), sum(col0)+sum(col1), ...]\ny = cumsum_col + col_prefix                       # 块内 cumsum + 列间偏移 = 全局正确结果\n\n# 转置回行主序，再 flatten，保证写回内存连续\ny = tl.reshape(tl.trans(y), (BLOCK_N,))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/avoid_scalar_lowering.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

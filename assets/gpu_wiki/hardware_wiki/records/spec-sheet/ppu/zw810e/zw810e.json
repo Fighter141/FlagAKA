@@ -7,33 +7,48 @@
   "vendor": "ppu",
   "arch": "zw810e",
   "product": "zw810e",
-  "sm_arch": null,
-  "compute_capability": null
+  "compute_capability": "8.9-sail-compat",
+  "sm_arch": "zw810e"
  },
  "facts": {
-  "summary": "T-Head Zhenwu 810E PPU accelerator with CUDA-compatible SAIL runtime, ICN 16-card interconnect, and AIU Tensor Core Triton extensions.",
+  "summary": "Alibaba T-Head Zhenwu 810E PPU accelerator with CUDA-compatible SAIL runtime, AIU Tensor Core Triton/TLE extensions, and 16-card ICN interconnect.",
   "peak_compute": [],
   "memory": {
+   "capacity_gb": 96,
+   "kind": "HBM2e",
+   "bandwidth_tb_s": null,
+   "bus_width_bits": null,
+   "l2_cache_mb": null,
    "provenance": "architecture-analysis"
   },
   "compute_units": {
+   "torch_device_namespace": "cuda",
+   "runtime_stack": "SAIL (PPU_SDK=1, GEMS_VENDOR=thead)",
+   "tle_supported": true,
+   "fp64_supported": true,
+   "fp8_supported": true,
+   "interconnect_topology": "ICN 16-card domain",
    "provenance": "architecture-analysis"
   },
   "unavailable": {
-   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+   "peak_compute": "Query clock and AIU Tensor Core configuration via ppu-smi or measure dense GEMM throughput on ZW810E.",
+   "bandwidth_tb_s": "Measure sustained HBM bandwidth on ZW810E using cold-cache device event timing.",
+   "bus_width_bits": "Not published in FlagOS-OP thead-ppu profile.",
+   "l2_cache_mb": "Query at runtime via torch.cuda.get_device_properties(0).L2_cache_size under SAIL."
   },
   "usage_notes": [
-   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+   "SAIL reports capability 8.9 for source compatibility, but ZW810E is not NVIDIA Ada silicon; never emit inline NVIDIA PTX assembly."
   ]
  },
  "provenance": {
   "evidence_class": "architecture-analysis",
   "sources": [
    {
-    "title": "zw810e backend specification",
+    "title": "FlagOS-OP thead-ppu.yaml & FlagGems _thead backend specification",
     "kind": "third-party-analysis",
-    "ref": "FlagGems/src/flag_gems/runtime/backend/_thead/__init__.py"
+    "ref": "FlagOS-OP/configs/devices/thead-ppu.yaml"
    }
-  ]
+  ],
+  "last_verified": "2026-12-16"
  }
 }

@@ -16,10 +16,11 @@ from flag_aka.knowledge.flywheel import LocalWikiGate, SkillDistiller
 
 def main() -> None:
     rec_shmem = build_anti_strategy(
-        record_id="ascend.ascend910b.triton.any.pitfalls.flagtree35-for-range-tle-shmem",
+        record_id="ascend.ascend910c.triton.any.pitfalls.flagtree35-for-range-tle-shmem",
         vendor="ascend",
-        arch="davinci-c220",
-        product="ascend910b",
+        arch="ascend910c",
+        architectures=["ascend910b", "ascend910c"],
+        product="ascend910c",
         operator_family="any",
         operators=["any"],
         workload_family="misc",
@@ -32,7 +33,7 @@ def main() -> None:
             "`ModuleNotFoundError: No module named 'shmem'`."
         ),
         attempted="Writing `for start in range(0, width, BLOCK):` inside `@triton.jit` reduction or copy kernels.",
-        verdict="compiler-bug",
+        verdict="api-limitation",
         lesson=(
             "Avoid dynamic `for ... in range(...)` inside `@triton.jit` on FlagTree 3.5.1 Ascend (and do not delegate to "
             "`chunk_backward`). Instead map tiles across the 1D/2D launch grid (`pid0 = tl.program_id(0)`, `pid1 = tl.program_id(1)`) "
@@ -63,10 +64,11 @@ def main() -> None:
     rec_shmem["evidence"]["raw"]["seed"] = "flag-aka-flywheel-mined"
 
     rec_neg_ctx = build_anti_strategy(
-        record_id="ascend.ascend910b.triton.any.pitfalls.autograd-view-normalized-ctx",
+        record_id="ascend.ascend910c.triton.any.pitfalls.autograd-view-normalized-ctx",
         vendor="ascend",
-        arch="davinci-c220",
-        product="ascend910b",
+        arch="ascend910c",
+        architectures=["ascend910b", "ascend910c"],
+        product="ascend910c",
         operator_family="any",
         operators=["any"],
         workload_family="misc",
@@ -78,7 +80,7 @@ def main() -> None:
             "misaligned pointer arithmetic in the Triton backward kernel."
         ),
         attempted="Saving raw `ctx.start = start` before normalizing `if start < 0: start += dim_size`.",
-        verdict="wrong-result",
+        verdict="accuracy-gate/ceiling",
         lesson=(
             "Normalize `dim %= ndim` and `start = start + dim_size if start < 0 else start` (converting 0-d Tensor indices "
             "beforehand) BEFORE saving metadata onto `ctx` for the Triton backward kernel."

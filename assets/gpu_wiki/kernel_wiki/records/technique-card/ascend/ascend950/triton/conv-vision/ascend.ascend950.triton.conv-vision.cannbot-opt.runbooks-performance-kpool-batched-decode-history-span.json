@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.conv-vision.cannbot-opt.runbooks-performance-kpool-batched-decode-history-span",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|conv-vision|runbooks-performance-kpool-batched-decode-history-span|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "conv-vision",
+   "operators": [
+    "conv2d"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "conv-vision"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-indexing",
+   "optimization",
+   "runbooks-performance-kpool-batched-decode-history-span"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton conv-vision kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 950 (Atlas A5) (triton-ascend): KPool 解码按请求顺序更新并连续读取历史窗口",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "KPool 解码同时更新尾缓存和量化 KV 时，按闭池分布对照请求分核与历史读取的收益。"
+  },
+  "technique": "KPool 解码按请求顺序更新并连续读取历史窗口",
+  "what": "KPool 解码同时更新尾缓存和量化 KV 时，按闭池分布对照请求分核与历史读取的收益。 — Ascend 950PR 的 KPool batched decode 在同一次调用里既维护两平面 tail 环，又可能生成完整池的量化 KV。每个请求内部按 token 时间顺序更新。跨请求并行的前提是请求之间的可写位置独立。分开记录批大小 B、每请求 token 数 T、池长 P 和实际闭池数；相同 B/T 下纯暂存、同时闭池与错峰闭池的工作量不同。",
+  "when": "Ascend 950PR 的 KPool batched decode 在同一次调用里既维护两平面 tail 环，又可能生成完整池的量化 KV。每个请求内部按 token 时间顺序更新。跨请求并行的前提是请求之间的可写位置独立。分开记录批大小 B、每请求 token 数 T、池长 P 和实际闭池数；相同 B/T 下纯暂存、同时闭池与错峰闭池的工作量不同。",
+  "caveats": [
+   "只有位置和 KV 目的槽都非负，且 `pos % P == P - 1`，才生成本池的 KV。",
+   "只有位置和 tail 槽都非负，才将当前 key、score 写入 tail。两个目的槽的有效性分别判断。",
+   "（来源平台：Ascend 950PR；证据等级：artifact_verified）R9 迭代版与最终配对候选分别通过 52/52 个正式精度用例，均覆盖两条回滚后重写轨迹。配对计时使用一个融合 kernel，未主动驱逐 L2。[条目 4：闭池对照与精度记录](https://gitcode.com/cann/cannbot-knowledge/issues/171#note_208324161)",
+   "（来源平台：Ascend 950PR；证据等级：tool_observed）本次在 R3、R4 各运行一个纯暂存和一个闭池样例，通过冻结 Torch 参考。tail 两平面及未写区按位比较；已写 FP8 与 scale 遵循原验证器的编码和数值规则。两组均有零个相邻编码或有界差异。该复验覆盖去掩码这一步。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nprior = pool_slot[:, None] < P - 1\nold_key = tl.load(Tail + rows)\nold_score = tl.load(Tail + rows + TAIL_GATE)\nkeys = tl.where(prior, old_key, key[None, :].to(tl.float32))\nscores = tl.where(prior, old_score, gate[None, :].to(tl.float32))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/runbooks/performance/kpool_batched_decode_history_span.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

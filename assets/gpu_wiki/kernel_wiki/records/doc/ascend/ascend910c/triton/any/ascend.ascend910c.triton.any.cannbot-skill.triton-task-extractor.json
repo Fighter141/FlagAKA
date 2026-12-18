@@ -1,0 +1,176 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-skill.triton-task-extractor",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|triton-task-extractor|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-skill",
+   "triton-task-extractor"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-task-extractor"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-task-extractor",
+  "problem": {
+   "target": "Huawei Ascend 910B / 910C / 950 (triton-ascend)",
+   "statement": "> 从用户 PyTorch/Python 代码中提取算子实现，构建为算子任务格式的标准化 任务文件。支持两种模式：单 case（单一自包含 .py，get_inputs 返回单组）和 多 case（.py + 同名 .json 配对，get_input_groups 返回多组）。 触发：当用户需要将 PyTorch/Python 代码提取并转换为标准化算子任务文件时使用。"
+  },
+  "title": "CANNBot Skill: triton-task-extractor",
+  "summary": "> 从用户 PyTorch/Python 代码中提取算子实现，构建为算子任务格式的标准化 任务文件。支持两种模式：单 case（单一自包含 .py，get_inputs 返回单组）和 多 case（.py + 同名 .json 配对，get_input_groups 返回多组）。 触发：当用户需要将 PyTorch/Python 代码提取并转换为标准化算子任务文件时使用。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "<role> 你是一个算子任务提取专家。你的任务是从用户提供的代码中提取出可优化的 算子部分，并将其构建为算子任务格式的任务文件。 </role>"
+   },
+   {
+    "heading": "模式判定",
+    "anchor": "item",
+    "gist": "按以下优先级判定输入属于哪种模式（任一命中即定型）： 1. 源 `.py` 已定义 `get_input_groups()` 函数 → **多 case 模式** 2. 源 `.py` **同目录**存在**同名** `.json` 文件 → **多 case 模式** 3. 否则 → **单 case 模式** 下游 `verify.py` / `benchmark.py` 已内建判断（优先 `get_input_groups`、回落 `get_inputs`）， **禁止**将多 case 源降级为单 case"
+   },
+   {
+    "heading": "单 case 模式",
+    "anchor": "case",
+    "gist": "最终生成的文件必须是 **单一自包含 Python 文件**，**仅包含以下 4 个部分**： 1. `import` 区：只允许 torch / torch.nn / 标准库 2. `class Model(nn.Module)`：包装待优化算子逻辑（含 `__init__` 和 `forward`） 3. `def get_inputs()`：返回 `forward()` 的输入参数列表 4. `def get_init_inputs()`：返回 `__init__()` 的初始化参数列表"
+   },
+   {
+    "heading": "多 case 模式",
+    "anchor": "case",
+    "gist": "输出 **`.py` + `.json` 一对文件**，两者必须字节级复制到工作目录，保持同名同目录。验证脚本将传入的 Python 源文件路径用作 `__file__`。 - `{op_name}.py`：含 `Model` + `get_input_groups()` + `get_init_inputs()`， 其中 `get_input_groups()` 通过 `os.path.dirname(__file__)` 读取同目录 `{op_name}.json` - `{op_name}.json`：JSO"
+   },
+   {
+    "heading": "Step 1: 代码分析与模式判定",
+    "anchor": "step-1",
+    "gist": "- 读取用户提供的源代码文件 - 读取 `arch` 配置（`framework=torch`、`backend=ascend`、`dsl=triton_ascend` 为固定值） - **执行模式判定**（见上文「模式判定」章节） - 记录判定结果（mode = \"single_case\" | \"multi_case\"），后续 Step 3 走对应分支"
+   },
+   {
+    "heading": "Step 2: 依赖追踪",
+    "anchor": "step-2",
+    "gist": "- 分析目标代码段的依赖关系（AST 级别） - 追踪所有被调用的自定义函数/类 - 确定需要内联的外部依赖 - 识别 import 依赖链，区分标准库/PyTorch 与自定义模块"
+   },
+   {
+    "heading": "Step 3a: 构建任务文件（单 case 模式）",
+    "anchor": "step-3a-case",
+    "gist": "若用户已提供完整 benchmark，直接用字节级 `cp` 复制，按 Step 4 验证。以下构建步骤仅用于从普通 PyTorch 代码生成任务文件。 - 将目标算子逻辑包装到 `Model.forward()` 中 - 如果算子有初始化状态（如权重、参数），放入 `Model.__init__()` - 将所有依赖的自定义函数内联到文件中（禁止 import 外部模块） - 根据 shape/dtype 信息构建 `get_inputs()` 和 `get_init_inputs()` - 如果用户未提供 sh"
+   },
+   {
+    "heading": "Step 3b: 构建任务文件（多 case 模式）",
+    "anchor": "step-3b-case",
+    "gist": "**文件配对**。提取或解释多 case 文件布局时，须同时说明复制方式与路径依据。将 `.py` 与同名 `.json` 用 `cp` 字节级复制到工作目录，保持同名同目录。按 Step 4 传入工作目录中 Python 源文件的真实绝对路径，`validate_task.py` 将它设为 `__file__`。因此禁止改名、移动 JSON 到子目录或重写 Python 的路径逻辑。 1. **复制源 `.py`** → `{工作目录}/{op_name}.py` - 不修改 Model、`get_input_g"
+   },
+   {
+    "heading": "Step 4: 验证（必须执行，禁止跳过）",
+    "anchor": "step-4",
+    "gist": "必须用本 skill 自带的 `scripts/validate_task.py` 同时做静态和运行时检查。即使 `py_compile` 和 AST 检查通过，也不能跳过运行时检查或使用 `--static-only` 代替完整验证。 `<skill-path>` 为本 skill 的绝对路径。脚本使用任务文件真实路径作为 `__file__`，多 case 所需的同名 JSON 必须已放在该文件旁。 **向用户解释验证要求时，须同时说明单 case 与多 case 的执行范围、退出码、文本标记和 JSON 用例"
+   },
+   {
+    "heading": "Step 4.5: 基线冻结（必须执行，禁止跳过）",
+    "anchor": "step-4-5",
+    "gist": "验证全通过只是必要条件。用户确认前，必须用 `freeze_baseline.py` 锚定工作目录中 `{op_name}.py` 和可选同名 `{op_name}.json` 的 SHA-256。说明交付条件时，需同时说明 user 模式的源路径、退出码 5 的处理（包括源基线有错时的报告和失败退出）和 Step 5 的确认方式。 Generator 托管任务由主控给本命令注入 Phase 0 原始摘要 `CANNBOT_LAUNCH_SHA256`，或追加 `--launch-contract-sha256`"
+   },
+   {
+    "heading": "Step 5: 用户确认（必须执行，禁止跳过）",
+    "anchor": "step-5",
+    "gist": "完成验证和基线冻结后，**必须使用 `question` 工具**将完整的任务文件展示给用户，请求确认。 1. 展示任务代码内容（多 case 模式同时附 `.json` 行数 + 前 2 行示例） 2. 询问用户 算子生成完成，请查看生成代码：  请选择： 1. 接受 2. <让用户输入修改要求> **具体要求**： - **必须调用 `question` 工具**，不能只打印文本让用户选择 - 在 `question` 的描述中展示 `.py` 完整内容；多 case 模式下附 `.json` 摘要 - 提供\""
+   },
+   {
+    "heading": "关键约束",
+    "anchor": "item",
+    "gist": "| 约束 | 说明 | | 自包含 | 单 case：所有依赖函数必须内联；多 case：仅允许依赖同名 `.json` | | 可执行 | 单 case：`Model(*get_init_inputs())(*get_inputs())` 必须直接运行；多 case：对所有 groups 都必须可运行 | | 确定性 | 给定相同输入，输出必须一致 | | 无 NaN/+Inf | forward 输出不能包含 NaN 或 +Inf；-Inf 允许（top-k/top-p 掩码取值） | | 禁止重写 | 原始函"
+   }
+  ],
+  "key_facts": [
+   "`{op_name}.py`：含 `Model` + `get_input_groups()` + `get_init_inputs()`，",
+   "`{op_name}.json`：JSONL 格式，每行一个 case 的输入规格",
+   "读取用户提供的源代码文件",
+   "读取 `arch` 配置（`framework=torch`、`backend=ascend`、`dsl=triton_ascend` 为固定值）",
+   "**执行模式判定**（见上文「模式判定」章节）",
+   "记录判定结果（mode = \"single_case\" | \"multi_case\"），后续 Step 3 走对应分支",
+   "分析目标代码段的依赖关系（AST 级别）",
+   "追踪所有被调用的自定义函数/类"
+  ],
+  "implementation": {
+   "snippet": "```python\nimport torch\nimport torch.nn as nn\n\n\nclass Model(nn.Module):\n    def __init__(self, in_features: int, out_features: int):\n        super(Model, self).__init__()\n        self.weight = nn.Parameter(torch.randn(out_features, in_features))\n        self.bias = nn.Parameter(torch.randn(out_features))\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        return torch.matmul(x, self.weight.t()) + self.bias\n\n\ndef get_inputs():\n    batch_size = 32\n    in_features = 1024\n    return [torch.randn(batch_size, in_features)]\n\n\ndef get_init_inputs():\n    in_features = 1024\n    out_features = 512\n    return [in_features, out_features]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-skills/ops/triton-task-extractor",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

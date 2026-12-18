@@ -1,0 +1,156 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.apis-ir-hfusion-memory-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|apis-ir-hfusion-memory-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hfusion-memory-ops",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "implementation-atomic",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 内存操作（gather_load / scatter_store / indirect_load / indirect_store /"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 内存操作（gather_load / scatter_store / indirect_load / indirect_store /",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HFusion 九个 memref 级访存操作：带 burst_len 与掩码的聚集/散射、1D-5D 间接访存、SIMT 模式 gatherT/index_put/scatterT，及 atomic_cas/atomic_xchg 原子操作语义。"
+  },
+  "title": "HFusion 内存操作（gather_load / scatter_store / indirect_load / indirect_store /",
+  "summary": "HFusion 九个 memref 级访存操作：带 burst_len 与掩码的聚集/散射、1D-5D 间接访存、SIMT 模式 gatherT/index_put/scatterT，及 atomic_cas/atomic_xchg 原子操作语义。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "九个 memref 级访存操作，支持 GM 与 UB 间搬移及原子同步语义。与 data_movement_ops card 的张量语义重排不同，本组操作直接以 memref 基址 + 偏移/索引张量访存。掩码修饰枚举（cache / evict / padding）见 attributes_enums card。"
+   },
+   {
+    "heading": "gather_load",
+    "anchor": "gather-load",
+    "gist": "按偏移量从源缓冲区聚集加载，支持掩码与回退值。 | 操作数 | 类型 | 说明 | | `base` | AnyMemRef | 源内存缓冲区 | | `indices` | RankedTensorOf<[I32, I64]> | 偏移量张量 | | `burst_len` | I32/I64 | 突发长度 | | `mask` / `other` | Optional | 掩码 / 掩码位置回退值 | | `boundaryCheck` / `padding` | OptionalAttr | 边界检查 / 填"
+   },
+   {
+    "heading": "scatter_store",
+    "anchor": "scatter-store",
+    "gist": "gather_load 的对偶：按偏移量把源张量散射写入目标缓冲区，操作数为 `base` / `indices` / `data` / `burst_len` / `mask`，修饰符为 `boundaryCheck` / `cache` / `evict`（比 gather_load 少 `padding` 与 `isVolatile`，无 other）。"
+   },
+   {
+    "heading": "indirect_load / indirect_store",
+    "anchor": "indirect-load-indirect-store",
+    "gist": "间接访存，支持 1D-5D 掩码： `indirect_load` 操作数：`src`(memref) / `offsets`(I32/I64 tensor) / `dst`（决定输出形状类型）/ `mask`(I1/I8) / `other`；`indirect_store` 操作数：`dst`(memref) / `offsets` / `src` / 可选 `mask`。"
+   },
+   {
+    "heading": "SIMT 模式三操作（gatherT / index_put / scatterT）",
+    "anchor": "simt-gathert-index-put-scattert",
+    "gist": "源/目标均为 GM 缓冲区，索引与步长以标量参数（I32/I64 及其 Variadic）显式给出： | 操作 | 语义 | 关键参数 | | `gatherT` | 沿轴从 GM 按索引聚集 | `src` / `index` / `dst` / `bound`（gather 维大小）/ `dim` / `src_stride` / `index_shape` / `offsets` | | `index_put` | 按索引写值到目标指定位置 | `dst` / `index` / `value` / `sca"
+   },
+   {
+    "heading": "atomic_cas / atomic_xchg",
+    "anchor": "atomic-cas-atomic-xchg",
+    "gist": "| 操作 | 输入 | 语义 | | `hfusion.atomic_cas` | `src0`（期望旧值）、`src1`（新值）、`dst` | `if (V == A) V = B; return old_V` | | `hfusion.atomic_xchg` | `src`（新值）、`dst` | 写入新值并返回旧值 | 两者均支持 memref（无副作用）与 tensor（返回值）两种形态："
+   },
+   {
+    "heading": "与 HIVM 的对应关系",
+    "anchor": "hivm",
+    "gist": "- 聚集/散射 → `hir.gather_load` / `hir.scatter_store`，见 dma_gather_scatter - 间接访存 → `hir.indirect_load` / `hir.indirect_store`，见 dma_indirect_access - 原子操作 → `hir.atomic_cas` / `hir.atomic_xchg`，见"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HFusionOps.td#L329-L928](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HFusion/IR/HFusionOps.td#L329-L928)"
+   }
+  ],
+  "key_facts": [
+   "聚集/散射 → `hir.gather_load` / `hir.scatter_store`，见 dma_gather_scatter",
+   "间接访存 → `hir.indirect_load` / `hir.indirect_store`，见 dma_indirect_access",
+   "原子操作 → `hir.atomic_cas` / `hir.atomic_xchg`，见 dma_atomic"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%r = hfusion.gather_load ins(%base, %indices, %burst_len, %mask, %other :\n  memref<?xf32>, tensor<128xi32>, i32, tensor<128xi1>, f32) -> tensor<128xf32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hfusion/memory_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

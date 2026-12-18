@@ -1,0 +1,154 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-triton-frontend-interface",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-triton-frontend-interface|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "guides-workflows-triton-frontend-interface",
+   "implementation",
+   "programming_model"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton 接入 AscendNPU-IR：环境准备、Op 映射与扩展操作入口"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton 接入 AscendNPU-IR：环境准备、Op 映射与扩展操作入口",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton-Ascend 接入 AscendNPU-IR 的完整入口：Python/CANN/torch_npu 版本要求与安装命令、Kernel 调用与动态 tiling/shape 支持方式、Op 映射与扩展操作的入口指引，以及 Ascend Language（al）扩展操作与 950 定制操作的分类导览。"
+  },
+  "title": "Triton 接入 AscendNPU-IR：环境准备、Op 映射与扩展操作入口",
+  "summary": "Triton-Ascend 接入 AscendNPU-IR 的完整入口：Python/CANN/torch_npu 版本要求与安装命令、Kernel 调用与动态 tiling/shape 支持方式、Op 映射与扩展操作的入口指引，以及 Ascend Language（al）扩展操作与 950 定制操作的分类导览。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "用途：把 Triton 算子跑在 Ascend NPU 上时，回答三件事——环境怎么装、Triton Op 会被降到哪些 Ascend NPU IR Op、需要 NPU 硬件特性时从哪个扩展模块取接口。"
+   },
+   {
+    "heading": "1. 接入方式与版本约束",
+    "anchor": "1",
+    "gist": "[Triton-Ascend](https://gitcode.com/Ascend/triton-ascend/) 是协助 Triton 接入 Ascend 平台的组件： 完成构建安装后，执行 Triton 算子时选用 Ascend 作为后端。AscendNPU-IR 的端到端运行依赖 CANN 环境。 版本约束（来自固定 commit 的接入文档）： 与既有卡的关系：triton_ascend_quickstart 覆盖同一安装主题，它钉在 trit"
+   },
+   {
+    "heading": "2. Kernel 调用方式",
+    "anchor": "2-kernel",
+    "gist": "安装后用 `pytest -sv <file>.py` 验证功能正确性。调用侧的关键事实： - **动态 tiling**：通过 `[]` 内的 grid 参数配置并行粒度，通过 `XBLOCK` 和 `XBLOCK_SUB` 参数控制 tiling 大小，用户可按需调整； - **动态 shape**：kernel 不接收长度参数、不随 shape 重编译；但下面这个示例**不含尾块处理** （load/store 无 mask），实际长度必须按 `grid × XBLOCK` 对齐或由启动侧补齐，否则越界或漏算"
+   },
+   {
+    "heading": "3. Triton Op → Ascend NPU IR Op 映射（入口指引）",
+    "anchor": "3-triton-op-ascend-npu-ir-op",
+    "gist": "Triton-Ascend 把 Triton 方言的高级 GPU 抽象操作逐级下降为 Linalg、HFusion、HIVM 等目标方言。 **映射关系的规范表述维护在 triton_to_linalg**， 本卡不重复维护（两处维护必然漂移）。注意命名体系差异：该 API 卡用 `tt.load` 等前端写法， 接入文档用 `triton::LoadOp` 等 MLIR 操作名，对照时按语义对应。"
+   },
+   {
+    "heading": "4. 扩展操作入口（Ascend Language）",
+    "anchor": "4-ascend-language",
+    "gist": "Triton-Ascend 基于 NPU IR 扩展了一批操作，集中在 `al` 模块。导入方式与完整分类索引见 ascend_ext_overview，本卡不重复维护。 注意：Ascend Language 提供的是底层接口，**接口不具备兼容性**——跨版本使用前要重新核对。 按用途快速定位（详细签名与样例见对应 API 卡）： | 类别 | 代表接口 | 对应知识卡 | | 同步与调试 | `al.debug_barrier`、`syn"
+   },
+   {
+    "heading": "5. 失效边界与验证",
+    "anchor": "5",
+    "gist": "- 版本配套（Python 3.9~3.11、torch_npu 2.7.1）抄录自固定 commit 的接入文档； 扩展接口明确声明“不具备兼容性”，跨版本使用必须重新核对。 - 验证方式：用接入文档的 `test_lt` 样例跑通 `pytest`，再用 `TRITON_DEBUG=1` dump 中间 IR， 对照 triton_to_linalg 确认目标方言与实际生成 IR 一致。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "- triton_interface card（primary）"
+   }
+  ],
+  "key_facts": [
+   "Python 版本：**Python 3.9~3.11（含边界）**；",
+   "配套 torch_npu 版本：**固定 torch_npu==2.7.1**；",
+   "CANN：Toolkit 包 + 与硬件对应的 ops 包。",
+   "**动态 tiling**：通过 `[]` 内的 grid 参数配置并行粒度，通过 `XBLOCK` 和 `XBLOCK_SUB` 参数控制",
+   "**动态 shape**：kernel 不接收长度参数、不随 shape 重编译；但下面这个示例**不含尾块处理**",
+   "`al.parallel` 的并行语义受硬件 Vector 核数约束——目前 910B 最多支持 2 个 Vector 核；",
+   "用户自行定制操作（`register_custom_op`/`custom`）在 **950 系列（950PR/950DT）**产品架构中提供，",
+   "版本配套（Python 3.9~3.11、torch_npu 2.7.1）抄录自固定 commit 的接入文档；"
+  ],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef triton_lt(in_ptr0, in_ptr1, out_ptr0, XBLOCK: tl.constexpr, XBLOCK_SUB: tl.constexpr):\n    offset = tl.program_id(0) * XBLOCK\n    base1 = tl.arange(0, XBLOCK_SUB)\n    loops1: tl.constexpr = XBLOCK // XBLOCK_SUB\n    for loop1 in range(loops1):\n        x_index = offset + (loop1 * XBLOCK_SUB) + base1\n        tmp0 = tl.load(in_ptr0 + x_index, None)\n        tmp1 = tl.load(in_ptr1 + x_index, None)\n        tmp2 = tmp0 < tmp1\n        tl.store(out_ptr0 + x_index, tmp2, None)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/triton_frontend_interface.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

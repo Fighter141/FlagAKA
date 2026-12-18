@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from flag_aka import CAMPAIGNS_DIR, GPU_WIKI_DIR, REFERENCE_SAMPLES_DIR, SKILLS_DIR, THIRD_PARTY_DIR
 from flag_aka.redlines.checker import RedlineChecker
 from flag_aka.runtime_bridge.flaggems_executor import EvaluationRequest, FlagGemsExecutor, ShapeCase
-from flag_aka.vendors import DomesticVendorSpec, resolve_vendor
+from flag_aka.vendors import DomesticVendorSpec, resolve_vendor, resolve_vendor_arch
 from flag_aka.yaml_lite import dump_yaml
 
 
@@ -137,12 +137,13 @@ class FlagGemsCampaignManager:
         *,
         op_name: str,
         vendor: str,
+        arch: Optional[str] = None,
         op_category: str = "norm",
         num_lineages: int = 2,
         campaign_id: Optional[str] = None,
     ) -> Path:
         """Create a complete multi-lineage FlagGems backend campaign with Skills & Wiki context."""
-        spec = resolve_vendor(vendor)
+        spec, target_arch, target_product = resolve_vendor_arch(vendor, arch)
         cid = campaign_id or f"{spec.canonical_id}_{op_name}_{int(time.time())}"
         cdir = self.campaigns_root / cid
         if cdir.exists():
@@ -152,7 +153,13 @@ class FlagGemsCampaignManager:
             (cdir / sub).mkdir(parents=True, exist_ok=True)
 
         # 1. Query local GPU-Wiki (`hardware_wiki` + `kernel_wiki`) for this chip & operator
-        wiki_context = self._query_local_wiki(spec, op_name, op_category)
+        wiki_context = self._query_local_wiki(
+            spec,
+            op_name,
+            op_category,
+            target_arch=target_arch,
+            target_product=target_product,
+        )
         (cdir / "context_bundle" / "wiki_context.json").write_text(
             json.dumps(wiki_context, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
@@ -203,7 +210,7 @@ class FlagGemsCampaignManager:
             op_category=op_category,
             vendor=spec.canonical_id,
             flaggems_vendor=spec.flaggems_vendor,
-            arch=spec.default_arch,
+            arch=target_arch,
             num_lineages=max(1, num_lineages),
             v0_commit=v0_commit,
             public_shapes=pub_shapes,
@@ -220,13 +227,22 @@ class FlagGemsCampaignManager:
         )
         return cdir
 
-    def _query_local_wiki(self, spec: DomesticVendorSpec, op_name: str, op_category: str) -> Dict[str, Any]:
+    def _query_local_wiki(
+        self,
+        spec: DomesticVendorSpec,
+        op_name: str,
+        op_category: str,
+        *,
+        target_arch: Optional[str] = None,
+        target_product: Optional[str] = None,
+    ) -> Dict[str, Any]:
         tools_dir = self.wiki_root / "tools"
         result: Dict[str, Any] = {"hardware": None, "kernel_experience": None}
         if not tools_dir.is_dir():
             return result
 
-        hw_product = spec.products[0]
+        hw_product = target_product or spec.products[0]
+        kw_arch = target_arch or spec.default_arch
         hw_proc = subprocess.run(
             [sys.executable, str(tools_dir / "query_hardware.py"), "--product", hw_product],
             cwd=str(self.wiki_root),
@@ -245,7 +261,7 @@ class FlagGemsCampaignManager:
                 str(tools_dir / "query_wiki.py"),
                 f"{op_name} {op_category}",
                 "--arch",
-                spec.default_arch,
+                kw_arch,
                 "--dsl",
                 "triton",
                 "--emit-json",

@@ -1,0 +1,137 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.examples-custom-op-example",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|examples-custom-op-example|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-indexing",
+   "examples-custom-op-example",
+   "implementation",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 自定义算子示例（register_custom_op / al.custom / builtin ops）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 自定义算子示例（register_custom_op / al.custom / builtin ops）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "教学示例：通过 cann.extension 注册 NPU 原生 CCE 自定义算子并在 Triton kernel 中调用，含 bitcode/source 两种方式、indexing_map、extra_buffers 与内置 gather/scatter 算子。"
+  },
+  "title": "自定义算子示例（register_custom_op / al.custom / builtin ops）",
+  "summary": "教学示例：通过 cann.extension 注册 NPU 原生 CCE 自定义算子并在 Triton kernel 中调用，含 bitcode/source 两种方式、indexing_map、extra_buffers 与内置 gather/scatter 算子。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "将 NPU 原生 CCE 算子接入 Triton kernel 的完整机制：`@al.register_custom_op` 注册 → kernel 内 `al.custom(...)` 调用。API 细节见 ascend_ext_custom_op。"
+   },
+   {
+    "heading": "要点讲解",
+    "anchor": "item",
+    "gist": "- **实现提供方式（三选一）**：① `bitcode = <目标文件路径>`，编译器按 `symbol` 找函数实现；② `source` + `compile`（CCE 源码 + bisheng 编译命令模板，`$@` 输出 / `$<` 输入）；③ `__init__` 中按参数动态拼 `symbol`（如 `{name}_{rank}d_{dtype}_{index_dtype}`）。 - **必需属性**：`core`（VECTOR/CUBE）、`pipe`（PIPE_MTE2/PIPE_V/PIPE_"
+   },
+   {
+    "heading": "内置自定义算子（gather/scatter 族）",
+    "anchor": "gather-scatter",
+    "gist": "| 内置算子 | 功能 | | `__builtin_index_select` | 按索引选择元素 | | `__builtin_index_put` | 按索引放置元素 | | `__builtin_gather_load` | 聚合加载 | | `__builtin_scatter_store` | 散射存储 | | `__builtin_indirect_load` / `__builtin_indirect_store` | 间接加载 / 间接存储 | 自定义算子可与标准 Triton 操作自由组合（如"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [custom_op_demo.py](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/unittest/custom_op/custom_op_demo.py) - [builtin_ops_demo.py](https://gitcode"
+   }
+  ],
+  "key_facts": [
+   "**实现提供方式（三选一）**：① `bitcode = <目标文件路径>`，编译器按 `symbol` 找函数实现；② `source` + `compile`（CCE 源码 + bisheng 编译命令模板，`$@` 输出 / `$<` 输入）；③ `__init__` 中按参数动态拼 `symbol`（如 `{name}_{rank}d_{dtype}_{index_dtype}`）。",
+   "**必需属性**：`core`（VECTOR/CUBE）、`pipe`（PIPE_MTE2/PIPE_V/PIPE_M/PIPE_FIX）、`mode`（SIMD/SIMT）、`symbol`、`bitcode`。",
+   "**可选属性**：`name`（默认类名）、`indexing_map`（affine map 描述访存模式）、`extra_buffers`（scratch buffer，`(dtype, element_count)` 元组列表，编码进 HIVM MLIR 的 `extra_buffers_sizes` 属性）、`source`/`compile`/`arg_type`。",
+   "**`@al.builtin` 包装**：用 `al.custom_semantic` 把 custom op 包装成类内置函数调用（返回 out tuple）。",
+   "**调试**：报 \"symbol not found\" 先核对 `bitcode` 路径与 CCE 函数名；可用 `ASTSource` + `ttir_to_linalg` 手动编译 dump IR 定位。"
+  ],
+  "implementation": {
+   "snippet": "```python\nimport os\nimport triton\nimport triton.language as tl\nimport triton.language.extra.cann.extension as al\n\n@al.register_custom_op\nclass min_custom_op:\n    core = al.CORE.VECTOR\n    pipe = al.PIPE.PIPE_MTE2\n    mode = al.MODE.SIMD\n\n    symbol = 'min_custom_op_impl'\n    bitcode = os.path.abspath(__file__)\n\n@al.register_custom_op\nclass simple_custom_op:\n    name = 'simple_custom_op'\n\n    core = al.CORE.VECTOR\n    pipe = al.PIPE.PIPE_V\n    mode = al.MODE.SIMT\n\n    symbol = 'simple_custom_op_impl'\n    bitcode = os.path.abspath(__file__)\n\n    def __init__(self, x, y, dim=0, out=None):\n        assert x.shape == y.shape, \"x and y should have same shape\"\n        assert isinstance(dim, int), \"dim should be const integer\"\n        assert out, \"out is required\"\n\n@al.register_custom_op\nclass _example_custom_op:\n    name = 'example_custom_op'\n    core = al.CORE.VECTOR\n    pipe = al.PIPE.PIPE_V\n    mode = al.MODE.SIMT\n\n    symbol = 'example_custom_op_impl'\n    bitcode = os.path.abspath(__file__)\n\n    def __init__(self, src, index, offset: al.int64, axis, out=None):\n        assert isinstance(src, tl.tensor), \"src should be tensor\"\n        assert index.dtype.is_int(), \"index should be integer tensor\"\n        assert isinstance(offset, int), \"offset should be integer\"\n        assert isinstance(axis, int), \"axis should be integer\"\n        assert isinstance(out, tuple) and len(out) == 2, \"out should be tuple of 2 items\"\n\n        rank = len(index.shape)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/examples/custom_op_example.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

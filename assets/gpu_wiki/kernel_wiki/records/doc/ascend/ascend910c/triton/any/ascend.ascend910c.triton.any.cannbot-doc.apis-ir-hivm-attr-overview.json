@@ -1,0 +1,146 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-attr-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-attr-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-attr-overview",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 属性类型系统总览"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 属性类型系统总览",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM 属性类型系统五类组成：枚举属性（30+）、参数化属性（DataLayout/AddressSpace/Pipe/BlockMapping 等）、标记属性（multi_buffer/part_of_mix 等）、类型约束、接口与 Trait 的全景索引。"
+  },
+  "title": "HIVM 属性类型系统总览",
+  "summary": "HIVM 属性类型系统五类组成：枚举属性（30+）、参数化属性（DataLayout/AddressSpace/Pipe/BlockMapping 等）、标记属性（multi_buffer/part_of_mix 等）、类型约束、接口与 Trait 的全景索引。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HIVM 把 NPU 硬件约束（存储层次、Pipe、Core 类型、数据布局）编码进 MLIR 属性系统，使编译器在类型检查与 Lowering 阶段正确处理。分五类："
+   },
+   {
+    "heading": "1. 枚举属性（30+ 个）",
+    "anchor": "1-30",
+    "gist": "有限离散值集合，IR 格式 `#hivm.<mnemonic><<VALUE>>`，如 `#hivm.pipe<PIPE_M>`。完整取值表见 attr_enumerations card：IteratorType、DataLayout、AddressSpace、Pipe、TCoreType、Event、UnitFlag、SyncBlockMode、ReduceOperation、AtomicKind、VFMode 等。"
+   },
+   {
+    "heading": "2. 参数化属性",
+    "anchor": "2",
+    "gist": "携带参数的复合属性（详见 attr_parameterized_attrs card）： | 属性 | 助记符 | 参数 | 说明 | | DataLayoutAttr | `data_layout` | data_layout, transpose?, fractalSizes? | 数据布局映射 | | AddressSpaceAttr | `address_space` | address_space | 地址空间映射 | | PipeAttr | `"
+   },
+   {
+    "heading": "3. 标记属性",
+    "anchor": "3",
+    "gist": "| 属性 | 助记符 | 说明 | | MultiBufferAttr | `multi_buffer` | 多缓冲标记（见 multi_buffer） | | TPartOfMixAttr | `part_of_mix` | Mix Kernel 组成部分 | | VFAttr | `vector_function` | Vector 函数标记 | | HasAliaScopesAttr | `has_alias_scopes` |"
+   },
+   {
+    "heading": "4. 类型约束",
+    "anchor": "4",
+    "gist": "MemRef 的 AddressSpace 标注、Tensor 双语义、元素类型限制与矩阵乘类型组合，见 attr_type_system card。"
+   },
+   {
+    "heading": "5. 接口与 Trait",
+    "anchor": "5-trait",
+    "gist": "- 接口（HIVMStructuredOpInterface、HIVMCoreTypeInterface、HIVMInferCoreTypeInterface、HIVMUnitFlagEnabledInterface、OpLayoutInterface）：编译器 Pass 与操作之间的契约，见 attr_interfaces card。 - Trait（MacroOpTrait、CoreTypeTrait、ElementwiseNaryOpTrait、Broadcastabl"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMAttrs.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMAttrs.td) - [attribute.mlir](https://gitcode.com/Ascen"
+   }
+  ],
+  "key_facts": [
+   "接口（HIVMStructuredOpInterface、HIVMCoreTypeInterface、HIVMInferCoreTypeInterface、HIVMUnitFlagEnabledInterface、OpLayoutInterface）：编译器 Pass 与操作之间的契约，见 attr_interfaces card。",
+   "Trait（MacroOpTrait、CoreTypeTrait、ElementwiseNaryOpTrait、BroadcastableOTF 等）：操作行为约束与分类标记，见 attr_traits card。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

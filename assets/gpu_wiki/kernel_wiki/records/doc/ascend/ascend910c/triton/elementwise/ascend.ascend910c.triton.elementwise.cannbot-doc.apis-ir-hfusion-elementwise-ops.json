@@ -1,0 +1,151 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.apis-ir-hfusion-elementwise-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|apis-ir-hfusion-elementwise-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hfusion-elementwise-ops",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 逐元操作（elemwise_unary / elemwise_binary / compare / select / cast / bitcast）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 逐元操作（elemwise_unary / elemwise_binary / compare / select / cast / bitcast）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HFusion 六个逐元结构化操作及张量语义 load/store 的语义、操作数与函数选择属性（unary_fn/binary_fn/compare_fn/round_mode 等），经 OpDSL 声明式定义，lowering 到 HIVM 向量指令。"
+  },
+  "title": "HFusion 逐元操作（elemwise_unary / elemwise_binary / compare / select / cast / bitcast）",
+  "summary": "HFusion 六个逐元结构化操作及张量语义 load/store 的语义、操作数与函数选择属性（unary_fn/binary_fn/compare_fn/round_mode 等），经 OpDSL 声明式定义，lowering 到 HIVM 向量指令。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "六个逐元操作均为 Linalg 结构化操作，经 OpDSL（HFusionNamedStructuredOps.yaml）声明式定义，Region 内描述标量逻辑。函数选择枚举的完整整数值见 attributes_enums card；lowering 后的 HIVM 对应物见各互链卡。"
+   },
+   {
+    "heading": "操作速查",
+    "anchor": "item",
+    "gist": "| 操作 | 语义 | 关键属性 | | `hfusion.load` | `O = I`，逐元加载不做类型转换 | — | | `hfusion.store` | `O = atomic_kind(I)`，支持原子存储语义 | `atomic_kind`（默认 NONE） | | `hfusion.elemwise_unary` | `O = fun(cast(I))` | `unary_fn`（默认 sqrt）、`cast`（默认 cast_signed） | | `hfusion.elemwise_binar"
+   },
+   {
+    "heading": "unary_fn（18 个）",
+    "anchor": "unary-fn-18",
+    "gist": "relu, sqrt, rsqrt, rec, vnot, tanh, sin, cos, atan, tan, absi, erf, log2, log10, log1p, exp2, expm1, ilogb"
+   },
+   {
+    "heading": "binary_fn（19 个）",
+    "anchor": "binary-fn-19",
+    "gist": "vor, vand, vxor, minf, maxf, powf, mod, shli, shrsi, shrui, ldexp, ceildivsi, ceildivui, floordivsi, powi, minnumf, maxnumf, modui, divfhp（高精度除法）"
+   },
+   {
+    "heading": "compare_fn（10 个）",
+    "anchor": "compare-fn-10",
+    "gist": "veq, vne, vle, vlt, vge, vgt（有符号），vule, vult, vuge, vugt（无符号）"
+   },
+   {
+    "heading": "与 HIVM 的对应关系",
+    "anchor": "hivm",
+    "gist": "lowering 到 HIVM 后，逐元二元/一元/比较/转换分别落到 `hir.vadd` 等 `hir.v*` 向量指令族： - 二元算术/位运算 → vector_binary_ops - 一元函数 → vector_unary_ops - 比较（vcmp）→ vector_compare_ops - 类型转换（vcas"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HFusionNamedStructuredOps.yaml](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HFusion/IR/HFusionNamedStructuredOps.yaml)"
+   }
+  ],
+  "key_facts": [
+   "二元算术/位运算 → vector_binary_ops",
+   "一元函数 → vector_unary_ops",
+   "比较（vcmp）→ vector_compare_ops",
+   "类型转换（vcast，含 round_mode 映射）→ vector_cast_ops"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%0 = hfusion.elemwise_unary ins(%in : tensor<128x256xf16>)\n  outs(%init : tensor<128x256xf32>) unary_fn = <sqrt> cast = <cast_signed>\n\n%1 = hfusion.elemwise_binary ins(%lhs, %rhs : tensor<128x256xf16>, tensor<128x256xf16>)\n  outs(%init : tensor<128x256xf16>) binary_fn = <vadd> cast = <cast_signed>\n\n%2 = hfusion.compare ins(%lhs, %rhs : tensor<128x256xf32>, tensor<128x256xf32>)\n  outs(%init : tensor<128x256xi1>) compare_fn = <vgt>\n\n%3 = hfusion.cast ins(%in : tensor<128x256xf32>)\n  outs(%init : tensor<128x256xi8>) round_mode = <FLOOR> cast = <cast_signed>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hfusion/elementwise_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

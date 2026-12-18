@@ -1,0 +1,144 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-dma-atomic",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-dma-atomic|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-dma-atomic",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "implementation-atomic",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 原子操作（hivm.hir.atomic_cas / hivm.hir.atomic_xchg）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 原子操作（hivm.hir.atomic_cas / hivm.hir.atomic_xchg）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.atomic_cas（比较并交换）与 hivm.hir.atomic_xchg（原子交换）操作语义：GM 上不可分割读-改-写、返回旧值、直接映射硬件指令；与 hir.store 原子模式的对比。"
+  },
+  "title": "HIVM 原子操作（hivm.hir.atomic_cas / hivm.hir.atomic_xchg）",
+  "summary": "hivm.hir.atomic_cas（比较并交换）与 hivm.hir.atomic_xchg（原子交换）操作语义：GM 上不可分割读-改-写、返回旧值、直接映射硬件指令；与 hir.store 原子模式的对比。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "两个独立原子操作，在 GM 上执行不可分割的读-改-写，是并发同步原语的基础。与 hivm.hir.store 的 `atomic_kind` 模式不同，它们**不依赖** `hir.set_atomic` 全局原子模式，带 `NoLibraryFunctionTrait` 直接映射硬件指令，且**返回内存原值**。对应 Triton 的 `tl.atomic_cas` / `tl.atomic_xchg`。"
+   },
+   {
+    "heading": "hir.atomic_cas — 比较并交换",
+    "anchor": "hir-atomic-cas",
+    "gist": "语义：读内存位置 V；若 `V == src0`（期望旧值）则写入 `src1`（新值）；无论是否更新都返回 V 原值（Tensor 语义）。返回值可用于判定 CAS 是否成功（返回值 == 期望旧值即成功）。 | 参数 | 说明 | | `src`（恰好 2 个） | src0 = 期望旧值，src1 = 新值 | | `dst` | 目标内存位置，GM 地址空间 | | `result_tensor` | 返回 V 的原始值 |"
+   },
+   {
+    "heading": "hir.atomic_xchg — 原子交换",
+    "anchor": "hir-atomic-xchg",
+    "gist": "语义：读内存位置当前值，写入新值，返回旧值，全程原子。 | 参数 | 说明 | | `src`（恰好 1 个） | 新值 | | `dst` | 目标内存位置，GM 地址空间 | | `result_tensor` | 返回旧值 |"
+   },
+   {
+    "heading": "共同约束",
+    "anchor": "item",
+    "gist": "- 元素类型：`i8/i16/i32/i64/f16/f32`（**不支持 bf16 与 f8**，硬件原子指令限制）。 - 输入与输出元素类型、rank 必须一致。 - 无固定 Pipeline 归属。"
+   },
+   {
+    "heading": "与 hir.store 原子模式对比",
+    "anchor": "hir-store",
+    "gist": "| 特性 | hir.store + atomic | hir.atomic_cas | hir.atomic_xchg | | 操作类型 | ADD/MAX/MIN（硬件）；AND/OR/XOR/CAS/XCHG（软件锁） | CAS | XCHG | | 依赖 set_atomic | 是（或 atomic_kind 属性） | 否 | 否 | | 返回旧值 | 否 | 是 | 是 | | 实现 | 硬件/软件混合 | 硬件指令 | 硬件指令 | | 元素类型 | i8~f8E5M2（宽） | i8/i16/i"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMDMAOps.td#L406-L443](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMDMAOps.td#L406-L443) - [HIVMDMAOps.td#L445-"
+   }
+  ],
+  "key_facts": [
+   "元素类型：`i8/i16/i32/i64/f16/f32`（**不支持 bf16 与 f8**，硬件原子指令限制）。",
+   "输入与输出元素类型、rank 必须一致。",
+   "无固定 Pipeline 归属。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\nhivm.hir.atomic_cas ins(%src0, %src1 : memref<16xf32, # hivm.address_space<ub>>,\n                                      memref<16xf32, # hivm.address_space<ub>>)\n                    outs(%dst : memref<16xf32, # hivm.address_space<gm>>)\n\n%result = hivm.hir.atomic_cas ins(%src0, %src1 : tensor<16xi32>, tensor<16xi32>)\n                              outs(%dst : tensor<16xi32>) -> tensor<16xi32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_atomic.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,161 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-triton-ascend-faq",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-triton-ascend-faq|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "guides-workflows-triton-ascend-faq",
+   "implementation-debugging",
+   "migration",
+   "precision",
+   "quality-compatibility-version_migration"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 常见问题速查（FAQ）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 常见问题速查（FAQ）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "安装、编译、运行时、精度、性能五类高频问答，GPU→NPU 迁移检查清单，版本兼容性与 A2/A3(910_95) 硬件特性速查。"
+  },
+  "title": "Triton-Ascend 常见问题速查（FAQ）",
+  "summary": "安装、编译、运行时、精度、性能五类高频问答，GPU→NPU 迁移检查清单，版本兼容性与 A2/A3(910_95) 硬件特性速查。",
+  "sections": [
+   {
+    "heading": "安装类",
+    "anchor": "item",
+    "gist": "- **安装**：`pip install triton-ascend`。 - **与社区 Triton 共存？** 不可。先 `pip uninstall triton triton-ascend` 再装 triton-ascend。注意装其他依赖 Triton 的软件会覆盖，需重装。 - **非 Ascend 硬件可用？** 不可，仅 Ascend NPU。 - **import triton 报错？** 查社区 Triton 冲突：`pip show triton` 与 `pip show triton-as"
+   },
+   {
+    "heading": "编译类",
+    "anchor": "item",
+    "gist": "- **MLIRCompilationError 定位**：`MLIR_ENABLE_DUMP=1` + `TRITON_ALWAYS_COMPILE=1`，清缓存 `rm -r ~/.triton/cache`。 - **ub overflow**：tensor 片上总和超 UB（A2/A3 96/192KB 开/关 double buffer；910_95 128/256KB）。减 BLOCK_SIZE、减少中间变量、int8 改 int32。 - **unsupported data type uint8/f"
+   },
+   {
+    "heading": "运行时类",
+    "anchor": "item",
+    "gist": "- **illegal memory access**：查 `tl.load`/`tl.store` mask 与指针偏移越界。 - **deadlock detected**：查 `atomic_cas` 自旋锁释放；锁的获取/释放须在同一执行路径。 - **TRITON_ALL_BLOCKS_PARALLEL=1 死锁**：kernel 含原子操作/屏障等顺序依赖时不能开。 - **grid > 65535 报错**：`TRITON_ALL_BLOCKS_PARALLEL=1`（同上限制）。 - **tl.de"
+   },
+   {
+    "heading": "精度类",
+    "anchor": "item",
+    "gist": "- **与参考结果不一致**：`TRITON_INTERPRET=1` CPU 基准对比；kernel 内 fp32 计算、写回再转。 - **fp16 精度不够**：kernel 内升 fp32 计算与归约，写回 `.to(tl.float16)`；NPU `tl.exp` 是近似计算。 - **bf16 vs fp16**：bf16 动态范围大（同 fp32 指数位）尾数短；fp16 相反。NPU 推荐 bf16。 - **matmul atol**：bf16/fp16 输入 atol=1e-2 合理；可分段校"
+   },
+   {
+    "heading": "性能类",
+    "anchor": "item",
+    "gist": "- **kernel 比 PyTorch 慢**：简单逐元素 op 无加速空间，Triton 优势在融合；确认使用 autotune。 - **matmul 性能不佳**：`dot_pad_only_k` 提示；大矩阵对角线分核；BLOCK 512B 对齐（如 128/256/256）；bf16 输入；`al.multibuffer`。 - **查看 autotune 结果**：`TRITON_PRINT_AUTOTUNING=1`。 - **查看 UB 占用**：`ENABLE_PRINT_UB_BITS=1`；"
+   },
+   {
+    "heading": "GPU → NPU 迁移检查清单",
+    "anchor": "gpu-npu",
+    "gist": "**必须修改**：`device='cuda'`→`'npu'`（加 `import torch_npu`）；uint8/fp64→int32/fp32；`x.is_cuda`→`x.is_npu`；`torch.cuda.*`→`torch.npu.*`（Stream、current_device）。 **建议修改**：BLOCK_SIZE 改 512B 对齐的 2 幂；dot 输入加 `compile_hint(\"dot_pad_only_k\")`；输出 fp16→bf16；Grid 按 `get_npu_pr"
+   },
+   {
+    "heading": "版本兼容与硬件特性",
+    "anchor": "item",
+    "gist": "| 项 | 值 | | Triton-Ascend 3.2.0 | Python 3.9-3.11，CANN 8.5.0，Atlas A2/A3/A3(910_95) | | 特性 | Atlas A2 | Atlas A3 (910_95) | | UB | 96KB(db)/192KB(单) | 128KB(db)/256KB(单) | | L0C | 128KB | 256KB | | 数据类型 | int8/16/32/64, fp16/32, bf16, bool | 同左 + fp8 | | 不支持 |"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - FAQ card"
+   }
+  ],
+  "key_facts": [
+   "**安装**：`pip install triton-ascend`。",
+   "**与社区 Triton 共存？** 不可。先 `pip uninstall triton triton-ascend` 再装 triton-ascend。注意装其他依赖 Triton 的软件会覆盖，需重装。",
+   "**非 Ascend 硬件可用？** 不可，仅 Ascend NPU。",
+   "**import triton 报错？** 查社区 Triton 冲突：`pip show triton` 与 `pip show triton-ascend` 只能存在一个。",
+   "**Python 版本**：>= 3.9 且 <= 3.11。**CANN 版本**：Community Edition 8.5.0。",
+   "**MLIRCompilationError 定位**：`MLIR_ENABLE_DUMP=1` + `TRITON_ALWAYS_COMPILE=1`，清缓存 `rm -r ~/.triton/cache`。",
+   "**ub overflow**：tensor 片上总和超 UB（A2/A3 96/192KB 开/关 double buffer；910_95 128/256KB）。减 BLOCK_SIZE、减少中间变量、int8 改 int32。",
+   "**unsupported data type uint8/fp64**：NPU 不支持 uint8/16/32/64、fp64，替换为 int 类型或 fp32。"
+  ],
+  "implementation": {
+   "snippet": "```python\n遇到问题\n├── 安装：import 报错→Triton 冲突；设备不可用→torch_npu/CANN；版本不兼容→Python/CANN 版本\n├── 编译：MLIRCompilationError→MLIR_ENABLE_DUMP=1；UB overflow→减 BLOCK_SIZE；\n│         类型不支持→替换；make_block_ptr 失败→手动指针算术\n├── 运行时：非法访存→mask/偏移；死锁→atomic_cas/屏障；超时→死循环；OOM→减 tensor\n└── 精度：不一致→TRITON_INTERPRET=1；fp16→内部 fp32；Softmax→exp 近似；matmul→atol/rtol\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/triton_ascend_faq.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-macro-mmad-l1",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.mmadL1",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "%init = arith.constant 1 : i1\nhivm.hir.mmadL1 ins(%ma, %mb, %init, %c256, %c128, %c256 :\n                      memref<256x128xf16>, memref<128x256xf16>, i1, index, index, index)\n                outs(%mc : memref<256x256xf32>)",
+   "scf.for %arg0 = %start to %end step %step {\n  %init_condition = arith.cmpi eq, %arg0, %start : index\n  hivm.hir.mmadL1 ins(%ma, %mb, %init_condition, ... : ...)\n                  outs(%mc : memref<256x256xf32>)\n}"
+  ],
+  "semantics": "hivm.hir.mmadL1 操作语义：Cube Core 上 L1→L0C 的本地矩阵乘加 C = C + A×B + (可选) channel_bias，支持 a/b_transpose、HF32 加速、per-channel bias、Split-K 条件初始化（init_condition）与 UnitFlag 同步。",
+  "constraints": [
+   "mmadL1 需要用户（或前端 lowering）手动管理 L1 数据搬运与同步，适合 Split-K 等精细控制场景；端到端大矩阵乘优先用 macro_matmul card（编译器自动管理 L1/L0 与同步）。",
+   "HF32 适用于对精度不敏感但要 FP32 级吞吐的场景。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 宏操作 MMAD-L1（hivm.hir.mmadL1）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_mmad_l1"
+   }
+  ]
+ }
+}

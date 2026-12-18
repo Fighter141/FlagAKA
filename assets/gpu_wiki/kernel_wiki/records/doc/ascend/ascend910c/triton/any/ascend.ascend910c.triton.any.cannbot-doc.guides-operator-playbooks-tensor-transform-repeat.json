@@ -1,0 +1,181 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-operator-playbooks-tensor-transform-repeat",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-operator-playbooks-tensor-transform-repeat|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-layout_transform",
+   "data_movement-memory_access",
+   "guides-operator-playbooks-tensor-transform-repeat",
+   "implementation",
+   "implementation-masking",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Repeat 算子（transformation-memory） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Repeat 算子（transformation-memory） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: transformationmemory。"
+  },
+  "title": "Repeat 算子（transformation-memory） 实现手册",
+  "summary": "算子类别: transformationmemory。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 tensor_transform_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§4 Repeat 算子（transformation-memory）",
+    "anchor": "4-repeat-transformation-memory",
+    "gist": "**算子类别**: `transformation-memory` **典型特征**: 数据搬运为主，计算极简（仅坐标映射），输出 shape != 输入 shape"
+   },
+   {
+    "heading": "§4.0 关键区分（必须先看懂）",
+    "anchor": "4-0",
+    "gist": "Repeat 类算子在 PyTorch 里有两个不同 API，优化策略完全不同： | API | 语义 | 典型调用 | | `torch.repeat` / `Tensor.repeat` | 按**维度**重复整个张量 | `x.repeat(2, 1, 3)` | | `torch.repeat_interleave` | 沿**单一维度**，把每个元素重复 N 次 | `x.repeat_interleave(2, dim=-1)` | **性能基准**： - `torch.repeat`: 几何平均加速比"
+   },
+   {
+    "heading": "L1.1 禁止单 kernel 展平多维 repeat",
+    "anchor": "l1-1-kernel-repeat",
+    "gist": "（特化分派原则见 §1 G3） - **禁止**用单一 1D kernel 处理多维 `torch.repeat`（如 `Tensor.repeat([2,3,4])`） - 单 kernel 展平会导致坐标解码 overhead 极大，且无法利用多维并行 - **必须**按维度逐层串行处理，每层一个 kernel - **注意**：`repeat_interleave(input, repeats, dim)` 只沿单一维度重复，不在此限制范围内"
+   },
+   {
+    "heading": "L1.2 必须使用 constexpr 循环展开",
+    "anchor": "l1-2-constexpr",
+    "gist": "- **必须**将 repeat 次数声明为 `tl.constexpr`"
+   },
+   {
+    "heading": "L1.3 禁止在 kernel 内对向量做整数除法/取余",
+    "anchor": "l1-3-kernel",
+    "gist": "- **禁止**在 Triton kernel 内对 `tl.arange` 产生的向量做 `//` 或 `%` 运算 - Ascend NPU 上 int32 向量除法退化为**标量循环**，BLOCK=1024 时每个 block 执行 1024 次标量除法 - 正确方案：用标量索引做除法（如 `block_idx // num_inner_blocks`），或对连续内存块直接拷贝"
+   },
+   {
+    "heading": "L1.4 多核分配必须按输出元素",
+    "anchor": "l1-4",
+    "gist": "（见 §1 G6） - **必须**按输出元素总数分配核数，而非按输入元素 - 每个 program 处理一段连续的输出元素"
+   },
+   {
+    "heading": "L1.5 输入必须 contiguous",
+    "anchor": "l1-5-contiguous",
+    "gist": "（见 §1 G7）"
+   },
+   {
+    "heading": "L2.0 子类型判定",
+    "anchor": "l2-0",
+    "gist": "根据任务描述判断： - 若语义是 `Tensor.repeat(repeats)` → 走 **L2.1 torch.repeat 推荐架构**（outer×inner 连续块） - 若语义是 `repeat_interleave(input, repeats, dim)` → 走 **L2.4 repeat_interleave 架构**"
+   },
+   {
+    "heading": "L2.1 torch.repeat 推荐架构：outer×inner 连续块路径（优先）",
+    "anchor": "l2-1-torch-repeat-outer-inner",
+    "gist": "这是经过验证的**最优架构**（`repeat_v2_20260526`，0.88x）。核心思想：把 repeat 问题转换为\"按 outer_idx 加载一段连续 inner_size 数据，然后连续写 r 次\"。 **Host 侧流程**： **Kernel 侧（两种 grid 模式）** **模式 A：Small Grid（2D grid）** **模式 B：Large Grid（1D grid + 标量循环分配）** **为什么这个架构快？** 1. **输入输出都连续** - 输入：每个 program"
+   },
+   {
+    "heading": "L2.2 torch.repeat 备选架构：lastdim + slice 路径",
+    "anchor": "l2-2-torch-repeat-lastdim-slice",
+    "gist": "当实现环境受限，或外层循环已固定为高维到低维时，可作为备选。但**不是首选**，性能通常不如 L2.1。 **Lastdim 路径（零除法）** **Slice 路径（标量除法）** ⚠️ **注意**：slice 路径的缺点是同一个输入 slice 的多个副本在输出内存中**不连续**（间隔 `DIM_SIZE * POST_SIZE`），会导致跨步写。只有在 `post_size` 很小或 `repeats=1` 时才能接受。"
+   },
+   {
+    "heading": "L2.3 repeat_interleave 架构",
+    "anchor": "l2-3-repeat-interleave",
+    "gist": "`repeat_interleave(input, repeats, dim)` 只沿单一维度重复，可直接用一个 kernel 处理。"
+   }
+  ],
+  "key_facts": [
+   "`torch.repeat`: 几何平均加速比 **0.88x**，49/49 cases 全过（`repeat_v2_20260526`）",
+   "`repeat_interleave`: 几何平均加速比 **1.50x**，75 cases 全过",
+   "**禁止**用单一 1D kernel 处理多维 `torch.repeat`（如 `Tensor.repeat([2,3,4])`）",
+   "单 kernel 展平会导致坐标解码 overhead 极大，且无法利用多维并行",
+   "**必须**按维度逐层串行处理，每层一个 kernel",
+   "**注意**：`repeat_interleave(input, repeats, dim)` 只沿单一维度重复，不在此限制范围内",
+   "**必须**将 repeat 次数声明为 `tl.constexpr`",
+   "**禁止**在 Triton kernel 内对 `tl.arange` 产生的向量做 `//` 或 `%` 运算"
+  ],
+  "implementation": {
+   "snippet": "```python\ndef forward(self, x, repeats):\n    x = x.contiguous()\n    shape = list(x.shape)\n    ndim = len(shape)\n\n# 将 repeats 扩展到与 ndim 相同长度（前面补 1）\n    repeats = [1] * (ndim - len(repeats)) + list(repeats)\n    out = x\n\n# 从最低维到最高维逐维度处理\n    for dim_idx in range(ndim - 1, -1, -1):\n        r = repeats[dim_idx]\n        if r <= 1:\n            continue\n\n        outer_size = math.prod(shape[:dim_idx])\n        inner_size = out.numel() // outer_size\n\n# 选择 BLOCK：按 inner_size 向上取 2 的幂，目标使 num_inner_blocks 尽量小\n        BLOCK = _get_block_size(inner_size)\n        num_inner_blocks = (inner_size + BLOCK - 1) // BLOCK\n        total_blocks = outer_size * num_inner_blocks\n\n# 构造输出 tensor\n        out_shape = list(out.shape)\n        out_shape[dim_idx] *= r\n        output = torch.empty(out_shape, dtype=out.dtype, device=out.device)\n\n# Grid 分发\n        if total_blocks <= VEC_CORE_NUM:\n            grid = (outer_size, num_inner_blocks)   # 2D grid\n        else:\n            grid_cores = total_blocks if total_blocks < VEC_CORE_NUM else VEC_CORE_NUM\n            grid = (grid_cores,)                     # 1D grid，按 core 负载均衡\n\n        launch_kernel(out, output, outer_size, inner_size, num_inner_blocks,\n                      r=r, BLOCK=BLOCK, num_cores=grid_cores)\n\n        out = output\n        shape[dim_idx] *= r\n\n    return out\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/tensor_transform__repeat.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

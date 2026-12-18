@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-operator-optimization-matmul-transpose",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-operator-optimization-matmul-transpose|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "data_movement-layout_transform",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-matmul-transpose",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Ascend Matmul Transpose 优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "本文档覆盖 Ascend NPU 上 Triton 矩阵乘法转置类算子（MatmulBothTrans / MatmulTransA / MatmulTransB / BMM / Linear）的系统性性能优化方法。"
+  },
+  "technique": "Ascend Matmul Transpose 优化",
+  "what": "本文档覆盖 Ascend NPU 上 Triton 矩阵乘法转置类算子（MatmulBothTrans / MatmulTransA / MatmulTransB / BMM / Linear）的系统性性能优化方法。 — - **适用条件**：算子类型为 MatmulBothTrans/MatmulTransA/MatmulTransB/BMM/Linear - **命中条件**：代码为矩阵乘法转置类算子，存在离散跨步 tile 或 Host 侧 transpose 开销",
+  "when": "- **适用条件**：算子类型为 MatmulBothTrans/MatmulTransA/MatmulTransB/BMM/Linear - **命中条件**：代码为矩阵乘法转置类算子，存在离散跨步 tile 或 Host 侧 transpose 开销",
+  "caveats": [
+   "**适用条件**：算子类型为 MatmulBothTrans/MatmulTransA/MatmulTransB/BMM/Linear",
+   "**命中条件**：代码为矩阵乘法转置类算子，存在离散跨步 tile 或 Host 侧 transpose 开销",
+   "**必须**保证 `tl.dot` 的两个输入在加载后是连续的行主序 tile。",
+   "**禁止**对转置输入按非连续维切片后直接进入 `tl.dot`（如把 `[K,M]` 视为 `[M,K].T` 却按 `[M,K]` 行主序切片，得到跨步访存）。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nA_t = A.transpose(0, 1).contiguous()\nB_t = B.transpose(0, 1).contiguous()\nlaunch_standard_row_major_matmul_kernel(A_t, B_t, C)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/matmul_transpose.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

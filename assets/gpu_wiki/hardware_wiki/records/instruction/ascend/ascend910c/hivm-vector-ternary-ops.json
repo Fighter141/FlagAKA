@@ -1,0 +1,45 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-ternary-ops",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.vsel",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "dst[i] = condition[i] ? src0[i] : src1[i]",
+   "%r = hivm.hir.vsel ins(%cond, %x, %y : tensor<16xi8>, tensor<16xf32>, tensor<16xf32>)\n                   outs(%dst : tensor<16xf32>) -> tensor<16xf32>\n// cond 可为标量 i1\n%r = hivm.hir.vsel ins(%c, %x, %y : i1, tensor<16xf32>, tensor<16xf32>)\n                   outs(%dst : tensor<16xf32>) -> tensor<16xf32>"
+  ],
+  "semantics": "hivm.hir.vsel 条件选择操作语义：cond ? src0 : src1 的逐元选择、cond 可为标量 i1、rank≤1、Extra Buffer 需求与 linalg.select 降级，以及 vcmp→vsel 典型链。",
+  "constraints": [
+   "最大 rank **1**（`StaticMaxRankTrait<1>`）——高维需先行展平或经 OTF 支持。",
+   "支持 OTF 广播（BroadcastableOTF）。",
+   "需要 Extra Buffer（ExtraBufferOpInterface，见 extra_buffer）。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 三元向量运算（hivm.hir.vsel）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_ternary_ops"
+   }
+  ]
+ }
+}

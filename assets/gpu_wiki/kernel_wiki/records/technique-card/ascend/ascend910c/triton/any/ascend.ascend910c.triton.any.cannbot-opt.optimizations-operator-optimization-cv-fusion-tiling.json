@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-operator-optimization-cv-fusion-tiling",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-operator-optimization-cv-fusion-tiling|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-cv-fusion-tiling",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Ascend CV 融合算子生成方法论 — Tiling 篇",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Tiling 是在 On-Chip 容量、DMA 吞吐、循环次数 之间找最优切分。"
+  },
+  "technique": "Ascend CV 融合算子生成方法论 — Tiling 篇",
+  "what": "Tiling 是在 On-Chip 容量、DMA 吞吐、循环次数 之间找最优切分。 — 基于 Sparse Flash Attention (SFA) 等 CV 融合算子优化实践总结 适用范围：所有需要选择 block/tile 大小的 Triton-Ascend 算子 ---",
+  "when": "- **不触发**：不满足 本卡「触发条件」所列特征 时本优化点不适用，强行套用通常无收益甚至劣化。 - **不触发**：该改写与算子已有的其他优化手段冲突时（如已由 autotune 覆盖同一参数空间），不重复施加。 - **失效**：结构性改动（切分策略变更、kernel 分裂、模板切换）之后，本卡基于旧结构得出的收益结论失效，需重新判定。",
+  "caveats": [
+   "Cube 每次计算的矩阵块大小",
+   "Vector 每次后处理/Copy/Accum 的数据量",
+   "每个 CV 通道单次搬运的 shape",
+   "搬运长度尽量是 16 或 32 的倍数"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nub_buf  = dtype_size * (BLOCK_M / 2) * BLOCK_N      # ROW_SPLIT 后行数减半\nl1_a    = dtype_size * BLOCK_K * BLOCK_N\nl1_b    = dtype_size * BLOCK_M * BLOCK_K\nl1_c    = dtype_size * BLOCK_M * BLOCK_N\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/cv_fusion_tiling.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

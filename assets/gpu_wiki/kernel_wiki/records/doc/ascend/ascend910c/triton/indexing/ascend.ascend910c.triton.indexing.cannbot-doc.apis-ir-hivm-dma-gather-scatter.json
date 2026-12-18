@@ -1,0 +1,144 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.apis-ir-hivm-dma-gather-scatter",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|apis-ir-hivm-dma-gather-scatter|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-dma-gather-scatter",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 稀疏访存（hivm.hir.gather_load / hivm.hir.scatter_store）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 稀疏访存（hivm.hir.gather_load / hivm.hir.scatter_store）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.gather_load 与 hivm.hir.scatter_store 操作语义：按索引张量对 GM 做非连续收集/散列写，支持 mask、burst_len、boundaryCheck、cache 与 evict 属性。"
+  },
+  "title": "HIVM 稀疏访存（hivm.hir.gather_load / hivm.hir.scatter_store）",
+  "summary": "hivm.hir.gather_load 与 hivm.hir.scatter_store 操作语义：按索引张量对 GM 做非连续收集/散列写，支持 mask、burst_len、boundaryCheck、cache 与 evict 属性。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "按索引张量对全局内存做**非连续**的按位置收集/散列写，适用于稀疏数据、嵌入查找等场景。与 hir.load/hir.store 的连续访问不同，这两个 op 以显式索引张量定位元素，并支持 mask 条件化。对应 Triton 带 index 的 `tl.load` / `tl.store`。注意二者定义于 HIVMOps.td（Custom/基础族），无固定 Pipeline。"
+   },
+   {
+    "heading": "hir.gather_load — 稀疏加载",
+    "anchor": "hir-gather-load",
+    "gist": "| 参数 | 类型 | 必选 | 说明 | | `base` | AnyMemRef | 是 | 源缓冲区基地址，GM | | `indices` | tensor<I32/I64> | 是 | 偏移索引张量 | | `burst_len` | I32/I64 | 是 | 每次访问的突发传输长度，越大带宽利用率越高但缓冲需求越大 | | `mask` | tensor<I1> | 否 | 掩码，控制哪些位置加载 | | `other` | 整/浮点 | 否 | 掩码位置的回退值，类型与结果元素一致 | 属性：`bo"
+   },
+   {
+    "heading": "hir.scatter_store — 稀疏存储",
+    "anchor": "hir-scatter-store",
+    "gist": "| 参数 | 类型 | 必选 | 说明 | | `base` | AnyMemRef | 是 | 目标缓冲区基地址，GM | | `indices` | tensor<I32/I64> | 是 | 偏移索引张量 | | `data` | AnyRankedTensor | 是 | 源数据（UB 中） | | `burst_len` | I32/I64 | 是 | 突发传输长度 | | `mask` | tensor<I1> | 否 | 掩码，控制哪些位置写出 | 属性：`boundaryCheck` / `cach"
+   },
+   {
+    "heading": "验证约束",
+    "anchor": "item",
+    "gist": "- `indices` 必须 I32/I64 张量；`mask` 必须 I1 张量；`other` 类型与输出元素一致。 - `SameVariadicOperandSize`：可变操作数大小一致。"
+   },
+   {
+    "heading": "与 load/store、indirect 系列对比",
+    "anchor": "load-store-indirect",
+    "gist": "| 特性 | hir.load / hir.store | gather_load / scatter_store | indirect_load / indirect_store | | 访问模式 | 连续 | 按索引非连续 | 按索引非连续 | | 掩码 | 经 Padding | mask 张量 | mask 张量 | | Pipeline | MTE2/MTE3 | 无固定 | PIPE_V（SIMT 模板） | | 缓存/边界属性 | eviction_"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMOps.td#L389-L426](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMOps.td#L389-L426) - [HIVMAttrs.td#L920-L928](h"
+   }
+  ],
+  "key_facts": [
+   "`indices` 必须 I32/I64 张量；`mask` 必须 I1 张量；`other` 类型与输出元素一致。",
+   "`SameVariadicOperandSize`：可变操作数大小一致。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%result = hivm.hir.gather_load ins(%base : memref<?xf32>, %indices : tensor<16xi32>,\n                                   %burst_len : i32, %mask : tensor<16xi1>, %other : f32)\n                               -> tensor<16xf32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_gather_scatter.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-transformer-inference-moegat",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-transformer-inference-moegat|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "moegatingtopksoftmax"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-normalization",
+   "compute-ordering",
+   "guides-operator-playbooks-transformer-inference-moegat",
+   "implementation",
+   "mixture_of_experts",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoeGatingTopKSoftmax 算子（sort-topk） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoeGatingTopKSoftmax 算子（sort-topk） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: sorttopk。"
+  },
+  "title": "MoeGatingTopKSoftmax 算子（sort-topk） 实现手册",
+  "summary": "算子类别: sorttopk。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 transformer_inference_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§4 MoeGatingTopKSoftmax 算子（sort-topk）",
+    "anchor": "4-moegatingtopksoftmax-sort-topk",
+    "gist": "**算子类别**: `sort-topk` **典型特征**: softmax over last dim + iterative top-k selection, per-row independent processing **性能基准**: 几何平均加速比 **0.8194x** vs torch（50/50 cases pass，最新验证版本 v10_20260624） **历史最佳版本**: v8_20260624，**0.8967x**（50/50 cases pass）"
+   },
+   {
+    "heading": "L1.1 禁止在 kernel 内使用 PyTorch 计算",
+    "anchor": "l1-1-kernel-pytorch",
+    "gist": "（见 §1 T3） - **必须** 将所有计算（softmax + top-k）放在 `@triton.jit` kernel 内完成。 - **禁止** 在 `forward()` 中使用 `torch.softmax`、`torch.topk` 等 PyTorch 算子。"
+   },
+   {
+    "heading": "L1.2 禁止 bool/int1 GM 缓冲区",
+    "anchor": "l1-2-bool-int1-gm",
+    "gist": "- **禁止** 使用 `torch.bool` 类型作为 GM 临时缓冲区并通过 `tl.load`/`tl.store` 访问。 - **Why:** Triton 将 `tl.int1` GM 存取视为 `int8`，导致 `tl.where` 条件类型不匹配，在 f32 大 shape 上产生精度错误（max_rel_err ~1.0）。 - **How to apply:** `finished` 标志应直接以 `torch.bool` 传入 kernel，`tl.load` 后直接作为 `tl.wher"
+   },
+   {
+    "heading": "L1.3 禁止 GM temp buffer 存储中间 softmax 结果",
+    "anchor": "l1-3-gm-temp-buffer-softmax",
+    "gist": "- **禁止** 将 `softmax_val` 写入 GM temp buffer 再读回用于 top-k。 - **Why:** GM store/load 引入额外内存带宽，且 `tl.where` 修改后的向量经 GM 往返后 `tl.argmax` 不可靠。 - **How to apply:** 保持 `softmax_val` 在寄存器中，top-k 循环内通过 `curr = tl.where(offsets == best_idx, -inf, curr)` 直接更新寄存器向量。"
+   },
+   {
+    "heading": "L1.5 禁止在 kernel 参数中使用运行时变量作为 tl.arange 参数（见 §1 T4）",
+    "anchor": "l1-5-kernel-tl-arange-1-t4",
+    "gist": "- **必须** 将 `num_experts`、`k` 等作为 `tl.constexpr` 传入 kernel。"
+   },
+   {
+    "heading": "L1.6 禁止在 kernel 内使用 Python if/else 判断指针是否为 None",
+    "anchor": "l1-6-kernel-python-if-else-none",
+    "gist": "- **禁止** 在 `@triton.jit` kernel 内使用 `if finished_ptr is not None:` - **Why:** Triton 不支持 Python 的 `is not None` 指针判断，会编译失败或行为不可预期。 - **How to apply:** 在 host 侧 `forward()` 中处理：若 `finished is None`，创建一个全 `False` 的 dummy tensor 传入 kernel，kernel 内直接 `tl.load(fini"
+   },
+   {
+    "heading": "L1.7 禁止在 kernel 内使用 Python break/continue",
+    "anchor": "l1-7-kernel-python-break-continue",
+    "gist": "- **禁止** 在 `@triton.jit` kernel 内使用 `break` 或 `continue`。 - **Why:** Triton 不支持 Python 循环控制流，会报 `unsupported AST node type: Break`。 - **How to apply:** 使用 `tl.where` 条件赋值替代。例如：`if row >= end_row: break` → 改为 `row_valid = row < end_row` + `tl.where(row_valid, ."
+   },
+   {
+    "heading": "L1.8 NUM_EXPERTS 较小时必须单次整行 load，禁止 chunked multi-pass",
+    "anchor": "l1-8-num-experts-load-chunked-multi-pass",
+    "gist": "- **必须** 当 `NUM_EXPERTS` 是编译期常量且 `NUM_EXPERTS <= BLOCK_E`（通常 ≤1024，pow2 时编译期 `tl.arange` 安全）时，用**单次整行 load**：`offsets = tl.arange(0, NUM_EXPERTS)` 一次 load 整行 gating 权重到寄存器，单 pass 完成 max/sum/topk。 - **禁止** 对小 `NUM_EXPERTS` 使用 chunked multi-pass（PASS1 求 max + PA"
+   },
+   {
+    "heading": "L3.1 纯寄存器路径（已验证有效）",
+    "anchor": "l3-1",
+    "gist": "**可替代方向**: 若 k 极大且寄存器压力过高，可考虑分块处理，但需验证 `tl.argmax` 在 GM 往返后的可靠性。"
+   },
+   {
+    "heading": "L3.2 k=1 快速路径（已验证有效）",
+    "anchor": "l3-2-k-1",
+    "gist": "**可替代方向**: 也可统一走循环路径，但 k=1 快速路径减少标量循环开销。"
+   },
+   {
+    "heading": "L3.3 finished 标志直接 bool 传入（已验证有效）",
+    "anchor": "l3-3-finished-bool",
+    "gist": "**可替代方向**: 若编译器对 bool GM 支持不稳定，可尝试 int8，但 int32 会引入额外 cast 开销。"
+   }
+  ],
+  "key_facts": [
+   "**必须** 将所有计算（softmax + top-k）放在 `@triton.jit` kernel 内完成。",
+   "**禁止** 在 `forward()` 中使用 `torch.softmax`、`torch.topk` 等 PyTorch 算子。",
+   "**禁止** 使用 `torch.bool` 类型作为 GM 临时缓冲区并通过 `tl.load`/`tl.store` 访问。",
+   "**Why:** Triton 将 `tl.int1` GM 存取视为 `int8`，导致 `tl.where` 条件类型不匹配，在 f32 大 shape 上产生精度错误（max_rel_err ~1.0）。",
+   "**How to apply:** `finished` 标志应直接以 `torch.bool` 传入 kernel，`tl.load` 后直接作为 `tl.where` 条件使用，无需中间 GM 缓冲区。",
+   "**禁止** 将 `softmax_val` 写入 GM temp buffer 再读回用于 top-k。",
+   "**Why:** GM store/load 引入额外内存带宽，且 `tl.where` 修改后的向量经 GM 往返后 `tl.argmax` 不可靠。",
+   "**How to apply:** 保持 `softmax_val` 在寄存器中，top-k 循环内通过 `curr = tl.where(offsets == best_idx, -inf, curr)` 直接更新寄存器向量。"
+  ],
+  "implementation": {
+   "snippet": "```python\nforward(x, finished, k):\n  1. x_flat = x.view(-1, num_experts).contiguous()        # G7\n  2. finished_flat = finished.view(-1) if finished else zeros(batch_size, bool)  # L1.6\n  3. grid_size = min(batch_size, VEC_CORE_NUM)            # T1\n  4. kernel[grid_size](..., num_cores=grid_size, k=k)      # num_cores == grid_size（L1.4）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/transformer_inference__moegatingtopksoftmax.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

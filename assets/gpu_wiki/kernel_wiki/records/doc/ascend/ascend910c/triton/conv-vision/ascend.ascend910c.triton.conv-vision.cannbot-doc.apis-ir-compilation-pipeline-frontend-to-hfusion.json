@@ -1,0 +1,173 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.conv-vision.cannbot-doc.apis-ir-compilation-pipeline-frontend-to-hfusion",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|conv-vision|apis-ir-compilation-pipeline-frontend-to-hfusion|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "conv-vision",
+   "operators": [
+    "conv2d"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "conv-vision"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-frontend-to-hfusion",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton conv-vision reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 前端 → HFusion 转换（六个 Conversion Pass 与执行顺序）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 前端 → HFusion 转换（六个 Conversion Pass 与执行顺序）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "arith/math/linalg/gpu/tensor/torch 六个前端方言到 HFusion 的转换 Pass（convert-*-to-hfusion）的 CLI 参数、转换语义与推荐执行顺序，附 ConvertTorchToSymbol 与辅助转换。"
+  },
+  "title": "前端 → HFusion 转换（六个 Conversion Pass 与执行顺序）",
+  "summary": "arith/math/linalg/gpu/tensor/torch 六个前端方言到 HFusion 的转换 Pass（convert-*-to-hfusion）的 CLI 参数、转换语义与推荐执行顺序，附 ConvertTorchToSymbol 与辅助转换。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "前端→HFusion 转换把各前端方言操作统一映射为 HFusion 方言操作，为后续算子融合与调度做准备。HFusion 方言本身的操作分类见 overview，转换完成后的变换阶段见 hfusion_transforms card。"
+   },
+   {
+    "heading": "ConvertArithToHFusion（`convert-arith-to-hfusion`）",
+    "anchor": "convertarithtohfusion-convert-arith-to-h",
+    "gist": "- 构造函数 `mlir::createArithToHFusionConversionPass()`；依赖 arith、linalg、hfusion。 - 语义：`arith.addf/addi/mulf/muli` 等逐元素算术 → hfusion 命名算子或 `linalg.generic`。"
+   },
+   {
+    "heading": "ConvertMathToHFusion（`convert-math-to-hfusion`）",
+    "anchor": "convertmathtohfusion-convert-math-to-hfu",
+    "gist": "- 构造函数 `mlir::createMathToHFusionConversionPass()`；依赖 linalg、hfusion。 - 语义：`math.exp/log/sqrt/sin/cos` 等数学函数 → hfusion 命名算子。"
+   },
+   {
+    "heading": "ConvertLinalgToHFusion（`convert-linalg-to-hfusion`）",
+    "anchor": "convertlinalgtohfusion-convert-linalg-to",
+    "gist": "最核心的前端转换 Pass。依赖 arith、linalg、hfusion、bufferization（部分 linalg 操作转换前需缓冲化）。 | 源操作 | 目标 | | `linalg.matmul` / `linalg.batch_matmul` | hfusion 矩阵乘 / 批量矩阵乘命名算子（见 matmul_ops） | | `linalg.generic`（逐元素） | hfusion 逐元素命名算子（见 [elementwise_ops]"
+   },
+   {
+    "heading": "ConvertGPUToHFusion（`convert-gpu-to-hfusion`）",
+    "anchor": "convertgputohfusion-convert-gpu-to-hfusi",
+    "gist": "- 依赖 gpu、hfusion。 - 语义：`gpu.launch_func` → HFusion kernel 启动逻辑；GPU 并程相关操作 → HFusion 调度操作。"
+   },
+   {
+    "heading": "ConvertTensorToHFusion（`convert-tensor-to-hfusion`）",
+    "anchor": "converttensortohfusion-convert-tensor-to",
+    "gist": "- 依赖 tensor、hfusion、linalg。 - 语义：`tensor.extract_slice/insert_slice` → HFusion 切片/切片写入；`tensor.empty` → HFusion 空张量；`tensor.expand_shape/collapse_shape` → HFusion 形状变换。"
+   },
+   {
+    "heading": "ConvertTorchToHFusion（`convert-torch-to-hfusion`）",
+    "anchor": "converttorchtohfusion-convert-torch-to-h",
+    "gist": "- 依赖 linalg、math、func、tensor、arith、hfusion；条件编译宏 `BISHENGIR_ENABLE_TORCH_CONVERSIONS`。 - 选项 `ensure-no-implicit-broadcast`（bool，默认 false）：确保无隐式广播语义。 - 语义：ATen 算子 → linalg 或 hfusion 命名算子，支持动态形状和符号维度。"
+   },
+   {
+    "heading": "ConvertTorchToSymbol（`convert-torch-to-symbol`）",
+    "anchor": "converttorchtosymbol-convert-torch-to-sy",
+    "gist": "Torch 前端配套 Pass：`torch.symbolic_int` → `symbol.symbolic_int`。依赖 func、tensor、symbol、arith，同样受 `BISHENGIR_ENABLE_TORCH_CONVERSIONS` 控制。Symbol 方言见 symbol_dialect。"
+   },
+   {
+    "heading": "辅助转换 Pass",
+    "anchor": "pass",
+    "gist": "| Pass | CLI 参数 | 说明 | | ConvertArithToAffine | `convert-arith-to-affine` | arith → affine | | ConvertTensorToHIVM | `convert-tensor-to-hivm` | tensor 直接 → HIVM，跳过 HFusion 层（见 hfusion_to_hivm card） |"
+   },
+   {
+    "heading": "推荐执行顺序",
+    "anchor": "item",
+    "gist": "1. `ConvertTorchToSymbol`（Torch 前端时） 2. `ConvertTorchToHFusion`（Torch 前端时） 3. `ConvertLinalgToHFusion` 4. `ConvertArithToHFusion` 5. `ConvertMathToHFusion` 6. `ConvertTensorToHFusion` 7. `ConvertGPUToHFusion` 全部完成后进入 HFusion 变换阶段（融合、调度、向量化），随后由 `ConvertHFusion"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Conversion/Passes.td)"
+   }
+  ],
+  "key_facts": [
+   "构造函数 `mlir::createArithToHFusionConversionPass()`；依赖 arith、linalg、hfusion。",
+   "语义：`arith.addf/addi/mulf/muli` 等逐元素算术 → hfusion 命名算子或 `linalg.generic`。",
+   "构造函数 `mlir::createMathToHFusionConversionPass()`；依赖 linalg、hfusion。",
+   "语义：`math.exp/log/sqrt/sin/cos` 等数学函数 → hfusion 命名算子。",
+   "依赖 gpu、hfusion。",
+   "语义：`gpu.launch_func` → HFusion kernel 启动逻辑；GPU 并程相关操作 → HFusion 调度操作。",
+   "依赖 tensor、hfusion、linalg。",
+   "语义：`tensor.extract_slice/insert_slice` → HFusion 切片/切片写入；`tensor.empty` → HFusion 空张量；`tensor.expand_shape/collapse_shape` → HFusion 形状变换。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/frontend_to_hfusion.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-doc.guides-operator-design-loss",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|guides-operator-design-loss|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-normalization",
+   "compute-reduction",
+   "design",
+   "guides-operator-design-loss",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton norm reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Loss 函数算子"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Loss 函数算子",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend Loss 函数（CrossEntropy/Label-Smoothed CE/GRPO/Entropy）的前向-反向融合与 Online Softmax+Loss 融合策略。"
+  },
+  "title": "Loss 函数算子",
+  "summary": "Triton Ascend Loss 函数（CrossEntropy/Label-Smoothed CE/GRPO/Entropy）的前向-反向融合与 Online Softmax+Loss 融合策略。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Loss 函数将 logits 与 labels 对比计算标量损失及梯度。核心优化机会：前向-反向融合（消除激活重存）、Online Softmax+Loss 融合（GEMM 输出不写 HBM）、数值稳定化。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- PyTorch: `F.cross_entropy`/`F.nll_loss`/`nn.CrossEntropyLoss` - 输出为标量（或 per-sample）损失值 - 含对 vocab_size 或 class 维度的归约"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 关键技术 | | CE Loss 前向 | exp_celoss_001 | online log-softmax + NLL | | CE Loss 反向 | exp_celoss_bwd_001 |"
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **前向-反向融合**：CE Loss 前向和 grad 在同 kernel 计算，消除激活重存 - **Online Softmax + Loss**：GEMM 输出不写 HBM，直接在线计算 - **log-sum-exp trick**：先减 max 再 exp，防止上溢"
+   }
+  ],
+  "key_facts": [
+   "PyTorch: `F.cross_entropy`/`F.nll_loss`/`nn.CrossEntropyLoss`",
+   "输出为标量（或 per-sample）损失值",
+   "含对 vocab_size 或 class 维度的归约",
+   "**前向-反向融合**：CE Loss 前向和 grad 在同 kernel 计算，消除激活重存",
+   "**Online Softmax + Loss**：GEMM 输出不写 HBM，直接在线计算",
+   "**log-sum-exp trick**：先减 max 再 exp，防止上溢"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/loss.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

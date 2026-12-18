@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-opt.optimizations-patterns-reduction-axis-split-combine",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|optimizations-patterns-reduction-axis-split-combine|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-reduction",
+   "optimization",
+   "optimizations-patterns-reduction-axis-split-combine",
+   "parallelism"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 归约轴拆分与合并",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "当非归约维 grid 无法填满核数时，把归约轴拆分到多个 program，各自产出部分归约状态再由轻量 combine 合并。"
+  },
+  "technique": "归约轴拆分与合并",
+  "what": "当非归约维 grid 无法填满核数时，把归约轴拆分到多个 program，各自产出部分归约状态再由轻量 combine 合并。 — When a reduction kernel's parallelism is capped by its non-reduction grid (the launch cannot fill the cores), split the REDUCTION axis across programs. Each program emits a partial reduction state (accumulator plus auxiliary state such as max/denominator/count",
+  "when": "A reduction kernel (sum, softmax, top-K, dot over K) sizes its grid from the non-reduction dimensions only and cannot fill the device even after tile resizing: for example a per-row reduction over `[4, 1M]` launches 4 programs on a 32-core device, each looping",
+  "caveats": [
+   "The unsplit grid already fills the cores.",
+   "Splitting drops per-program work below the work floor.",
+   "The reduction has no cheap closed-form combine (e.g. order-sensitive recurrence without a compensating state).",
+   "The active contract pins per-slice quantization: splitting changes the quantization points and the merge is only associative, not bit-identical. Land the compensated precision layer first (`hilo-split-matmul`)."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# pass 1: grid = (..., num_splits)\npartial_acc[pid, split] = reduce_over_slice(...)   # fp32\npartial_aux[pid, split] = (running_max, running_sum, ...)\n# pass 2: grid = (...,)\nfinal = combine(partial_state[:, 0], partial_state[:, 1], ...)  # same algebra, applied pairwise\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/reduction_axis_split_combine.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

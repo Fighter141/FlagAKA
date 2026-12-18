@@ -21,9 +21,9 @@ FlagAKA/
 │   └── exporter/                    # 向独立产物仓 flag-aka-kernels 导出验收算子与 PROVENANCE 溯源元数据
 ├── assets/
 │   ├── skills/                      # 离线沉淀的 flaggems-delivery-standard 与 vendor-{ascend,kunlunxin,cambricon,thead}
-│   ├── gpu_wiki/                    # 通过 AKA 原生 9 道门禁校验的本地国产卡 hardware_wiki + kernel_wiki (866 条记录)
+│   ├── gpu_wiki/                    # 通过 AKA 原生 6+9 道门禁校验的本地国产卡 GPU-Wiki (hardware_wiki 94 条 + kernel_wiki 1,485 条)
 │   ├── reference_samples/           # 从 FlagGems 四卡后端提取的黄金参考样本
-│   └── extracted_manifests/         # 四卡 1,660 个定制算子与调优参数分布清单
+│   └── extracted_manifests/         # 四卡定制算子清单与 CANNBot/AKG/FlagOS-OP 知识入库清单
 ├── tools/
 │   ├── clone_sources.sh             # 一键拉取 9 个上游开源参考仓至 third_party/
 │   ├── extract_delivery_standards.py
@@ -39,7 +39,7 @@ FlagAKA/
 
 | 国产芯片厂商 (`vendor`) | FlagGems 后端目录 | PyTorch 设备接口 / 派发键 | 物理卡槽隔离环境变量 | 本地沉淀代表产品 |
 | :--- | :--- | :--- | :--- | :--- |
-| **华为昇腾 (`ascend`)** | `_ascend` | `torch.npu` (`PrivateUse1` + `AutogradPrivateUse1`) | `ASCEND_RT_VISIBLE_DEVICES` | Ascend 910B / 910C / 950 |
+| **华为昇腾 (`ascend`)** | `_ascend` | `torch.npu` (`PrivateUse1` + `AutogradPrivateUse1`) | `ASCEND_RT_VISIBLE_DEVICES` | Ascend 910C (`Ascend910_93xx` Atlas A3) / 910B (Atlas A2) / 950PR & 950DT (Atlas A5) / 310P |
 | **昆仑芯 (`kunlunxin`)** | `_kunlunxin` | `torch_xmlir` (`cuda` / `xpu`) | `XPU_VISIBLE_DEVICES` | Kunlunxin P800 |
 | **寒武纪 (`cambricon`)** | `_cambricon` | `torch.mlu` (`PrivateUse1` + `AutogradPrivateUse1`) | `MLU_VISIBLE_DEVICES` | Cambricon MLU590 |
 | **平头哥真武 (`thead`)** | `_thead` | PPU HGCC / SDK (`cuda`) | `CUDA_VISIBLE_DEVICES` + `PPU_SDK=1` | Zhenwu ZW810E / ZW-M890P |
@@ -55,12 +55,14 @@ bash tools/clone_sources.sh
 # 1. 查看四类国产卡运行时与隔离环境变量绑定
 python3 -m flag_aka.cli vendors
 
-# 2. 检索本地国产卡 GPU-Wiki 硬件档案与排障/调优卡片
-python3 -m flag_aka.cli query-wiki --vendor ascend --hardware
-python3 -m flag_aka.cli query-wiki --vendor ascend --query "shmem range" --brief
+# 2. 检索本地国产卡 GPU-Wiki 硬件档案（含 spec-sheet / 跨代 deltas_vs / HiVM 指令）与 CANNBot+AKG 调优/排障卡片
+python3 -m flag_aka.cli query-wiki --vendor ascend910c --hardware
+python3 assets/gpu_wiki/tools/query_hardware.py --product ascend910c --vs ascend950 --human
+python3 assets/gpu_wiki/tools/query_hardware.py --instruction hivm.hir.load --human
+python3 -m flag_aka.cli query-wiki --vendor ascend910c --query "broadcast ub" --brief
 
-# 3. 初始化多分支 FlagGems 厂商后端算子开发 Campaign
-python3 -m flag_aka.cli init-campaign --vendor ascend --op rms_norm --category norm --lineages 2 --campaign-id demo_ascend_rmsnorm
+# 3. 初始化多分支 FlagGems 厂商后端算子开发 Campaign（支持 --arch ascend910c / ascend910b / ascend950）
+python3 -m flag_aka.cli init-campaign --vendor ascend910c --op rms_norm --category norm --lineages 2 --campaign-id demo_ascend910c_rmsnorm
 
 # 4. 对候选分支提交执行 31 项红线审计 + 硬件隔离评测 + 补丁导出
 python3 -m flag_aka.cli audit --campaign-dir campaigns/demo_ascend_rmsnorm --lineage t0000 --commit HEAD
@@ -70,6 +72,7 @@ python3 -m flag_aka.cli distill --campaign-dir campaigns/demo_ascend_rmsnorm
 
 # 6. 运行本地单元测试与 GPU-Wiki 完整性门禁
 python3 -m unittest discover -s tests -v
+python3 assets/gpu_wiki/tools/check_hardware_wiki.py
 python3 assets/gpu_wiki/tools/check_kernel_wiki.py --full
 ```
 

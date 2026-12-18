@@ -1,0 +1,144 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.guides-operator-design-elementwise",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-operator-design-elementwise|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-elementwise-activation",
+   "design",
+   "guides-operator-design-elementwise",
+   "programming_model-execution_unit-scalar",
+   "programming_model-execution_unit-vector",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Elementwise 算子优化"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Elementwise 算子优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend 逐元素算子与激活函数的向量化策略、BLOCK_SIZE 选择与融合优化。"
+  },
+  "title": "Elementwise 算子优化",
+  "summary": "Triton Ascend 逐元素算子与激活函数的向量化策略、BLOCK_SIZE 选择与融合优化。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "逐元素算子的输出与输入形状相同，元素间无依赖。天然适合向量化并行，是收益最高的一类场景。优化重点：最大化内存带宽利用率、算子融合消除中间张量读写、ILP 提升计算吞吐。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- PyTorch 逐元素原语：`torch.exp`/`torch.relu`/`F.gelu`/`F.silu`/`*`/`+` 等，无 `dim=` 归约参数 - 输入输出形状相同（含广播） - 无跨元素数据依赖"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 提升 | 核心技术 | | 大张量向量化 | exp_elem_vec_001 | 30% | BLOCK_SIZE=1024/2048 | | 非连续内存 | exp_elem_vec_002 | 1"
+   },
+   {
+    "heading": "激活函数专项",
+    "anchor": "item",
+    "gist": "| 激活 | 经验 ID | 提升 | 核心技术 | | SiLU | exp_silu_fwd_001 | 25% | 前向向量化 | | GELU | exp_gelu_fwd_001 | 25% | 前"
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **BLOCK_SIZE 选择**：2 的幂次，autotune {256,512,1024,2048,4096}，大张量优先 1024/2048 - **向量化**：BLOCK_SIZE 与硬件向量宽度对齐 - **For-loop tiling**：单次 load+compute+store 拆为多个小 tile 循环，提升 ILP"
+   }
+  ],
+  "key_facts": [
+   "PyTorch 逐元素原语：`torch.exp`/`torch.relu`/`F.gelu`/`F.silu`/`*`/`+` 等，无 `dim=` 归约参数",
+   "输入输出形状相同（含广播）",
+   "**BLOCK_SIZE 选择**：2 的幂次，autotune {256,512,1024,2048,4096}，大张量优先 1024/2048",
+   "**向量化**：BLOCK_SIZE 与硬件向量宽度对齐",
+   "**For-loop tiling**：单次 load+compute+store 拆为多个小 tile 循环，提升 ILP"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/elementwise.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

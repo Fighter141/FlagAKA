@@ -1,0 +1,49 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.arch-feature.ascend-physical-core-bound-grid",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "feature": "ascend-physical-core-bound-grid",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950",
+    "ascend950dt"
+   ]
+  }
+ },
+ "facts": {
+  "what": "Ascend NPU launch grids map blocks onto physical AICore/AIV groups via software time-slicing (up to 65535 blocks per launch) rather than hardware warp schedulers handling millions of tiny logical CUDA CTAs.",
+  "why_it_matters": "Launching tens of thousands of fine-grained logical blocks incurs high task-scheduling overhead; production kernels bind grid size to physical core count (40-48 AICores / 80-96 AIVs on 910C) or coarse tile counts.",
+  "parameters": {
+   "max_grid_blocks": 65535,
+   "a2_aiv_count": "40-48",
+   "a3_aiv_count": "80-96",
+   "a5_aiv_count": "56-72"
+  },
+  "related_instructions": [
+   "hivm.hir.sync_block_set",
+   "hivm.hir.sync_block_wait"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "ascend-physical-core-bound-grid",
+    "kind": "third-party-analysis",
+    "ref": "cannbot-knowledge/common/platforms/concepts/ascend_910b"
+   }
+  ]
+ }
+}

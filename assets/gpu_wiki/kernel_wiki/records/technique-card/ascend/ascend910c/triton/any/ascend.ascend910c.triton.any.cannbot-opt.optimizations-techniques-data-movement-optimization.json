@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-techniques-data-movement-optimization",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-techniques-data-movement-optimization|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement",
+   "data_movement-memory_access",
+   "implementation-pipeline",
+   "optimization",
+   "optimizations-techniques-data-movement-optimization"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 数据搬运与内存访问模式优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "NPU 数据通路（GM/L1/UB/L0C 与 MTE1/2/3/FIX 流水线）特征、存算并行与 MultiBuffer 双缓冲、for 循环 Tiling，以及 取余转 mask、load 重排、指针 += 消除、入参 constexpr 化四个访存优化模式。"
+  },
+  "technique": "数据搬运与内存访问模式优化",
+  "what": "NPU 数据通路（GM/L1/UB/L0C 与 MTE1/2/3/FIX 流水线）特征、存算并行与 MultiBuffer 双缓冲、for 循环 Tiling，以及 取余转 mask、load 重排、指针 += 消除、入参 constexpr 化四个访存优化模式。 — | 流水线 | 方向 | 说明 | | MTE2 | GM → UB | Vector 搬入，与 MTE3 共享 GM 带宽（同时搬运各约一半） | | MTE3 | UB → GM | Vector 写出 | | MTE1 | GM → L1 | Cube 搬入，独立带宽 | | FIX (fixpipe) | L0C → UB（910_95）/ L0C → GM/L1（A2/A3） | Cube 结果传递 | 理论搬运耗时 = 数据量 / 带宽。例：fp16 4096×4096（32MB）约 17.8us。",
+  "when": "| 流水线 | 方向 | 说明 | | MTE2 | GM → UB | Vector 搬入，与 MTE3 共享 GM 带宽（同时搬运各约一半） | | MTE3 | UB → GM | Vector 写出 | | MTE1 | GM → L1 | Cube 搬入，独立带宽 | | FIX (fixpipe) | L0C → UB（910_95）/ L0C → GM/L1（A2/A3） | Cube 结果传递 | 理论搬运耗时 = 数据量 / 带宽。例：fp16 4096×4096（32MB）约 17.8us。",
+  "caveats": [
+   "**先搬后选**：离散场景先整体搬到 UB 再 `tl.gather`，优于多次小批量 L2 搬运：",
+   "**care_padding=False**：对 padding 数据无依赖时减少同步开销",
+   "**L1 缓存**：矩阵乘 K 维循环中 A/B 分块可缓存 L1，减少重复搬运",
+   "**对齐**：32B/512B 对齐是高效搬运前提"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nfrom triton.language.extra.cann import extension as al\n\nfor xoffset_sub in range(0, XBLOCK, XBLOCK_SUB):\n    xindex = xoffset + xoffset_sub + tl.arange(0, XBLOCK_SUB)\n    tmp0 = tl.load(in_ptr0 + xindex, xmask)\n    al.multibuffer(tmp0, 2)     # size 当前仅支持 2\n    tl.store(out_ptr0 + xindex, tmp0, xmask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/data_movement_optimization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

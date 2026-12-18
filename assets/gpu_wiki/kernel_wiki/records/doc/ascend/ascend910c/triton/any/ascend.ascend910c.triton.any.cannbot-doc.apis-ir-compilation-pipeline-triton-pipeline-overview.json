@@ -1,0 +1,163 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-triton-pipeline-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-triton-pipeline-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-triton-pipeline-overview",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 编译流水线阶段划分（SIMD / SIMT / 混合三路径）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 编译流水线阶段划分（SIMD / SIMT / 混合三路径）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "面向分析者的流水线阶段划分：SIMD/SIMT/混合三条编译路径的适用场景与对比、各阶段输入/输出格式、add_stages 阶段注册、缓存键构成与调试 dump 文件清单。"
+  },
+  "title": "Triton-Ascend 编译流水线阶段划分（SIMD / SIMT / 混合三路径）",
+  "summary": "面向分析者的流水线阶段划分：SIMD/SIMT/混合三条编译路径的适用场景与对比、各阶段输入/输出格式、add_stages 阶段注册、缓存键构成与调试 dump 文件清单。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "本卡面向分析者：讲阶段划分、路径选择与 I/O 格式。新手向的流程主线与缓存/调试入门见 triton_compile_flow card；BiShengIR 侧（HFusion/HIVM 内部 Pass）总览见 overview card。 路径选择由 `compile_mode` 控制：`\"simd\"`（默认，经 Linalg）、`\"simt_only\"`（TTIR 直编）、`\"unstructured_in_simt\"`（混合）。"
+   },
+   {
+    "heading": "路径 A：SIMD（默认）",
+    "anchor": "a-simd",
+    "gist": "`TTIR → Ascend Passes → Linalg IR → HFusion IR → HIVM IR → LLVM IR → 设备二进制` | 维度 | 说明 | | 执行模型 | SIMD，Cube/Vector 核心分工 | | 适用场景 | 大部分 kernel，尤其向量计算密集 | | mix_mode | `aiv`（Vector）或 `aic`（Cube） | | 关键优化 | CV 流水线、算子融合、内存复用 | | 编译选项 | `compile_mode=\"simd\"`（默认） |"
+   },
+   {
+    "heading": "路径 B：SIMT",
+    "anchor": "b-simt",
+    "gist": "`TTIR → TTGIR → LLVM IR → 设备二进制` | 维度 | 说明 | | 执行模型 | SIMT 线程模型 | | 适用场景 | 控制流密集、动态索引、离散访存 | | 关键优化 | 布局传播、线程局部性、内存合并 | | 编译选项 | `compile_mode=\"simt_only\"`（置 `force_simt_only=True`） | SIMT 路径内部走 Triton 原生 TTIR→TTGIR→LLVM 链，详见 [triton_ir_compilation card](triton_"
+   },
+   {
+    "heading": "路径 C：混合（`unstructured_in_simt`）",
+    "anchor": "c-unstructured-in-simt",
+    "gist": "SIMD 部分走 HFusion/HIVM；SIMT 部分经 `AutoScope` 识别区域 → `InsertMemSemanticForSimtVF` 插内存语义 → `OutlineScope` 外联 → `SplitSimtModule` 分离 → `HIVMToTritonGPU` 进入 TritonGPU 路径，两路在 LLVM IR 层汇合。"
+   },
+   {
+    "heading": "各阶段输入/输出格式",
+    "anchor": "item",
+    "gist": "| 阶段 | 输入 | 输出 | 格式说明 | | AST → TTIR | Python AST | TTIR Module | MLIR Module（`tt.func`/`tt.load` 等） | | TTIR 优化 | TTIR Module | 优化后 TTIR Module | 同上 | | Ascend Passes | TTIR Module | **Linalg IR 字符串** | 含 linalg/memref/arith/scf 的 MLIR 文本 | | Linalg → Binary"
+   },
+   {
+    "heading": "阶段注册（add_stages）",
+    "anchor": "add-stages",
+    "gist": "| 后端 | 阶段序列 | | NPU SIMD | `ttir`(make_ttir) → `ttadapter`(ttir_to_linalg) → `npubin`(linalg_to_bin_*) | | NPU SIMT | `ttir` → `npubin`(ttir_to_npubin) | | CPU | `ttir` → `ttadapter` → `llir` → `cpuasm` | 编译主流程 `compile()`：选后端 → 解析 NPUOptions → 缓存查找 → 加载 Diale"
+   },
+   {
+    "heading": "缓存键与缓存控制",
+    "anchor": "item",
+    "gist": "| 因素 | 说明 | | `triton_key()` | Triton 版本 + 编译器/后端/语言模块 SHA256 | | `src.hash()` | 源码哈希 | | `backend.hash()` | 后端目标（如 NPU 架构） | | `backend_options.hash()` | NPUOptions 全字段哈希 | | `env_vars` | 缓存失效环境变量 | | 环境变量 | 默认 | 说明 | | `TRITON_ALWAYS_COMPILE` | 0 | 1 = 强制重编译"
+   },
+   {
+    "heading": "调试 dump 文件",
+    "anchor": "dump",
+    "gist": "`opt.debug=True` 时按阶段落盘到缓存目录： | 文件 | 阶段 | | `kernel.ttir.mlir` | TTIR 优化后 | | `kernel.ttadapter.mlir` | Ascend Passes 后（Linalg IR） | | `kernel.llir.mlir` / `kernel.ll` / `kernel_linked.ll` | LLVM-MLIR / LLVM IR / 链接 libdevice 后（CPU 路径） | | `kernel.s` | CPU 汇编"
+   },
+   {
+    "heading": "平台差异要点",
+    "anchor": "item",
+    "gist": "- 910B/910_95 用 `linalg_to_bin_enable_npu_compile_910_95()`，A2/A3 用 `linalg_to_bin_enable_npu_compile_A2_A3()`。 - 910_95 特有选项：`enable_hivm_auto_cv_balance`、`sync_solver` 等 CV 流水线项；A2/A3 特有：`enable_ubuf_saving`、`tile_mix_vector_loop` 等。 - `_parse_linalg_metadat"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [compiler.py#L1058](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/backend/compiler.py#L1058) - [compiler.py#L224](https://gitcode.com/Ascend/tr"
+   }
+  ],
+  "key_facts": [
+   "910B/910_95 用 `linalg_to_bin_enable_npu_compile_910_95()`，A2/A3 用 `linalg_to_bin_enable_npu_compile_A2_A3()`。",
+   "910_95 特有选项：`enable_hivm_auto_cv_balance`、`sync_solver` 等 CV 流水线项；A2/A3 特有：`enable_ubuf_saving`、`tile_mix_vector_loop` 等。",
+   "`_parse_linalg_metadata()` 从 Linalg IR 提取 `mix_mode`、`kernel_name`、`tensor_kinds`；BiSheng Compiler 输出 `required_ub_bits` 供 Inductor autotune。"
+  ],
+  "implementation": {
+   "snippet": "```python\ndef add_stages(self, stages, options):\n    if self.target.backend == \"npu\":\n        stages[\"ttir\"] = lambda src, metadata: make_ttir(src, metadata, options)\n        if options.force_simt_only:\n            stages[\"npubin\"] = lambda src, metadata: ttir_to_npubin(src, metadata, options)\n            return\n        stages[\"ttadapter\"] = lambda src, metadata: ttir_to_linalg(src, metadata, options, named_ops=True)\n        if options.compile_on_910_95:\n            stages[\"npubin\"] = lambda src, metadata: linalg_to_bin_enable_npu_compile_910_95(...)\n        else:\n            stages[\"npubin\"] = lambda src, metadata: linalg_to_bin_enable_npu_compile_A2_A3(...)\n    else:  # CPU 后端\n        stages[\"ttir\"]     = ...  # make_ttir\n        stages[\"ttadapter\"] = ... # ttir_to_linalg\n        stages[\"llir\"]     = ...  # linalg_to_llir\n        stages[\"cpuasm\"]   = ...  # llir_to_cpuasm\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/triton_pipeline_overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

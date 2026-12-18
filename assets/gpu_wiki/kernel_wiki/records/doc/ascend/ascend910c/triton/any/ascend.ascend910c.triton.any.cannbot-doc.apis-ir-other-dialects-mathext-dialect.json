@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-other-dialects-mathext-dialect",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-other-dialects-mathext-dialect|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-other-dialects-mathext-dialect",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-scalar",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MathExt 方言（math_ext.ilogb / ldep / divfhp）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MathExt 方言（math_ext.ilogb / ldep / divfhp）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MathExt 方言扩展标准 Math 方言，提供 NPU 特有的数学操作：math_ext.ilogb（取浮点指数部分）、math_ext.ldep（ldexp 语义）、math_ext.divfhp（恢复最后 ULP 精度的高精度除法），均支持 fastmath 标志与常量折叠。"
+  },
+  "title": "MathExt 方言（math_ext.ilogb / ldep / divfhp）",
+  "summary": "MathExt 方言扩展标准 Math 方言，提供 NPU 特有的数学操作：math_ext.ilogb（取浮点指数部分）、math_ext.ldep（ldexp 语义）、math_ext.divfhp（恢复最后 ULP 精度的高精度除法），均支持 fastmath 标志与常量折叠。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "MathExt 方言（方言名 `mathExt`，C++ 命名空间 `::mlir::mathExt`）扩展 MLIR 标准 Math 方言，提供 NPU 设备特有的数学操作。所有操作继承 `MathExt_Op` 基类，自动带 `Pure`、`VectorUnrollOpInterface`、`ElementwiseMappable` traits，均可向量化展开并参与 elementwise 映射。"
+   },
+   {
+    "heading": "操作基类",
+    "anchor": "item",
+    "gist": "| 基类 | 说明 | | `MathExt_FloatUnaryOp` | 浮点一元操作基类，`SameOperandsAndResultType`，支持 `ArithFastMathInterface`（`fastmath` 属性默认 none） | | `MathExt_FloatBinaryOp` | 浮点二元操作基类，lhs/rhs/result 同类型，同样支持 fastmath |"
+   },
+   {
+    "heading": "math_ext.ilogb",
+    "anchor": "math-ext-ilogb",
+    "gist": "计算浮点数的指数部分：`ilogb(x) = floor(log2(abs(x)))`。继承 `MathExt_FloatUnaryOp`，`hasFolder = 1`（支持常量折叠）。"
+   },
+   {
+    "heading": "math_ext.ldep",
+    "anchor": "math-ext-ldep",
+    "gist": "计算 `ldep(x) = x * (ilogb(x) + 1)^(-1)`，对应 ldexp 语义（TableGen mnemonic 为 `ldep`）。继承 `MathExt_FloatBinaryOp`，支持常量折叠。"
+   },
+   {
+    "heading": "math_ext.divfhp",
+    "anchor": "math-ext-divfhp",
+    "gist": "高精度浮点除法，恢复最后 ULP（Unit in the Last Place）的精度。继承 `MathExt_FloatBinaryOp`，支持常量折叠。"
+   },
+   {
+    "heading": "与 HFusion 方言的关系",
+    "anchor": "hfusion",
+    "gist": "HFusion 方言依赖 `mathExt::MathExtDialect`，其枚举函数与 MathExt 操作一一对应（HFusion 总览见 overview）： | MathExt 操作 | HFusion 枚举函数 | 说明 | | `math_ext.ilogb` | `ilogb`（UnaryFn） | 指数部分 | | `math_ext.ldep` | `ldexp`（BinaryFn） | ldexp 函数 | | `math_ext.divfh"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [MathExtOps.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/MathExt/IR/MathExtOps.td) - [MathExtBase.td](https://gitcode.com/"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n%result = math_ext.ilogb %val : f32\n%result = math_ext.ilogb %val fastmath <fast> : f32\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/other_dialects/mathext_dialect.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

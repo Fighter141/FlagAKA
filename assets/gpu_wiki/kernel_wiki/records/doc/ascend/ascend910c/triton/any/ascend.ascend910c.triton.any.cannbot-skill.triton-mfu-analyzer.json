@@ -1,0 +1,176 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-skill.triton-mfu-analyzer",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|triton-mfu-analyzer|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-skill",
+   "triton-mfu-analyzer"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-mfu-analyzer"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-mfu-analyzer",
+  "problem": {
+   "target": "Huawei Ascend 910B / 910C / 950 (triton-ascend)",
+   "statement": "> 在昇腾 NPU 上测量单算子的 MFU（Model FLOPs Utilization，官方 operator_mfu 等价口径）， 并按 kernel 拆解瓶颈，回答\"低是低在哪一段、还有没有得优化\"。 覆盖目录适配、极限 MFU 的 (case,倍率) 二维搜索、flops.py 编写与自检、按 dtype 修正峰值、kernel 级 MFU 拆解。 触发：当用户提到\"测 MFU\"、\"算力利用率\"、\"离硬件极限多远\"、\"峰值算力利用率验收\"、 \"MFU 偏低为什么\"、\"极限 MFU\"、\"放大 shape 测上界\"等场景时使用。"
+  },
+  "title": "CANNBot Skill: triton-mfu-analyzer",
+  "summary": "> 在昇腾 NPU 上测量单算子的 MFU（Model FLOPs Utilization，官方 operator_mfu 等价口径）， 并按 kernel 拆解瓶颈，回答\"低是低在哪一段、还有没有得优化\"。 覆盖目录适配、极限 MFU 的 (case,倍率) 二维搜索、flops.py 编写与自检、按 dtype 修正峰值、kernel 级 MFU 拆解。 触发：当用户提到\"测 MFU\"、\"算力利用率\"、\"离硬件极限多远\"、\"峰值算力利用率验收\"、 \"MFU 偏低为什么\"、\"极限 MFU\"、\"放大 shape 测上界\"等场景时使用。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "在真实 NPU 上测出算子的 MFU，并回答\"低是低在哪一段、还有没有得优化\"。 口径来自昇腾 msprof-analyze 的 `operator_mfu` （`docs-zh-advanced_features-operator_mfu_instruct card`）： 官方那套要走 torch profiler（`with_flops=True` + mstx + Db 导出），由框架按注册公式 自动算 FLOPs。**单算子 benchmark 场景没有这些**，所以本 skill 用 ops-profilin"
+   },
+   {
+    "heading": "六步流程",
+    "anchor": "item",
+    "gist": "只要目标是**极限 MFU / 算力上界**，第 2 步不能跳过： 数据集自带的是正确性用例（常见 `[2,3,7,16]`），在那种 shape 上测出的是 kernel 启动开销， 且数据全在 cache 里，访存墙根本不显形。"
+   },
+   {
+    "heading": "1. 适配目录布局",
+    "anchor": "1",
+    "gist": "三个输入有两种布局，**先判断当前是哪一种**，这是最容易搞错的一步。 判据不要靠文件名，靠内容： **参考实现 = 含 `class Model` 的 .py**，**被测实现 = 含 `class ModelNew` 的 .py**， **用例 = 每行含 `inputs` 列表的 .json/.jsonl**。两种布局用同一套判据都能定位。"
+   },
+   {
+    "heading": "布局 A（默认）：三个文件在同一个 verify 目录",
+    "anchor": "a-verify",
+    "gist": "批跑流程的 verify 目录是最常见的形态： **torch 实现在两处都有**（外层 `<Op>.py` 与 verify 里的 `<Op>_torch.py`），内容相同， 取任一份即可；用例同理。**triton 实现的后缀不固定**：`_triton_ascend_impl`、 `_generated`、`_triton_baseline`/`_triton_optimized` 都出现过。 **同一目录常有多份 `_triton*.py`，都含 `class ModelNew`**（如 `_baseli"
+   },
+   {
+    "heading": "布局 B：参考实现与生成代码分属两个仓",
+    "anchor": "b",
+    "gist": "有的批次把参考实现留在 benchmark 仓、只把生成代码归档到另一个目录： **配对规则**（按编号前缀 `<N>_` 匹配，某次 Level4 全量统计）： - **生成侧后缀不固定**，实测 6 种：`_generated`(53)、`_triton_optimized`(35)、 `_generated_code`(8)、`_triton_ascend_impl`(2)、`_optimized_code`(2)、`_code`(1)。 用 glob `<N>_*.py` 取即可——该批次同一编号只有一份实"
+   },
+   {
+    "heading": "落地布局：源文件名 → 采集脚本要求的文件名",
+    "anchor": "item",
+    "gist": "采集脚本 `msprof_perf_summary.py` 硬编码了三个文件名，`prepare_op_dir.py` 负责搬运改名。 **对应关系按源文件名记**： | 源文件（verify 目录 / benchmark 仓） | 落地为 | 里面必须有 | | `<Op>_torch.py` | `model.py` | `class Model` + `get_input_groups()` | | `<Op>_triton_optimized.py`（多份时取 optimized） | `model_new"
+   },
+   {
+    "heading": "2. 测定极限 MFU 的 (case, 倍率) 点（求极限 MFU 时必做）",
+    "anchor": "2-mfu-case-mfu",
+    "gist": "把原始 case 放大后选出**同时通过五道闸**的配置，写回目录供后续采集直接使用。 **放大哪些维度需要逐算子判断，不要交给脚本写死。** 主要放大 **seq_len 和 batch**：seq 让 attention 的 FLOPs 二次增长而显存只线性增长， 是提 MFU 的主要杠杆；batch 提并行度。 等比放大所有维度则会让体积按 `s^ndim` 爆炸（4D 张量 s=2 即 16 倍显存）。  判断依据：同一符号的 `(张量名, 轴)` 位置在所有 case 上取值必然相同， 按此分组可还原出"
+   },
+   {
+    "heading": "3. 写 flops.py",
+    "anchor": "3-flops-py",
+    "gist": "放进工作目录，暴露 `flops(case) -> float`。**这是整条链路上唯一没有硬件校验的环节**： 写错不会报错，只会得到一个看起来很合理的数字。 **分子来自 torch 参考实现，不是 triton 实现。** FLOPs 追踪的对象始终是含 `class Model` 的 **torch** 文件（源目录里是 `<Op>_torch.py` 或 `<Op>.py`）， 它定义了算子的语义；triton 实现（`<Op>_triton*.py` / `<Op>_generated.py`） 只提供"
+   },
+   {
+    "heading": "4. 采集",
+    "anchor": "4",
+    "gist": "**不指定 case 时自动按理论 FLOPs 降序只测 top-3 大 shape**，这是默认也是推荐做法： MFU 随规模饱和，最大几个 shape 就代表峰值水平，小 case 只是白花采集时间。 50 case 全量实测验证过这条：尾部 10 个小 shape（S≤23）MFU 全部 ≤0.2%， 而自动选出的 top-3 在标称和 dtype 修正两种口径下**都命中了全局最大值**。 - `--impl asc` 只跑被测实现，省掉参考实现的采集时间（不需要加速比时用） - `--keep-prof`"
+   },
+   {
+    "heading": "5. 标定各 dtype 的算力上限",
+    "anchor": "5-dtype",
+    "gist": "ops-profiling 推的峰值**与 dtype 无关**，实际是 fp16/bf16 峰值。fp32 case 直接用它 会低估约 4 倍（实测 910B2C：fp16/bf16 ~314-320，fp32 ~85 TFLOPS）。 该脚本运行时会打印大量 CANN HCCL 的 `tiling struct ... is conflict` 警告， 与 GEMM 峰值测量无关，可忽略；最终结果表格在输出末尾。"
+   },
+   {
+    "heading": "6. 拆解与修正",
+    "anchor": "6",
+    "gist": "不需要重复指定 case、warmup/repeats 或 PROF 路径——这些全部从第 3 步产出的 `performance.json` 里读：**采集测了哪三个 case，这里就拆哪三个**。 输出每个 case 的：总 MFU（标称口径 / dtype 修正口径）、每个 kernel 段的耗时与 各自的 MFU，并给出最大值。明细落到 `mfu_decompose.json`。 `--cases 46` 可以只看其中几个；`--report <另一份.json>` 可以拆历史轮次。 ---"
+   },
+   {
+    "heading": "输出怎么读",
+    "anchor": "item",
+    "gist": "拿到一张这样的表（实测 `20_FlashAttentionV2`）： 三步判断： 1. **先看 dtype 与 `MFU@ach`。** `MFU@nom` 只在同 dtype 内可比。 case 48 从 10.18% 变 42.5%，结论完全反转。 2. **再看哪一段拖后腿。** case 46 的投影 45.8%（正常 GEMM 水平）， attention 1.6%——差距全在 attention。同时注意**理论 FLOPs 占比与耗时占比的错配**： attention 只占 5.3% 的 FLO"
+   }
+  ],
+  "key_facts": [
+   "**生成侧后缀不固定**，实测 6 种：`_generated`(53)、`_triton_optimized`(35)、",
+   "**参考侧同一编号可能有多份**（`_old`、`_<hash>` 等变体）。",
+   "**两侧编号不是全集**：benchmark 有而生成侧没有实现的编号需跳过。",
+   "生成代码仓按批次滚动，同一算子在不同批次下后缀可能不同。**路径要跟当前批次走。**",
+   "`--impl asc` 只跑被测实现，省掉参考实现的采集时间（不需要加速比时用）",
+   "`--keep-prof` **必须加**，否则第 5 步没有数据可拆",
+   "`--warmup/--repeats` 是**被采集进程内**的迭代数，解析时丢弃 warmup 份",
+   "`--mfu-top-k N` 改数量；`--cases 3,7,9` 显式指定；"
+  ],
+  "implementation": {
+   "snippet": "```python\nmfu = 理论 FLOPs / kernel 实际耗时 / 芯片峰值算力\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-skills/ops/triton-mfu-analyzer",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

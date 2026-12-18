@@ -1,0 +1,143 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-ir-ir-analysis-workflow",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-ir-ir-analysis-workflow|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "debugging",
+   "guides-ir-ir-analysis-workflow",
+   "implementation-synchronization",
+   "programming_model-execution_unit-scalar"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): IR 分析工作流（IR 优先的性能分析决策）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): IR 分析工作流（IR 优先的性能分析决策）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "以 last_pass.mlir 为主、msprof 为辅的性能分析决策流程：IR 四项检查点、msprof 指标判读与 caveat、瓶颈→优化动作映射，以及 Phase 4 IR 多轮迭代规则。"
+  },
+  "title": "IR 分析工作流（IR 优先的性能分析决策）",
+  "summary": "以 last_pass.mlir 为主、msprof 为辅的性能分析决策流程：IR 四项检查点、msprof 指标判读与 caveat、瓶颈→优化动作映射，以及 Phase 4 IR 多轮迭代规则。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "性能分析**优先看 IR**（由 IR 提取产出的 `last_pass.mlir`），msprof 指标只作补充验证。IR 揭示真实的计算结构、tiling 策略与流水重叠；单看 msprof 比率会误判（如 `scalar_ratio` 高可能被流水重叠掩盖，并非真瓶颈）。"
+   },
+   {
+    "heading": "Step 1：IR 分析（主要）",
+    "anchor": "step-1-ir",
+    "gist": "检查四类模式： - **标量繁重模式**：过多 `arith` 操作（int64 比较、类型转换）且未被流水重叠吸收。 - **访存模式**：非连续 load/store、冗余拷贝、tiling 未对齐。 - **流水结构**：Vector 与 Cube 操作是否重叠；scalar 操作在关键路径上还是被数据传输掩盖。 - **同步/屏障密度**：相互独立的操作之间是否存在多余 barrier。"
+   },
+   {
+    "heading": "Step 2：msprof 指标（补充，验证 IR 发现）",
+    "anchor": "step-2-msprof-ir",
+    "gist": "| 指标 | 理想值 | Caveat | | `aiv_vec_ratio` | > 80% | 偏低可能是 Vector 流水 stalled，也可能是 Cube/传输占主导——与 IR 交叉确认 | | `aiv_mte2_ratio` | < 50% | 偏高证实 IR 中看到的访存瓶颈 | | `aiv_scalar_ratio` | < 20% | **偏高不必然 scalar-bound**：scalar 被流水重叠掩盖（MTE2 等待覆盖 scalar 执行）时不是瓶颈；仅当 IR 确认 scala"
+   },
+   {
+    "heading": "瓶颈 → 优化动作",
+    "anchor": "item",
+    "gist": "| 瓶颈 | 动作 | | 计算 bound（vec/cube ratio 高） | 增大 tiling、CV 融合 | | 访存 bound（mte2 ratio 高） | MultiBuffer、`care_padding=False`、连续访存 | | 标量降级（IR 确认在关键路径） | 类型转换（int64→int32、int 比较→fp32 比较）、`where`→`get_element`+`insert_slice` | | 流水掩盖的 scalar（ratio 高但 IR 显示被重叠） | 不处理"
+   },
+   {
+    "heading": "IR 多轮迭代模式（优化点 31）",
+    "anchor": "ir-31",
+    "gist": "triton-op-generator Phase 4 开启 IR 多轮迭代后，IR（优化点 31）允许跨轮重复命中，其他优化点单轮即过。每轮规则： - **每轮重新提取 IR**：必须重新执行 `run_and_extract.sh` 提取基于\"上一轮优化后代码\"的最新 `last_pass.mlir`，禁止复用历史 IR 快照。 - **聚焦增量分析**：(a) 上一轮 IR 优化是否带来预期效果（profiling / speedup 对比）；(b) 是否还有**新的**优化建议。 - **返回字段**：`i"
+   }
+  ],
+  "key_facts": [
+   "**标量繁重模式**：过多 `arith` 操作（int64 比较、类型转换）且未被流水重叠吸收。",
+   "**访存模式**：非连续 load/store、冗余拷贝、tiling 未对齐。",
+   "**流水结构**：Vector 与 Cube 操作是否重叠；scalar 操作在关键路径上还是被数据传输掩盖。",
+   "**同步/屏障密度**：相互独立的操作之间是否存在多余 barrier。",
+   "**每轮重新提取 IR**：必须重新执行 `run_and_extract.sh` 提取基于\"上一轮优化后代码\"的最新 `last_pass.mlir`，禁止复用历史 IR 快照。",
+   "**聚焦增量分析**：(a) 上一轮 IR 优化是否带来预期效果（profiling / speedup 对比）；(b) 是否还有**新的**优化建议。",
+   "**返回字段**：`ir_has_more_suggestions: bool`——本轮还能给出新建议为 `true`；结论与上轮相同、无新增空间为 `false`，Phase 4 据此退出 IR 迭代。",
+   "**退出条件**：达到 `ir_max_iterations`（默认 20）或 `ir_has_more_suggestions == false` 任一成立。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/ir/ir_analysis_workflow.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

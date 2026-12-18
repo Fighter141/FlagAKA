@@ -1,0 +1,166 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.guides-workflows-migration-code-patterns",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|guides-workflows-migration-code-patterns|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "guides-workflows-migration-code-patterns",
+   "implementation-masking",
+   "migration",
+   "quality-compatibility-version_migration"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): GPU→NPU 代码迁移模式（before/after）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): GPU→NPU 代码迁移模式（before/after）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "GPU Triton kernel 迁移到 Ascend NPU 的 9 类代码改写模式：设备替换、Grid 对齐核数、移除 num_warps/num_stages、数据类型替换、care_padding、核内 Tiling、Vector CMP 转 fp32、离散访存连续化。"
+  },
+  "title": "GPU→NPU 代码迁移模式（before/after）",
+  "summary": "GPU Triton kernel 迁移到 Ascend NPU 的 9 类代码改写模式：设备替换、Grid 对齐核数、移除 num_warps/num_stages、数据类型替换、care_padding、核内 Tiling、Vector CMP 转 fp32、离散访存连续化。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "迁移项速查：`device='cuda'`→`'npu'`；补 `import torch_npu`；删 `get_active_torch_device()`；Grid 对齐物理核数；删 `num_warps`/`num_stages`；uint 系列/fp64 换受支持类型；Block Pointer 转置只能改 `order`；tl.load 需对齐（Vector 32B / CV 512B）。"
+   },
+   {
+    "heading": "模式 1：设备标识与导入替换",
+    "anchor": "1",
+    "gist": "要点：必须 `import torch_npu`；全局替换 device；移除 `get_active_torch_device()` 与 `assert x.device == DEVICE` 一类校验。"
+   },
+   {
+    "heading": "模式 2：Grid 配置对齐物理核数",
+    "anchor": "2-grid",
+    "gist": "要点：Grid 优先 1D（2D 会被合并）；纯 Vector 算子 grid = Vector Core 数，含 `tl.dot` 算子 grid = AI Core 数；也可 `kernel[n, 1, 1](...)` 直接指定核数。"
+   },
+   {
+    "heading": "模式 3：移除 num_warps / num_stages",
+    "anchor": "3-num-warps-num-stages",
+    "gist": "要点：NPU 无 Warp / 软件流水线概念，两参数无效；NPU 特有 autotune 参数 `multibuffer`，如 `triton.Config({'XS': 128, 'multibuffer': True})`。"
+   },
+   {
+    "heading": "模式 4：数据类型替换",
+    "anchor": "4",
+    "gist": "替换表：fp64→fp32（精度降低需评估）；uint8→int8、uint16→int16、uint32→int32、uint64→int64（注意符号位与范围）。性能相关：Vector ADD 用 int32 不用 int64（scalar 退化）；Vector CMP 用 fp32 不用 int64/int32。"
+   },
+   {
+    "heading": "模式 5：tl.load/tl.store 参数调整",
+    "anchor": "5-tl-load-tl-store",
+    "gist": "| 参数 | GPU | NPU | 说明 | | `cache_modifier` / `eviction_policy` / `volatile` | 支持 | 不支持 | NPU 无 PTX cache 语义，移除 | | `care_padding` | 不存在 | 新增 | 设 False 消除 Vector 置零与 MTE2 的依赖，提升并行度 | | `other` | 默认填 0 | 默认填 0 | NPU 先 Vector 置零再 MTE2 搬运 |"
+   },
+   {
+    "heading": "模式 6：核内 Tiling 分块（避免 UB 溢出）",
+    "anchor": "6-tiling-ub",
+    "gist": "要点：`BLOCK_SIZE` 控 coreDim（核间），`BLOCK_SIZE_SUB` 控 UB 用量（核内）；子块循环让搬入/计算/搬出流水并行；UB 容量 910B 192KB、910_95 256KB。"
+   },
+   {
+    "heading": "模式 7：Vector CMP 类型转换（性能优化）",
+    "anchor": "7-vector-cmp",
+    "gist": "要点：`tl.where` 条件中 int64/int32 比较退化为 scalar；转 fp32 后走 Vector CMP。`tl.load`/`tl.store` 的 mask 比较编译器通常能自动优化，`tl.where` 需手动转。"
+   },
+   {
+    "heading": "模式 8：离散访存改为连续访存",
+    "anchor": "8",
+    "gist": "要点：把一维展平数据视为二维，最低维 stride=1 保证连续访存；GPU 线程绑定最低维的写法在 NPU 上是离散访存，性能极差。"
+   },
+   {
+    "heading": "适配要点小结",
+    "anchor": "item",
+    "gist": "1. 第一步永远是设备替换 + `import torch_npu`。 2. 删除全部 GPU 专属参数（`num_warps`/`num_stages`/`cache_modifier`/`eviction_policy`）。 3. Grid 对齐物理核数，避免分批调度。 4. 注意 UB 容量，必要时核内 Tiling。 5. 数据类型优先 fp32/int32，避免 scalar 退化。 6. 访存优先连续，避免离散访存。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - migrate_from_gpu card - [performance_guidelines card](https://gitcode.com"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```diff\nimport torch\n+ import torch_npu\n import triton\n import triton.language as tl\n\n- DEVICE = triton.runtime.driver.active.get_active_torch_device()\n- x = torch.rand(size, device='cuda')\n+ x = torch.rand(size, device='npu')\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/migration_code_patterns.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

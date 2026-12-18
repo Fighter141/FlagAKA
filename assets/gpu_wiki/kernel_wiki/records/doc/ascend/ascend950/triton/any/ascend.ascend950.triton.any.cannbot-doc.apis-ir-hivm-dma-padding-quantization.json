@@ -1,0 +1,159 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.apis-ir-hivm-dma-padding-quantization",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|apis-ir-hivm-dma-padding-quantization|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "apis-ir-hivm-dma-padding-quantization",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): HIVM DMA 随路功能（Padding / 量化 / 激活 / Eviction）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): HIVM DMA 随路功能（Padding / 量化 / 激活 / Eviction）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "HIVM DMA 随路功能汇总：PadMode 三值与左右填充规则、FixpipePreQuantMode 五种量化、FixpipePreReluMode 三种激活、EvictionPolicy，以及随路功能组合顺序与各操作支持矩阵。"
+  },
+  "title": "HIVM DMA 随路功能（Padding / 量化 / 激活 / Eviction）",
+  "summary": "HIVM DMA 随路功能汇总：PadMode 三值与左右填充规则、FixpipePreQuantMode 五种量化、FixpipePreReluMode 三种激活、EvictionPolicy，以及随路功能组合顺序与各操作支持矩阵。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "随路（on-the-fly）功能在 DMA 搬运过程中同时完成，不产生额外计算指令，是 Ascend NPU 硬件的重要特性，可显著减少计算开销与访存次数。本卡汇总全部随路枚举与组合规则；各宿主操作的完整语义见 dma_load card、dma_copy card、dma_fixpipe card。"
+   },
+   {
+    "heading": "Padding（填充）",
+    "anchor": "padding",
+    "gist": "Tiling 后边界 Tile 源数据小于目标缓冲区时，用 Padding 填充多余位置。"
+   },
+   {
+    "heading": "PadMode（#hivm.padmode<...>，用于 hir.load / hir.copy）",
+    "anchor": "padmode-hivm-padmode-hir-load-hir-copy",
+    "gist": "| 字面量 | 值 | 说明 | | `PadNull` | 0 | 不填充，源目标形状必须相同 | | `PadFirstElem` | 1 | 用源数据第一个元素填充（边界复制场景） | | `PadValue` | 2 | 用指定 `pad_value` 填充；仅给 pad_value 时自动推断为此模式 | 支持矩阵：`hir.load` 支持左+右 Padding；`hir.copy` **仅左侧**（硬件引擎限制）。`init_out_buffer` 在 Padding 覆盖不到全部位置时先把整个目标缓"
+   },
+   {
+    "heading": "PaddingOption（gather_load 专用 padding 属性）",
+    "anchor": "paddingoption-gather-load-padding",
+    "gist": "| 字面量 | 值 | 说明 | | `zero`（PAD_ZERO） | 1 | 越界位置填零 | | `nan`（PAD_NAN） | 2 | 越界位置填 NaN |"
+   },
+   {
+    "heading": "Quantization（fixpipe 随路量化）",
+    "anchor": "quantization-fixpipe",
+    "gist": "FixpipePreQuantMode（#hivm.fixpipe_pre_quant_mode<...>），L0C 搬出时同步类型转换： | 字面量 | 值 | 源→目标 | 备注 | | `NO_QUANT` | 0 | — | 默认 | | `F322F16` | 1 | F32→F16 | 混合精度场景 | | `S322I8` | 9 | F32→I8 | 量化推理 | | `QF322F32_PRE` | 15 | F32→F32 | 带 scale 预量化，需 `quant_scale` 参数 | |"
+   },
+   {
+    "heading": "Activation（fixpipe 随路激活）",
+    "anchor": "activation-fixpipe",
+    "gist": "FixpipePreReluMode（#hivm.fixpipe_pre_relu_mode<...>）： | 字面量 | 值 | 公式 | | `NO_RELU` | 0 | — | | `NORMAL_RELU` | 1 | max(0, x) | | `LEAKY_RELU` | 2 | x>0 ? x : alpha·x | | `P_RELU` | 3 | x>0 ? x : p·x |"
+   },
+   {
+    "heading": "组合规则",
+    "anchor": "item",
+    "gist": "执行顺序：`L0C → Pre-Quant → Pre-ReLU → DMA Mode（布局转换）→ Dual Dst（拆分）→ 目标`。 | 组合 | 支持 | 备注 | | 量化+激活 | 是 | 先量化后激活 | | 量化/激活 + NZ2ND | 是 | — | | 量化/激活 + NZ2DN | 是 | 仅 Ascend950 | | 量化/激活 + 双目标 | 是 | 仅 Ascend950 且 dst=UB | | NZ2DN + 双目标 | **否** | 互斥 |"
+   },
+   {
+    "heading": "Eviction Policy（#hivm.evictionpolicy<...>，仅 hir.load）",
+    "anchor": "eviction-policy-hivm-evictionpolicy-hir",
+    "gist": "| 字面量 | 值 | 说明 | | `EvictFirst` | 0 | 优先驱逐，适合一次性数据 | | `EvictLast` | 1 | 最后驱逐，适合反复复用数据 |"
+   },
+   {
+    "heading": "各操作随路功能支持矩阵",
+    "anchor": "item",
+    "gist": "| 功能 | hir.load | hir.store | hir.copy | hir.fixpipe | hir.nd2nz | | PadValue / PadFirstElem / 左 Padding | ✓ | — | ✓ | — | — | | 右 Padding | ✓ | — | — | — | — | | init_out_buffer | ✓ | — | — | — | ✓ | | Eviction Policy | ✓ | — | — | — | — | | 量化 / 激活 / 布局转换 /"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMAttrs.td#L329-L349](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMAttrs.td#L329-L349) - [HIVMAttrs.td#L920-L92"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\nhivm.hir.load ins(%src : memref<16x15xf16, # hivm.address_space<gm>>)\n              outs(%dst : memref<16x16xf16, # hivm.address_space<ub>>)\n              init_out_buffer = true pad_value = %val : f16\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_padding_quantization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

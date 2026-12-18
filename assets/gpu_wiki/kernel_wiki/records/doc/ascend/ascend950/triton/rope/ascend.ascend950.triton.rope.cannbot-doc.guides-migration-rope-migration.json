@@ -1,0 +1,156 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.rope.cannbot-doc.guides-migration-rope-migration",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|rope|guides-migration-rope-migration|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "rope",
+   "operators": [
+    "rotary_embedding"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "rope"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-elementwise-arithmetic",
+   "guides-migration-rope-migration",
+   "implementation-memory_management",
+   "migration",
+   "programming_model-execution_unit-vector",
+   "quality-compatibility-version_migration"
+  ],
+  "triggers": [
+   "consulting Triton rope reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): RoPE GPU→NPU 迁移对照"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): RoPE GPU→NPU 迁移对照",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "RoPE 旋转位置编码 GPU→NPU 迁移 Diff：1D Grid 核内循环、Block Pointer 2D→3D、head 转 constexpr、libdevice 路径变更与 UB 压力评估。"
+  },
+  "title": "RoPE GPU→NPU 迁移对照",
+  "summary": "RoPE 旋转位置编码 GPU→NPU 迁移 Diff：1D Grid 核内循环、Block Pointer 2D→3D、head 转 constexpr、libdevice 路径变更与 UB 压力评估。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "基于 `rope.py`（GPU）与 `rope_npu.py`（NPU）对比。适用：`tl.make_block_ptr` + `libdevice.pow` 的多维 Block Pointer RoPE kernel 迁移。"
+   },
+   {
+    "heading": "Diff 2：Autotune 配置",
+    "anchor": "diff-2-autotune",
+    "gist": "GPU 按架构返回 1 个 Config（`BLOCK_M: 32, num_stages=2, num_warps=4`）；NPU 改搜索空间、移除 `num_stages`/`num_warps`、引入 `multibuffer`： **避坑**：`BM` 候选含 5/25/75/100 等非 2 的幂次值——910_95 要求 32B 对齐（FP16 元素数须为 16 的倍数），BLOCK_M=5 会性能下降甚至编译错误。建议 `[2, 4, 8, 16, 32, 64, 128]`。"
+   },
+   {
+    "heading": "Diff 3：Kernel 签名",
+    "anchor": "diff-3-kernel",
+    "gist": "- `head` 从普通参数变为 `head: tl.constexpr`——Block Pointer 的 `block_shape` 依赖 head，必须编译期确定（**副作用**：每个不同 head 值触发一次重编译；head 固定的模型可接受）。 - 新增 `max_seq_len` 普通参数，用于核内 `tasks = tl.cdiv(max_seq_len, BLOCK_M)`。"
+   },
+   {
+    "heading": "Diff 4：Grid 3D → 1D + 核内循环（核心差异）",
+    "anchor": "diff-4-grid-3d-1d",
+    "gist": "每个 program 处理一个 batch 的全部 seq block 和全部 head，避免 coreDim 超限。**代价**：batch 小（1~4）时大量 AI Core 空闲，可扩展 Grid 为 `(bs * head,)` 提升并行度（需相应调整 program_id 计算）。"
+   },
+   {
+    "heading": "Diff 5：Block Pointer 2D → 3D（核心差异）",
+    "anchor": "diff-5-block-pointer-2d-3d",
+    "gist": "`order=(2, 1, 0)` 表示最内维（DIM）连续，符合行优先布局。"
+   },
+   {
+    "heading": "Diff 6：旋转计算广播 2D → 3D",
+    "anchor": "diff-6-2d-3d",
+    "gist": "sin/cos 不依赖 head 维度，经 `[:, None, :]` 广播。`inv_freq = libdevice.pow(base, -2.0 / DIM * offset_n)` 逻辑不变，仅 libdevice 路径变更。"
+   },
+   {
+    "heading": "Diff 7：测试代码",
+    "anchor": "diff-7",
+    "gist": "输入 `.to(DEVICE)`；加 `torch_npu.profiler` 与 `torch.npu.synchronize()`；容差放宽为 `rtol=1e-3, atol=1e-3`（BF16 合理）。"
+   },
+   {
+    "heading": "910_95 特别注意",
+    "anchor": "910-95",
+    "gist": "1. **3D Block Pointer 的 UB 压力**：`block_shape=(BLOCK_M, head, DIM//2)` 一次加载全部 head。FP16 估算 `BLOCK_M=100, head=32, DIM//2=32` → 约 200KB，接近 910_95 UB（256KB）上限。head 更大时须减小 BLOCK_M 或将 head 维也做循环切分。 2. **multibuffer 与 UB**：910_95 默认 `multibuffer=False`；autotune 选中 `"
+   }
+  ],
+  "key_facts": [
+   "`head` 从普通参数变为 `head: tl.constexpr`——Block Pointer 的 `block_shape` 依赖 head，必须编译期确定（**副作用**：每个不同 head 值触发一次重编译；head 固定的模型可接受）。",
+   "新增 `max_seq_len` 普通参数，用于核内 `tasks = tl.cdiv(max_seq_len, BLOCK_M)`。"
+  ],
+  "implementation": {
+   "snippet": "```python\n# GPU\nfrom triton.language.extra import libdevice\nfrom .utils import is_hopper, is_ampere\n# NPU\nimport torch_npu\nfrom triton.language.extra.cann import libdevice   # CANN 后端路径\n# is_hopper/is_ampere 注释掉（不再需要 GPU 架构分支）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/migration/rope_migration.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

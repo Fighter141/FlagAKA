@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.reduction.cannbot-constraint.guides-constraints-sampling-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|reduction|guides-constraints-sampling-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compute-elementwise-arithmetic",
+   "compute-ordering",
+   "compute-reduction",
+   "design",
+   "guides-constraints-sampling-constraints",
+   "precision"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 950 (Atlas A5) (triton-ascend) risks the 'sampling 类算子设计约束（核采样过滤）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 950 (Atlas A5) (triton-ascend): sampling 类算子设计约束（核采样过滤）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "top-p/核采样过滤算子的判别特征与设计硬约束：索引与 torch.topk 精确一致、数值归约 fp32、移除规则闭式公式、forward 内禁 PyTorch 回退。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (sampling 类算子设计约束（核采样过滤）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "top-p/核采样过滤算子的判别特征与设计硬约束：索引与 torch.topk 精确一致、数值归约 fp32、移除规则闭式公式、forward 内禁 PyTorch 回退。 **top-k 保留给 torch**：wrapper 中保留 `torch.topk(logits, top_k, dim=-1)`，kernel 内不做自定义 top-k（L1.1）。 **全程 fp32 归约**：logits 进 top-k 前 cast fp32，kernel 内 max/exp/sum/cumsum 保持 fp32（L1.2）。 **移除规则用闭式公式**，勿自行推导等价式（L1.3）。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: top-p/核采样过滤算子的判别特征与设计硬约束：索引与 torch.topk 精确一致、数值归约 fp32、移除规则闭式公式、forward 内禁 PyTorch 回退。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（`GC-1`~`GC-15`）。 适用范围：**Top-P / 核采样过滤**算子（锚定 `_top_p_filter_kernel`，op25）。 核心优化哲学：排序后 top-k 概率的**逐行双 pass softmax**（load → softmax → inclusive_cumsum → remove mask → 过滤 → 重归一），按 batch 行分 program；**最大性能杠杆在",
+  "root_cause": "On Huawei Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: top-p/核采样过滤算子的判别特征与设计硬约束：索引与 torch.topk 精确一致、数值归约 fp32、移除规则闭式公式、forward 内禁 PyTorch 回退。",
+  "implementation": {
+   "snippet": "```python\nremove_i = ((c_i - p_i) > top_p) & (i >= min_tokens_to_keep)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/sampling_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

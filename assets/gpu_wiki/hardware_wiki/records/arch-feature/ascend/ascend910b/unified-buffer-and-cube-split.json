@@ -10,16 +10,32 @@
   "feature": "unified-buffer-and-cube-split",
   "sm_arch": null,
   "availability": {
-   "sm_arch": [],
+   "sm_arch": [
+    "c220"
+   ],
    "products": [
-    "ascend910b"
+    "ascend910b",
+    "ascend910c"
    ]
   }
  },
  "facts": {
-  "what": "Ascend AI Cores separate matrix multiplication hardware (Cube unit with dedicated L0A, L0B, L0C buffers) from vector arithmetic hardware (Vector unit operating exclusively out of Unified Buffer UB). Compiler auto-multi-buffering multiplies live UB allocations by 2x to 3x.",
-  "why_it_matters": "Defines hard physical memory capacity limits: exceeding UB capacity raises cbuf/ub overflow at compile time, while Cube tl.dot tiles are bounded by L0A, L0B, and L0C capacities.",
-  "related_instructions": []
+  "what": "Ascend DaVinci V220 AI Cores separate matrix multiplication hardware (Cube AIC unit with dedicated L1 512 KB, L0A 64 KB, L0B 64 KB, and L0C 128 KB buffers) from vector arithmetic hardware (two Vector AIV units per AICore, each operating exclusively out of a 192 KB Unified Buffer UB). BiShengIR auto-multi-buffering multiplies live UB allocations by 2x to 3x.",
+  "why_it_matters": "Defines hard compile-time scratchpad ceilings: exceeding 192 KB UB (196352 usable bytes on 910B2) raises cbuf/ub overflow, whereas tl.dot tiles bypass UB along the L1->L0A/L0B->L0C->FIXP pipeline.",
+  "parameters": {
+   "ub_kb_per_aiv": 192,
+   "ub_usable_bytes": 196352,
+   "l1_kb_per_aic": 512,
+   "l0a_kb_per_aic": 64,
+   "l0b_kb_per_aic": 64,
+   "l0c_kb_per_aic": 128,
+   "auto_multibuffer_factor": "2-3x"
+  },
+  "related_instructions": [
+   "hivm.hir.load",
+   "hivm.hir.nd2nz",
+   "hivm.hir.mmadL1"
+  ]
  },
  "provenance": {
   "evidence_class": "architecture-analysis",
@@ -27,7 +43,7 @@
    {
     "title": "unified-buffer-and-cube-split",
     "kind": "third-party-analysis",
-    "ref": "akg_agents/triton-ascend-hardware-constraints"
+    "ref": "cannbot-knowledge/common/platforms/concepts/ascend_910b"
    }
   ]
  }

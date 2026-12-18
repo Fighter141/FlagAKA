@@ -1,0 +1,153 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-overview",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 方言总览（hir 前缀、操作分类与核心属性枚举）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 方言总览（hir 前缀、操作分类与核心属性枚举）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM（Hybrid Intelligence Virtual Machine）方言的定位、操作基类、DMA/向量/宏/同步/Custom/内建六大操作分类，以及 Address Space、PIPE、Core Type 三组核心枚举。"
+  },
+  "title": "HIVM 方言总览（hir 前缀、操作分类与核心属性枚举）",
+  "summary": "HIVM（Hybrid Intelligence Virtual Machine）方言的定位、操作基类、DMA/向量/宏/同步/Custom/内建六大操作分类，以及 Address Space、PIPE、Core Type 三组核心枚举。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HIVM（Hybrid Intelligence Virtual Machine）是 BiShengIR 编译栈中承载 Ascend NPU 硬件映射的核心 IR 方言，处于硬件无关 IR（Triton/HFusion）与最终 LLVM/CCE 指令之间的桥梁层。方言名 `hivm`，C++ 命名空间 `::mlir::hivm`，所有操作以 `hir.` 为前缀（IR 中写作 `hivm.hir.<op>`）。分析 `last_pass.mlir` 时见到的 `hivm.hir.*` 操作均出自本方言，提取流程见"
+   },
+   {
+    "heading": "方言定义要素",
+    "anchor": "item",
+    "gist": "- **操作基类**：`HIVM_Op`（所有操作基类，前缀 `hir.`）；`HIVM_StructuredOp`（结构化操作基类，实现 HIVMStructuredOpInterface / MemoryEffectsOpInterface / FlattenInterface / LibraryFunctionOpInterface）。 - **依赖方言**：arith、math、memref、memref_ext、tensor、hacc（硬件加速器配置，目标设备规格见 [hardware_specs_ir]"
+   },
+   {
+    "heading": "操作分类速查",
+    "anchor": "item",
+    "gist": "| 类别 | 定义文件 | 代表操作 | 详解卡 | | DMA 数据搬运 | HIVMDMAOps.td | hir.load / hir.store / hir.copy / hir.fixpipe / hir.nd2nz / hir.nz2nd / hir.l12ub / hir.atomic_cas / hir.atomic_xchg | dma_overview card | | 向量计算 | HIVMVectorOps.td | hir.vadd / hir.vmul"
+   },
+   {
+    "heading": "Address Space（地址空间，#hivm.address_space<...>）",
+    "anchor": "address-space-hivm-address-space",
+    "gist": "| IR 字面量 | 含义 | | `gm` | 全局内存（片外） | | `cbuf` | L1 缓存（Cube Buffer） | | `ca` / `cb` / `cc` | L0A / L0B / L0C（Cube 矩阵输入与累加器） | | `ub` | 统一缓冲区（Vector Buffer） | | `zero` | 默认地址空间 |"
+   },
+   {
+    "heading": "PIPE（流水线）",
+    "anchor": "pipe",
+    "gist": "| 枚举值 | 含义 | | `PIPE_S` | Scalar 流水线 | | `PIPE_V` | Vector 流水线 | | `PIPE_M` | Cube 流水线 | | `PIPE_MTE1` | L1 相关搬运（如 L1→UB） | | `PIPE_MTE2` | GM→本地搬运（load / nd2nz） | | `PIPE_MTE3` | 本地→GM 搬运（store / nz2nd） | | `PIPE_FIX` | L0C 搬出（fixpipe） | | `PIPE_MTE4` / `PIPE"
+   },
+   {
+    "heading": "Core Type（核心类型）",
+    "anchor": "core-type",
+    "gist": "| 枚举值 | 含义 | | `CUBE` | Cube 核心（矩阵计算） | | `VECTOR` | Vector 核心（向量计算） | | `CUBE_OR_VECTOR` / `CUBE_AND_VECTOR` | 二选一 / 混合（Mix）模式 | 硬件层级背景见 memory_hierarchy 与 [pipeline_execution_model](../architecture/pipeline_execution_mo"
+   },
+   {
+    "heading": "编译栈中的位置",
+    "anchor": "item",
+    "gist": "HIVM 阶段完成四件事：数据搬运映射为具体 DMA 操作、计算分配到 Cube/Vector 核心、确定 Pipeline 归属并插入同步、显式标注 GM/L1/UB/L0A/L0B/L0C 内存层级。阅读 HIVM IR 做性能分析的方法见 ../ir_analysis_workflow card。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMBase.td](https://gitcode.com/Ascend/AscendNPU-IR.git/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMBase.td) - [HIVMBase.td#L33-L37](https://gitcode.com/Ascend/AscendNPU-IR.git/bishengir/include/bi"
+   }
+  ],
+  "key_facts": [
+   "**操作基类**：`HIVM_Op`（所有操作基类，前缀 `hir.`）；`HIVM_StructuredOp`（结构化操作基类，实现 HIVMStructuredOpInterface / MemoryEffectsOpInterface / FlattenInterface / LibraryFunctionOpInterface）。",
+   "**依赖方言**：arith、math、memref、memref_ext、tensor、hacc（硬件加速器配置，目标设备规格见 hardware_specs_ir）。",
+   "**TableGen 定义文件**：`bishengir/include/bishengir/Dialect/HIVM/IR/` 下的 HIVMBase.td（基类）、HIVMAttrs.td（属性枚举）、HIVMDMAOps.td / HIVMVectorOps.td / HIVMMacroOps.td / HIVMSynchronizationOps.td / HIVMOps.td / HIVMIntrinOps.td（各类操作）。"
+  ],
+  "implementation": {
+   "snippet": "```python\nTriton Python API\n    → Triton Dialect (tt)      前端语义（tt.load / tt.dot）\n    → HFusion Dialect          融合与 Tiling\n    → HIVM Dialect (hir)       硬件映射：DMA、Pipeline 分配、同步插入、内存层级标注\n    → LLVM / CCE 指令           库函数调用、内建指令\n    → Ascend NPU 二进制\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-opt.optimizations-operator-optimization-mla-paged-attentio",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|optimizations-operator-optimization-mla-paged-attentio|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-optimization",
+   "compute-composite",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-mla-paged-attentio",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton attention kernels on Huawei Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910C (Atlas A3) (triton-ascend): Attention / MLA 类算子优化点库（Triton-Ascend）",
+  "problem": {
+   "target": "Huawei Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MLA 类算子在 Triton-Ascend 上的瓶颈判别、仿射 store 修复、KV 共享与 split-KV、P_SPLIT 精度补偿。"
+  },
+  "technique": "Attention / MLA 类算子优化点库（Triton-Ascend）",
+  "what": "MLA 类算子在 Triton-Ascend 上的瓶颈判别、仿射 store 修复、KV 共享与 split-KV、P_SPLIT 精度补偿。 — **优化点 #31 的参考文档。** 命中条件见 `SKILL card` 索引表。 证据基础：BatchMLAPagedAttention 类算子的完整优化轨迹（Ascend910B2C，24 cube core / 48 vector core， triton-ascend 3.2.x / CANN 8.5.x）：基线时 reduce kernel 病态（平均毫秒级）→ 结构重写后精度通过但性能劣化 → **`+ BLOCK_QO=1` 仿射化修复**（决定性一步）。 设计期与编码期的对应约束见 `@../../.",
+  "when": "Optimizing Triton attention kernels on Huawei Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "**profiler 伪影实为真慢**：偶发 aicore timeout / 设备 hang 常被归为\"伪影\"，实为逐元素标量 store 的真实耗时。",
+   "**按 Name 分组看**：病态耗时集中在 ns=1 的 fwd 和多数 case 的 reduce——",
+   "**launch_count**：一次 forward 内多次启动同一 kernel（L>1）时按**单次调用**耗时算，不要除以发射次数。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/mla_paged_attention_optimization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

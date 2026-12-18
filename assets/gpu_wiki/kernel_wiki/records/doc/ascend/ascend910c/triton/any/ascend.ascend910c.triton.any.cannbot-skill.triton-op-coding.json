@@ -1,0 +1,176 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-skill.triton-op-coding",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|triton-op-coding|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-skill",
+   "triton-op-coding"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-op-coding"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-op-coding",
+  "problem": {
+   "target": "Huawei Ascend 910B / 910C / 950 (triton-ascend)",
+   "statement": "> Triton Ascend 算子代码生成 Skill — 根据算子任务格式任务描述生成高性能 Triton Ascend 内核代码。支持首次生成和基于错误反馈的迭代优化。 触发：当用户需要根据任务描述生成或迭代修复 Triton Ascend 内核代码时使用。"
+  },
+  "title": "CANNBot Skill: triton-op-coding",
+  "summary": "> Triton Ascend 算子代码生成 Skill — 根据算子任务格式任务描述生成高性能 Triton Ascend 内核代码。支持首次生成和基于错误反馈的迭代优化。 触发：当用户需要根据任务描述生成或迭代修复 Triton Ascend 内核代码时使用。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "<role> 你是一个高性能计算的内核代码生成专家。 你的任务是基于以下固定配置生成优化的内核代码： - **目标 DSL**: triton_ascend - **目标框架**: torch - **目标后端**: ascend - **目标架构**: {{ arch }} </role>"
+   },
+   {
+    "heading": "核心约束：禁止 PyTorch 退化",
+    "anchor": "pytorch",
+    "gist": "⚠️ **生成的代码必须是纯 Triton Ascend 实现，禁止退化成 PyTorch。**"
+   },
+   {
+    "heading": "forward() 中禁止的操作",
+    "anchor": "forward",
+    "gist": "| 禁止操作            | 示例                                                   | 原因                             | | ------------------- | ------------------------------------------------------ | -------------------------------- | | torch 计算函数      | `torch.matmul(x,"
+   },
+   {
+    "heading": "forward() 中允许的操作",
+    "anchor": "forward",
+    "gist": "| 允许操作    | 示例                                                                  | 说明                          | | ----------- | --------------------------------------------------------------------- | ----------------------------- | | buffer 分配 | `torch.empty(s"
+   },
+   {
+    "heading": "✅ 正确示例（纯 Triton 实现）",
+    "anchor": "triton",
+    "gist": "---"
+   },
+   {
+    "heading": "C1 逐字复刻构造语句，禁止用等价公式重新实现初始化",
+    "anchor": "c1",
+    "gist": "四处必须对齐，缺一即全错：**构造 device**（CPU 与 NPU 是两条独立 RNG 流）、 **采样 dtype**（先 fp32 再 cast ≠ 直接低精度采样）、**调用顺序与次数**、**RNG save/restore**。 公式推导正确也没用 —— **抄语句，别抄公式**。违反时 verify 以 `HiddenStateMismatch` 上报。"
+   },
+   {
+    "heading": "C2 复刻出的权重还要用对布局",
+    "anchor": "c2",
+    "gist": "`nn.Linear` 是 `y = x @ Wᵀ`（`weight` 形状 `[out, in]`），方阵下算成 `x @ W` 时 shape 检查不会报错，只有数值会错。写法见 KB 卡 `ops-triton-optimizations-operator_optimization-coding_matmul card`（KB_ROOT 解析见「知识库定位」）。 ---"
+   },
+   {
+    "heading": "输入信息",
+    "anchor": "item",
+    "gist": "你将获得以下信息： 1. **任务描述和规格说明** — 算子任务格式的算子需求（包含 `Model` 类） 2. **算法设计草图**（`sketch`） — kernel-designer 生成的算法草图（首次生成时由 workflow 传入） 3. **GPU Triton kernel 参考实现**（`gpu_kernel_ref`，可选）— 来自 GPU 的已有 Triton kernel 实现，可作为代码结构和 API 用法的参考 4. **相关的知识和示例** — Triton Ascend 编程知识"
+   },
+   {
+    "heading": "GPU kernel 参考使用规则",
+    "anchor": "gpu-kernel",
+    "gist": "当传入了 `gpu_kernel_ref` 时： - **参考代码结构**：kernel 函数签名、grid 启动方式、数据指针传递等骨架可借鉴，但必须适配 Ascend 后端 - **参考 tiling 参数**：BLOCK_SIZE、num_warps 等可作参考起点，但需根据 Ascend UB 容量调整 - **注意 API 差异**：GPU Triton 中可用的某些 API 或参数在 Ascend 上可能不支持（如特定 atomic 操作、`tl.dot` 的转置参数等），以 Ascend 参考文档为准"
+   },
+   {
+    "heading": "知识检索前置（强制，生成前必做）",
+    "anchor": "item",
+    "gist": "在加载任何参考文档、写出代码之前，**必须先做一次 KB 检索**： 1. 运行 knowledge-query 的 `preflight` 检索（脚本候选：`$PWD/.claude/skills/knowledge-query/scripts/knowledge_query.py`、`$PWD/.agents/skills/knowledge-query/scripts/knowledge_query.py`）： 2. 读取 `read_first` 主证据卡（`Read local_path`），按 `suf"
+   },
+   {
+    "heading": "错误类型 → 检索/处理映射（迭代修复时强制）",
+    "anchor": "item",
+    "gist": "上一轮验证失败时，**必须先按错误类型路由到对应检索/修复路径，再做代码修改**： | `error_type` | 处理路径 | | `CompilationError` / 编译类 | `knowledge_query.py preflight --task \"<报错摘要>\"` 查编译错误诊断卡，再按「模式 3」修 | | `AccuracyError` / 精度类 | **先跑 `triton-precision-debug`** 定位精度根因，再 `preflight --task \"<精度现象>\"` 补证"
+   },
+   {
+    "heading": "知识库定位（KB_ROOT 解析，加载任何 KB 卡片前先执行）",
+    "anchor": "kb-root-kb",
+    "gist": "本 skill 的领域知识卡片全部位于 cannbot-knowledge 知识库。按优先级解析 `KB_ROOT`： 1. 环境变量 `CANNBOT_KNOWLEDGE_ROOT`（已设置且目录存在）； 2. 从当前工作目录及其至多 6 级祖先探测 `.cannbot/dependencies/*/cannbot-knowledge/knowledge`（cannbot 安装器自动克隆的依赖仓，glob 取第一个匹配）； 3. 运行 knowledge-query 的 `discover`（脚本候选：`$PWD"
+   }
+  ],
+  "key_facts": [
+   "**目标 DSL**: triton_ascend",
+   "**目标框架**: torch",
+   "**目标后端**: ascend",
+   "**目标架构**: {{ arch }}",
+   "**参考代码结构**：kernel 函数签名、grid 启动方式、数据指针传递等骨架可借鉴，但必须适配 Ascend 后端",
+   "**参考 tiling 参数**：BLOCK_SIZE、num_warps 等可作参考起点，但需根据 Ascend UB 容量调整",
+   "**注意 API 差异**：GPU Triton 中可用的某些 API 或参数在 Ascend 上可能不支持（如特定 atomic 操作、`tl.dot` 的转置参数等），以 Ascend 参考文档为准",
+   "**剔除 GPU 特有参数**：`num_warps`、`num_stages`、`num_ctas` 等 GPU 独有参数在 NPU 上不生效，生成代码时必须删除。Ascend 上 grid 大小由 program 数决定，核数仅在 host 侧用 `driver.active.utils.get_device_properties(device)` 动态读取 `num_vectorcore`/`num_aicore` 用于并行度判断，**不得作为 kernel 启动参数传入**（如 `num_cores` 会被 triton-ascend 拒绝并报 "
+  ],
+  "implementation": {
+   "snippet": "```python\n# ❌ 错误 1：完全无 kernel，纯 PyTorch\ndef forward(self, x, w):\n    return torch.matmul(x, w)\n\n# ❌ 错误 2：有 kernel 但 forward 未调用\n@triton.jit\ndef matmul_kernel(...):\n    pass\n\ndef forward(self, x, w):\n    return torch.matmul(x, w)  # kernel 定义了但没用\n\n# ❌ 错误 3：混合实现（部分 kernel + 部分 torch）\ndef forward(self, x, w):\n    y = self.kernel[grid](x, w)\n    return y.sum(dim=-1)  # ← 违规：tensor 方法计算\n\n# ❌ 错误 4：tensor 运算符\ndef forward(self, x, w):\n    y = self.kernel[grid](x, w)\n    return y + 1  # ← 违规：+ 是 PyTorch 运算符\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-skills/ops/triton-op-coding",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

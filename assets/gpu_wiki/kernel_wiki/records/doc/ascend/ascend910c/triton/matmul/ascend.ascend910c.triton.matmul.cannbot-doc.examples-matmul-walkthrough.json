@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.examples-matmul-walkthrough",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|examples-matmul-walkthrough|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "examples-matmul-walkthrough",
+   "implementation",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Matmul 教学 Walkthrough（GPU 基线 → NPU 对角线分核）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Matmul 教学 Walkthrough（GPU 基线 → NPU 对角线分核）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "逐步教学：从标准 GPU matmul kernel 出发，讲解分块/fp32 累加，再给出 NPU 对角线分核 + dot_pad_only_k + multibuffer 优化版。"
+  },
+  "title": "Matmul 教学 Walkthrough（GPU 基线 → NPU 对角线分核）",
+  "summary": "逐步教学：从标准 GPU matmul kernel 出发，讲解分块/fp32 累加，再给出 NPU 对角线分核 + dot_pad_only_k + multibuffer 优化版。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "定位：教学向逐步讲解（GPU 基线 → NPU 优化）。直接可套用的生产骨架见 gemm_basic card（block_ptr + 列优先 PID 分组版本）。"
+   },
+   {
+    "heading": "GPU 基线 kernel（教学起点，不针对 NPU 优化）",
+    "anchor": "gpu-kernel-npu",
+    "gist": "基线要点：GROUP_SIZE_M 分组的 pid→(pid_m, pid_n) 映射提升 L2 复用；`tl.dot(a, b, acc)` fp32 累加，K 循环推进指针；写回前可做激活融合。"
+   },
+   {
+    "heading": "NPU 优化版：对角线分核 + compile_hint",
+    "anchor": "npu-compile-hint",
+    "gist": "水平分核在大 shape 下有两个问题：大量核心同时读同一块左矩阵产生 Bank 冲突；右矩阵超 L2 容量导致 Cache Miss。对角线分核按 N×N 方块沿对角线分配任务缓解两者。 Host 端以实际 AICore 数为 grid："
+   },
+   {
+    "heading": "NPU 要点",
+    "anchor": "npu",
+    "gist": "- **推荐分块**（512B 对齐亲和）：`BLOCK_M=128, BLOCK_N=256, BLOCK_K=256`。 - **UB 估算**（bf16 输入 + fp32 累加，128×256×256）：`128*256*2 + 256*256*2 + 128*256*4 ≈ 320KB`，需开 double buffer（A2/A3 96KB×2=192KB）或减小分块；910_95 UB 256KB 更充裕。 - **`al.compile_hint(x, \"dot_pad_only_k\")`**：NP"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [03-matrix-multiplication.py](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/tutorials/03-matrix-multiplication.py) - [09-persistent-matmul.py](https://gitc"
+   }
+  ],
+  "key_facts": [
+   "**推荐分块**（512B 对齐亲和）：`BLOCK_M=128, BLOCK_N=256, BLOCK_K=256`。",
+   "**UB 估算**（bf16 输入 + fp32 累加，128×256×256）：`128*256*2 + 256*256*2 + 128*256*4 ≈ 320KB`，需开 double buffer（A2/A3 96KB×2=192KB）或减小分块；910_95 UB 256KB 更充裕。",
+   "**`al.compile_hint(x, \"dot_pad_only_k\")`**：NPU 上 `tl.dot` 要求 M/N 维对齐；该 hint 告知编译器 M/N 已合法，仅 K 维补零，减少 padding 开销。所有 matmul kernel 通用。",
+   "**`al.multibuffer(buf, 2)`**：多缓冲区实现存算并行（Cube+Vector 混合 kernel）。",
+   "**对角线分核适用条件**：M、N 方向块数均 ≥ 阈值（如 8）才有优势；小矩阵用顺序分核。",
+   "**输出 dtype**：NPU 上 bf16 优于 fp16；fp32 累加下 bf16/fp16 输入的 matmul 与 PyTorch 差 1e-2 内属正常。"
+  ],
+  "implementation": {
+   "snippet": "```python\nimport torch\nimport torch_npu\nimport triton\nimport triton.language as tl\n\n@triton.autotune(\n    configs=[\n        triton.Config({'BLOCK_SIZE_M': 128, 'BLOCK_SIZE_N': 256, 'BLOCK_SIZE_K': 64, 'GROUP_SIZE_M': 8},\n                      num_stages=3, num_warps=8),\n        triton.Config({'BLOCK_SIZE_M': 64, 'BLOCK_SIZE_N': 256, 'BLOCK_SIZE_K': 32, 'GROUP_SIZE_M': 8},\n                      num_stages=4, num_warps=4),\n        triton.Config({'BLOCK_SIZE_M': 128, 'BLOCK_SIZE_N': 128, 'BLOCK_SIZE_K': 32, 'GROUP_SIZE_M': 8},\n                      num_stages=4, num_warps=4),\n    ],\n    key=['M', 'N', 'K'],\n)\n@triton.jit\ndef matmul_kernel(\n        a_ptr, b_ptr, c_ptr,\n        M, N, K,\n        stride_am, stride_ak,\n        stride_bk, stride_bn,\n        stride_cm, stride_cn,\n        BLOCK_SIZE_M: tl.constexpr, BLOCK_SIZE_N: tl.constexpr, BLOCK_SIZE_K: tl.constexpr,\n        GROUP_SIZE_M: tl.constexpr,\n        ACTIVATION: tl.constexpr\n):\n    pid = tl.program_id(axis=0)\n    num_pid_m = tl.cdiv(M, BLOCK_SIZE_M)\n    num_pid_n = tl.cdiv(N, BLOCK_SIZE_N)\n    num_pid_in_group = GROUP_SIZE_M * num_pid_n\n    group_id = pid // num_pid_in_group\n    first_pid_m = group_id * GROUP_SIZE_M\n    group_size_m = min(num_pid_m - first_pid_m, GROUP_SIZE_M)\n    pid_m = first_pid_m + ((pid % num_pid_in_group) % group_size_m)\n    pid_n = (pid % num_pid_in_group) // group_size_m\n\n    offs_am = (pid_m * BLOCK_SIZE_M + tl.arange(0, BLOCK_SIZE_M)) % M\n    offs_bn = (pid_n * BLOCK_SIZE_N + tl.arange(0, BLOCK_SIZE_N)) % N\n    offs_k = tl.arange(0, BLOCK_SIZE_K)\n    a_ptrs = a_ptr + (offs_am[:, None] * stride_am + offs_k[None, :] * stride_ak)\n    b_ptrs = b_ptr + (offs_k[:, None] * stride_bk + offs_bn[None, :] * stride_bn)\n\n    accumulator = tl.zeros((BLOCK_SIZE_M, BLOCK_SIZE_N), dtype=tl.float32)\n    for k in range(0, tl.cdiv(K, BLOCK_SIZE_K)):\n        a = tl.load(a_ptrs, mask=offs_k[None, :] < K - k * BLOCK_SIZE_K, other=0.0)\n        b = tl.load(b_ptrs, mask=offs_k[:, None] < K - k * BLOCK_SIZE_K, other=0.0)\n        accumulator = tl.dot(a, b, accumulator)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/examples/matmul_walkthrough.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

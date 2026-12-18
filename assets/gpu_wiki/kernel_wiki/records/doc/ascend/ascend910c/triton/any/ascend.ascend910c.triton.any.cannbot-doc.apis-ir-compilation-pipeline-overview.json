@@ -1,0 +1,141 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-overview",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 编译流水线总览（TTIR → HFusion → HIVM → LLVM）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 编译流水线总览（TTIR → HFusion → HIVM → LLVM）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "AscendNPU-IR 编译数据流全景：前端到 HFusion 的六个转换 Pass、HFusion/HIVM 两层变换、SIMD/SIMT/MIX 三条后端路径与关键转换 Pass（ConvertHFusionToHIVM、ConvertHIVMToTritonGPU、SplitMixKernel）。"
+  },
+  "title": "编译流水线总览（TTIR → HFusion → HIVM → LLVM）",
+  "summary": "AscendNPU-IR 编译数据流全景：前端到 HFusion 的六个转换 Pass、HFusion/HIVM 两层变换、SIMD/SIMT/MIX 三条后端路径与关键转换 Pass（ConvertHFusionToHIVM、ConvertHIVMToTritonGPU、SplitMixKernel）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "AscendNPU-IR 存在两条主编译路径：**Triton 路径**（Triton IR 直接编译到 LLVM，用于标准 Triton kernel）与 **BiShengIR 路径**（经 HFusion → HIVM 两级方言降到 LLVM，用于昇腾 NPU 优化 kernel）。两路径在 SIMD 路径中交汇：HIVM 可转回 TritonGPU 复用其布局编码系统。IR 提取与落盘流程见 ../ir_extraction card"
+   },
+   {
+    "heading": "三条后端路径",
+    "anchor": "item",
+    "gist": "| 路径 | 走向 | 适用场景 | 关键 Pass | | SIMD | HIVM → TritonGPU → LLVM | Cube 矩阵乘密集 | `ConvertHIVMToTritonGPU`，布局用 `FractalSharedEncodingAttr` 适配 Cube | | SIMT | HIVM → LLVM (via DPX) | 逐元素、归约等 Vector 密集 | `ConvertTritonAscendGPUToLLVM`、`GPUToDPX` | | MIX | HIVM → Spli"
+   },
+   {
+    "heading": "方言转换 Pass 速查",
+    "anchor": "pass",
+    "gist": "| 转换 | Pass（CLI 参数） | 详解卡 | | arith/math/linalg/gpu/tensor/torch → HFusion | `convert-{arith,math,linalg,gpu,tensor,torch}-to-hfusion` | frontend_to_hfusion card | | HFusion → HIVM | `convert-hfusion-to-hivm`（`mm-map-mode`: `core_op`/`m"
+   },
+   {
+    "heading": "Pipeline 入口函数",
+    "anchor": "pipeline",
+    "gist": "选项全集见 pipeline_options card，各入口内部 pass 顺序见 pass_dependencies card。"
+   },
+   {
+    "heading": "两级方言的设计动机",
+    "anchor": "item",
+    "gist": "- **HFusion 层**：算子融合减少内存带宽需求、自动调度选择执行策略、自动向量化、多 kernel 分裂支持。变换清单见 hfusion_transforms card。 - **HIVM 层**：高级算子到 Cube/Vector/DMA 指令的硬件抽象、内存分配/多缓冲/同步规划、ND/Fractal 数据布局推断、自动同步注入。变换清单见 hivm_transforms card。 `last_pass.mlir`"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Conversion/Passes.td) - [Passes.h](https://gitcode.com/Ascend/AscendNPU-IR/tr"
+   }
+  ],
+  "key_facts": [
+   "**HFusion 层**：算子融合减少内存带宽需求、自动调度选择执行策略、自动向量化、多 kernel 分裂支持。变换清单见 hfusion_transforms card。",
+   "**HIVM 层**：高级算子到 Cube/Vector/DMA 指令的硬件抽象、内存分配/多缓冲/同步规划、ND/Fractal 数据布局推断、自动同步注入。变换清单见 hivm_transforms card。"
+  ],
+  "implementation": {
+   "snippet": "```python\nFrontend（Triton Python / Torch / Linalg / Arith / Math / GPU / Tensor）\n   │ Triton 路径                     │ BiShengIR 路径\n   ▼                                 ▼\nTriton IR (tt)                   HFusion（算子融合与调度，40+ 变换 Pass）\n   │ ConvertTritonToTritonGPU       │ ConvertHFusionToHIVM\n   ▼                                 ▼\nTritonGPU IR (ttg)               HIVM（硬件指令映射，70+ 变换 Pass）\n   │ TritonGPUToLLVM                │ SIMD: HIVM→TritonGPU→LLVM\n   ▼                                 │ SIMT: HIVM→LLVM (DPX)\nLLVM IR                           │ MIX:  SplitMixKernel 分裂 Cube/Vector\n                                    ▼\n                                 LLVM / CCE 指令 → Ascend NPU 二进制\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

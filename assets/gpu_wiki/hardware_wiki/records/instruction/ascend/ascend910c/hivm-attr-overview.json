@@ -1,0 +1,43 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-attr-overview",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.attr-overview",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.attr-overview"
+  ],
+  "semantics": "HIVM 属性类型系统五类组成：枚举属性（30+）、参数化属性（DataLayout/AddressSpace/Pipe/BlockMapping 等）、标记属性（multi_buffer/part_of_mix 等）、类型约束、接口与 Trait 的全景索引。",
+  "constraints": [
+   "接口（HIVMStructuredOpInterface、HIVMCoreTypeInterface、HIVMInferCoreTypeInterface、HIVMUnitFlagEnabledInterface、OpLayoutInterface）：编译器 Pass 与操作之间的契约，见 attr_interfaces card。",
+   "Trait（MacroOpTrait、CoreTypeTrait、ElementwiseNaryOpTrait、BroadcastableOTF 等）：操作行为约束与分类标记，见 attr_traits card。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 属性类型系统总览",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_overview"
+   }
+  ]
+ }
+}

@@ -1,0 +1,160 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.elementwise.cannbot-doc.guides-migration-fused-swiglu-migration",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|elementwise|guides-migration-fused-swiglu-migration|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-elementwise-activation",
+   "guides-migration-fused-swiglu-migration",
+   "migration",
+   "quality-compatibility-version_migration"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Fused SwiGLU GPU→NPU 迁移对照"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Fused SwiGLU GPU→NPU 迁移对照",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Fused SwiGLU（fwd/bwd_b/bwd_x/bwd_w 四 kernel）GPU→NPU 迁移 Diff：libdevice 替换、autotune 搜索空间重构、tl.sum 轴变换、SPLIT_K 原子操作移除与编译参数配置。"
+  },
+  "title": "Fused SwiGLU GPU→NPU 迁移对照",
+  "summary": "Fused SwiGLU（fwd/bwd_b/bwd_x/bwd_w 四 kernel）GPU→NPU 迁移 Diff：libdevice 替换、autotune 搜索空间重构、tl.sum 轴变换、SPLIT_K 原子操作移除与编译参数配置。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "基于 `fused_swiglu.py`（GPU）与 `fused_swiglu_npu.py`（NPU）对比。适用：SiLU 门控线性单元融合算子（fwd / bwd_b / bwd_x / bwd_w 四子 kernel）迁移。"
+   },
+   {
+    "heading": "Diff 2：fast_sigmoid / fast_silu 数学函数替换",
+    "anchor": "diff-2-fast-sigmoid-fast-silu",
+    "gist": "映射规则：`libdevice.fast_dividef(a, b)` → `tl.fdiv(a, b)`；`libdevice.fast_expf(x)` → `tl.exp(x)`。Triton 内建函数无需额外导入（NPU 侧 CANN libdevice 路径为 `triton.language.extra.cann.libdevice`）。"
+   },
+   {
+    "heading": "Diff 3：Autotune 装饰器与配置（核心差异）",
+    "anchor": "diff-3-autotune",
+    "gist": "- 装饰器：`@maybe_triton_jit` → `@triton.autotune`（顺序保持在 `@triton.jit` 上方，`key` 不变）。 - GPU `else` 分支返回单个固定 Config；NPU 改为列表推导式搜索空间： | Kernel | 搜索维度 | 候选值 | 组合数 | | fwd | BM×BN×BK | [128,256,512]×[64,128,256,512]×[32,64,128,512] | 48 | | bwd_b | BM×BN | range(16,129"
+   },
+   {
+    "heading": "Diff 4：前向 kernel 指针算术",
+    "anchor": "diff-4-kernel",
+    "gist": "GPU：循环外预计算 offset（含 `% M` 取余）+ 循环内指针递增 `x_ptrs += BLOCK_SIZE_K`。 NPU：移除取余，循环内每次重算 offset 与完整 mask： 原因：指针递增在 NPU 编译后可能产生不可预期行为；w_g/w_fc 共享同一组 `g_fc_offs`/`g_fc_mask`。"
+   },
+   {
+    "heading": "Diff 5：bwd_b 的 tl.sum 轴变换",
+    "anchor": "diff-5-bwd-b-tl-sum",
+    "gist": "配套指针布局同步调整：GPU `dy_ptr + (row_off[None,:] * N + col_off[:,None])` → NPU `dy_ptr + (row_off[:,None] * N + col_off[None,:])`。目的：适配 NPU 内存访问连续性。"
+   },
+   {
+    "heading": "Diff 6：bwd_w 循环方向与 SPLIT_K 移除（含负面结论）",
+    "anchor": "diff-6-bwd-w-split-k",
+    "gist": "**注意（避坑）**：当前 NPU 版 SPLIT_K 固定为 1，**不支持多 SPLIT_K 并行归约**；如需 SPLIT_K > 1 须重新实现原子操作（NPU 的 `tl.atomic_cas`/`tl.atomic_xchg` 行为可能与 GPU 不同，需实测）。"
+   },
+   {
+    "heading": "Diff 7：编译参数（NPU 特有）",
+    "anchor": "diff-7-npu",
+    "gist": "| Kernel | 类型 | enable_auto_bind_sub_block | enable_flatten | multibuffer | 其他 | | fwd | CV 融合 | True | False | True | set_workspace_multibuffer=2, sync_solver=True, limit_auto_multi_buffer_of_local_buffer=\"no-limit\" | | bwd_b | 纯 Vector | False | True | True"
+   },
+   {
+    "heading": "Diff 8：测试代码",
+    "anchor": "diff-8",
+    "gist": "`device=\"cuda\"` → `torch.device(\"npu\")`；加 `torch.manual_seed(1024)` 保证可复现；用 `torch.load` 读 GPU dump 数据做三方对比（NPU vs GPU vs CPU FP32）；加 `torch_npu.profiler`；`torch.npu.synchronize()` 替代 cuda 版；打印 `kernel.best_config` 查看 autotune 结果。"
+   },
+   {
+    "heading": "910_95 特别注意",
+    "anchor": "910-95",
+    "gist": "| 特性 | 说明 | | multibuffer 默认值 | 910_95 默认 `False`（910B 默认 True），必须显式 `=True` | | UB 容量 | 910_95 为 256KB，允许更大 BLOCK_SIZE；910B 应限制搜索空间 | | 搜索空间 | 48 配置首次 autotune 耗时长，控制在 20 个以内 | | SPLIT_K | 仅支持 SPLIT_K=1 |"
+   }
+  ],
+  "key_facts": [
+   "装饰器：`@maybe_triton_jit` → `@triton.autotune`（顺序保持在 `@triton.jit` 上方，`key` 不变）。",
+   "GPU `else` 分支返回单个固定 Config；NPU 改为列表推导式搜索空间："
+  ],
+  "implementation": {
+   "snippet": "```python\n# GPU\nfrom maybe_triton_jit import maybe_triton_jit\nfrom triton.language.extra import libdevice\nfrom .utils import is_hopper, is_ampere\n# NPU\nimport torch_npu\n# from maybe_triton_jit import maybe_triton_jit   # 注释，改用标准 @triton.autotune\n# from triton.language.extra import libdevice     # 注释，改用 tl.fdiv / tl.exp\nfrom utils import is_hopper, is_ampere\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/migration/fused_swiglu_migration.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

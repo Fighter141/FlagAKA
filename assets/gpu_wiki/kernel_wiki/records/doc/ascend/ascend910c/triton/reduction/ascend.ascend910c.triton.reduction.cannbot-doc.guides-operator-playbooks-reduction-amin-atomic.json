@@ -1,0 +1,155 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.guides-operator-playbooks-reduction-amin-atomic",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|guides-operator-playbooks-reduction-amin-atomic|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-reduction",
+   "guides-operator-playbooks-reduction-amin-atomic",
+   "implementation",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Reduction Amin Atomic 设计走查"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Reduction Amin Atomic 设计走查",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "原子操作归约（amin）优化：非reduce轴很小时将reduce轴映射多核，提供循环内/外两种原子操作方案（减少存储vs减少竞争），通过二次切分+计算重组提升性能，适用于M<<N（如16×262144）的极端shape比例场景"
+  },
+  "title": "Reduction Amin Atomic 设计走查",
+  "summary": "原子操作归约（amin）优化：非reduce轴很小时将reduce轴映射多核，提供循环内/外两种原子操作方案（减少存储vs减少竞争），通过二次切分+计算重组提升性能，适用于M<<N（如16×262144）的极端shape比例场景",
+  "sections": [
+   {
+    "heading": "任务特征",
+    "anchor": "item",
+    "gist": "- **数据尺寸**：(16, 262144)，非reduce轴很小，reduce轴很大 - **策略**：将reduce轴映射到多核，通过原子操作实现跨线程块归约"
+   },
+   {
+    "heading": "优化内容",
+    "anchor": "item",
+    "gist": "- 调整切分策略，由非reduce轴映射多核调整为reduce轴映射多核 - 为了不超过硬件缓存，kernel内对列进行二次切分"
+   },
+   {
+    "heading": "优化内容",
+    "anchor": "item",
+    "gist": "- 利用curr_min保持矩阵结构，维护中间结果 - 将多次归约合并为一次归约，减少归约次数"
+   },
+   {
+    "heading": "方案一：循环内进行原子操作",
+    "anchor": "item",
+    "gist": "**特点**： - 减少了中间存储 - 但增加了原子操作频率"
+   },
+   {
+    "heading": "方案二：循环外进行原子操作",
+    "anchor": "item",
+    "gist": "**特点**： - 通过集中执行原子操作减少了竞争 - 需要额外存储空间，适合大规模数据"
+   },
+   {
+    "heading": "优化内容",
+    "anchor": "item",
+    "gist": "- 切分能被对应shape整除 - Grid数尽量大但不超过AI core（BLOCK_SIZE_N=8192，使grid=32） - 在UB用满的前提下，进行kernel内切分大小调整"
+   },
+   {
+    "heading": "总结",
+    "anchor": "item",
+    "gist": "1. 非reduce轴很小、reduce轴很大时，将reduce轴映射到多核并结合原子操作 2. 两种原子操作方案各有优劣：方案一减少存储但原子操作频繁，方案二集中原子操作但需额外空间 3. 确定核数后，若超过硬件缓存，可以考虑二次切分 4. 调整切分和核数配置，尽量保证在不超出UB的前提下尽量用满UB"
+   }
+  ],
+  "key_facts": [
+   "**数据尺寸**：(16, 262144)，非reduce轴很小，reduce轴很大",
+   "**策略**：将reduce轴映射到多核，通过原子操作实现跨线程块归约",
+   "调整切分策略，由非reduce轴映射多核调整为reduce轴映射多核",
+   "为了不超过硬件缓存，kernel内对列进行二次切分",
+   "利用curr_min保持矩阵结构，维护中间结果",
+   "将多次归约合并为一次归约，减少归约次数",
+   "通过集中执行原子操作减少了竞争",
+   "需要额外存储空间，适合大规模数据"
+  ],
+  "implementation": {
+   "snippet": "```python\n## 简单方式：非reduce轴映射多核\ngrid = lambda meta: (triton.cdiv(M, meta['BLOCK_SIZE_M']),)\n\n## 错误：优化方式：reduce轴映射多核\ngrid = lambda meta: (triton.cdiv(N, meta['BLOCK_SIZE_N']),)\n\n## Kernel内对列进行二次切分\nfor n_start in range(0, BLOCK_SIZE_N, SUB_BLOCK_SIZE_N):\n    n_offsets = pid * BLOCK_SIZE_N + n_start + tl.arange(0, SUB_BLOCK_SIZE_N)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/reduction_amin_atomic.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

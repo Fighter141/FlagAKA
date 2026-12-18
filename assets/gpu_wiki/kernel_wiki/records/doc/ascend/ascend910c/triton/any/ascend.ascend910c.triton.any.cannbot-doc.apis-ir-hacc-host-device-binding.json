@@ -1,0 +1,133 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hacc-host-device-binding",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hacc-host-device-binding|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hacc-host-device-binding",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HACC Host-Device 函数绑定（HostFuncType 与 FuncRefAttr 系列）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HACC Host-Device 函数绑定（HostFuncType 与 FuncRefAttr 系列）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HostFuncType 8 类 Host 辅助函数角色（tiling_function / infer_output_shape / infer_workspace_shape / sync_block_lock 推断等）与 FuncRefAttr 符号绑定属性，及完整 Host-Device 绑定 IR 形态。"
+  },
+  "title": "HACC Host-Device 函数绑定（HostFuncType 与 FuncRefAttr 系列）",
+  "summary": "HostFuncType 8 类 Host 辅助函数角色（tiling_function / infer_output_shape / infer_workspace_shape / sync_block_lock 推断等）与 FuncRefAttr 符号绑定属性，及完整 Host-Device 绑定 IR 形态。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Device Kernel 执行前，Host 端需先跑一批辅助函数（算 Tiling、推输出形状、推 workspace 大小等）。HACC 用 `HostFuncType` 标记 Host 函数角色，用一组 `FuncRefAttr` 属性把这些 Host 函数符号绑定到 Device 函数上。"
+   },
+   {
+    "heading": "HostFuncType 完整列表",
+    "anchor": "hostfunctype",
+    "gist": "| 枚举值 | 整数 | 助记符 | 绑定属性（挂在 Device 函数上） | | `kEntry` | 1 | `host_entry` | —（Host 入口，自身角色标记） | | `kTilingFunction` | 2 | `tiling_function` | `hacc.tiling_function` | | `kInferOutputShapeFunction` | 3 | `infer_output_shape_function` | `hacc.infer_output_shape_fun"
+   },
+   {
+    "heading": "各绑定函数职责",
+    "anchor": "item",
+    "gist": "| 函数 | 职责 | | TilingFunction | 按输入形状与设备规格计算 Tiling 参数（分块大小、迭代次数），结果作为 `tiling_data` 参数传给 Device Kernel | | InferOutputShapeFunction | 推断动态形状 Kernel 的输出张量形状，供 Host 预分配输出内存 | | InferWorkspaceShapeFunction | 推断 workspace 大小（workspace 参数语义见 [kernel_args card](kernel"
+   },
+   {
+    "heading": "完整绑定 IR 示例",
+    "anchor": "ir",
+    "gist": "相关：function_management card、kernel_args card、overview card"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HACCAttrs.td#L110-L225](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HACC/IR/HACCAttrs.td#L110-L225)"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\nfunc.func @tiling_func(%arg0: tensor<?x?xf16>) -> (i64, i64)\n  attributes {hacc.function_kind = # hacc.function_kind<HOST>,\n              hacc.host_func_type = # hacc.host_func_type<tiling_function>} { ... }\n\nfunc.func @infer_shape(%arg0: tensor<?x?xf16>) -> tensor<?x?xf16>\n  attributes {hacc.function_kind = # hacc.function_kind<HOST>,\n              hacc.host_func_type = # hacc.host_func_type<infer_output_shape_function>} { ... }\n\nfunc.func @device_kernel(\n  %input: tensor<?x?xf16>, %output: tensor<?x?xf16>,\n  %t1: i64 {hacc.arg_type = # hacc.arg_type<tiling_data>},\n  %t2: i64 {hacc.arg_type = # hacc.arg_type<tiling_data>}\n) attributes {\n  hacc.function_kind = # hacc.function_kind<DEVICE>,\n  hacc.tiling_function = # hacc.tiling_function<@tiling_func>,\n  hacc.infer_output_shape_function = # hacc.infer_output_shape_function<@infer_shape>\n} { ... }\n\n// Host 入口：组织 Device Kernel 调用\nfunc.func @host_entry(%arg0: tensor<?x?xf16>) -> tensor<?x?xf16>\n  attributes {hacc.function_kind = # hacc.function_kind<HOST>,\n              hacc.host_func_type = # hacc.host_func_type<host_entry>} {\n  %r = func.call @device_kernel(%arg0, ...) : (tensor<?x?xf16>, ...) -> tensor<?x?xf16>\n  return %r : tensor<?x?xf16>\n}\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hacc/host_device_binding.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

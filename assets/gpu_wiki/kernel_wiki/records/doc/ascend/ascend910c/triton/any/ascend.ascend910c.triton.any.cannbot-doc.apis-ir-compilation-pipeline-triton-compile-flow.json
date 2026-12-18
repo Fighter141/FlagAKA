@@ -1,0 +1,158 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-triton-compile-flow",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-triton-compile-flow|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-triton-compile-flow",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 编译流程主线（Python → TTIR → Linalg → NPU 二进制）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Triton-Ascend 编译流程主线（Python → TTIR → Linalg → NPU 二进制）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "面向新手的 Triton-Ascend 编译主线：AST→TTIR→TTIR 优化→Ascend Passes→Linalg IR→BiSheng Compiler 的数据流、三条后端路径（A2/A3、910_95、SIMT Only）、编译缓存机制与中间 IR dump 调试入口。"
+  },
+  "title": "Triton-Ascend 编译流程主线（Python → TTIR → Linalg → NPU 二进制）",
+  "summary": "面向新手的 Triton-Ascend 编译主线：AST→TTIR→TTIR 优化→Ascend Passes→Linalg IR→BiSheng Compiler 的数据流、三条后端路径（A2/A3、910_95、SIMT Only）、编译缓存机制与中间 IR dump 调试入口。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "本卡面向新手讲清编译主线；阶段划分、各阶段输入/输出格式与路径选择代码的分析视角版本见 triton_pipeline_overview card，BiShengIR 侧（HFusion/HIVM 内部）总览见 overview card。 核心路径：`Python AST → TTIR → TTIR 优化 → Ascend Passes → Linalg IR → BiSheng Compiler → NPU 二进制`。"
+   },
+   {
+    "heading": "关键概念",
+    "anchor": "item",
+    "gist": "| 概念 | 说明 | | TTIR | Triton Tensor IR，基于 `tt` 方言的高层 IR | | Linalg IR | MLIR 线性代数方言，Ascend 编译路径的核心 IR（落盘为 `kernel.ttadapter.mlir`） | | Ascend Passes | TTIR→Linalg 的转换与优化 Pass 集合 | | HFusion / HIVM | 昇腾算子融合方言 / 异构指令虚拟机方言（BiSheng Compiler 内部使用） | | BiSheng Compil"
+   },
+   {
+    "heading": "主流水线",
+    "anchor": "item",
+    "gist": "各 Ascend Pass 作用清单见 ascend_passes card，TritonToLinalg 转换器表见 triton_to_linalg card。"
+   },
+   {
+    "heading": "三条后端路径",
+    "anchor": "item",
+    "gist": "| 路径 | 平台 | 入口函数 | 关键 bishengir-compile 参数 | | A: A2/A3（910B） | Ascend910B 等 | `linalg_to_bin_enable_npu_compile_A2_A3` | `--enable-hfusion-compile=true --enable-hivm-compile=true --enable-triton-kernel-compile=true --enable-auto-multi-buffer=True --enable-aut"
+   },
+   {
+    "heading": "编译缓存",
+    "anchor": "item",
+    "gist": "- 默认缓存目录 `~/.triton/cache`，可用 `TRITON_CACHE_DIR` 自定义。 - 缓存键 = kernel 源码 + 参数签名 + NPUOptions 全部字段 + 目标架构 的哈希；任一变化即重编译。 - `TRITON_ALWAYS_COMPILE=1` 强制绕过缓存。"
+   },
+   {
+    "heading": "调试 dump 入口",
+    "anchor": "dump",
+    "gist": "`TRITON_DEBUG=1`（或 `debug=True`）后，各阶段 IR 落盘到缓存目录： | 文件 | 内容 | | `kernel.ttir.mlir` | 优化后的 TTIR | | `kernel.ttadapter.mlir` | Ascend Passes 后的 Linalg IR | | `kernel.npuir.mlir` | BiSheng Compiler 输出的 NPU IR（编译失败时也会保存） | | `kernel.llir.mlir` / `kernel.ll` | LLVM"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. 编译路径按 `is_compile_on_910_95` 自动选择，无需手动干预。 2. `_check_bishengir_api_change()` / `_check_bishengir_is_regbased()` 检测 BiSheng Compiler 版本并适配 API 差异。 3. UB 溢出由 BiSheng Compiler 编译期检测报错；`--enable-print-memory-allocated-size` 打印内存分配明细。 4. 编译成功后从 `libkernel.so` 回调"
+   },
+   {
+    "heading": "常用环境变量速查",
+    "anchor": "item",
+    "gist": "| 变量 | 作用 | | `ASCEND_HOME_PATH` | CANN 安装路径（必须） | | `TRITON_ASCEND_ARCH` | 手动指定架构（Ascend910B1~B4 / 910_9362~9392 / 910_9579~9599 / Ascend310B1~B4） | | `TRITON_ALL_BLOCKS_PARALLEL` | 启用 AutoBlockify 逻辑核→物理核调整 | | `TRITON_COMPILE_ONLY` | 仅编译不执行 | | `TRITON_DISA"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [compiler.py#L72-L93](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/backend/compiler.py#L72-L93) - [compiler.py#L95-L168](https://gitcode.com/A"
+   }
+  ],
+  "key_facts": [
+   "默认缓存目录 `~/.triton/cache`，可用 `TRITON_CACHE_DIR` 自定义。",
+   "缓存键 = kernel 源码 + 参数签名 + NPUOptions 全部字段 + 目标架构 的哈希；任一变化即重编译。",
+   "`TRITON_ALWAYS_COMPILE=1` 强制绕过缓存。"
+  ],
+  "implementation": {
+   "snippet": "```python\nPython Kernel (@triton.jit)\n  → Python AST\n  → TTIR 生成（tt 方言）                # 见 ttir_generation card\n  → TTIR 优化 make_ttir                  # Inliner/Combine/Canonicalizer/ReorderBroadcast/CSE/LICM/SymbolDCE/LoopUnroll，见 ttir_optimization card\n  → Ascend Passes ttir_to_linalg         # AutoBlockify → [DAG 调度] → TritonToStructured → DiscreteMaskAccessConversion\n#   → TritonToAnnotation → TritonToUnstructured → TritonToHIVM/HFusion/LLVM\n#   → BubbleUpOperation → TritonToStructured(二次) → TritonToLinalg，见 ascend_passes card\n  → Linalg IR（linalg/memref/arith/scf）\n  → bishengir-compile（按平台三选一）\n  → NPU Binary（kernel.o / kernel_reloc.o）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/triton_compile_flow.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

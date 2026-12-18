@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.guides-ir-ir-extraction",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|guides-ir-ir-extraction|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "guides-ir-ir-extraction",
+   "implementation"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): IR 提取（run_and_extract.sh）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): IR 提取（run_and_extract.sh）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "从 Triton-Ascend 编译过程提取 TTIR / TTAdapter / last_pass.mlir 的完整流程：环境变量、bishengir-compile 参数、dump flag 探测、autotune 去重与验证诊断。"
+  },
+  "title": "IR 提取（run_and_extract.sh）",
+  "summary": "从 Triton-Ascend 编译过程提取 TTIR / TTAdapter / last_pass.mlir 的完整流程：环境变量、bishengir-compile 参数、dump flag 探测、autotune 去重与验证诊断。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`run_and_extract.sh <script>.py` 运行 Triton kernel 脚本触发编译并转储 IR，再经 `bishengir-compile` 提取每个 kernel 最终阶段的 `last_pass.mlir`，供 IR 分析工作流消费。输出目录为 `IR_OUTPUT_DIR`（由调用方 harness 设置；未设置时回落到 `scripts/../ir_output/`），旧文件不清除、同名覆盖。"
+   },
+   {
+    "heading": "环境变量",
+    "anchor": "item",
+    "gist": "| 变量 | 值 / 默认 | 用途 | | `TRITON_DEBUG` | `1` | 启用 IR 转储目录 | | `TRITON_ALWAYS_COMPILE` | `1` | 强制重新编译，忽略缓存 | | `TRITON_DISABLE_LINE_INFO` | `0` | 保留源代码行信息 | | `TRITON_DISABLE_FFTS` | `1` | 禁用 FFTS（910_95 不支持） | | `BISHENGIR_COMPILE` | 必填或 PATH 可寻 | bishengir-com"
+   },
+   {
+    "heading": "提取流程",
+    "anchor": "item",
+    "gist": "1. 带上述 `TRITON_*` 环境变量运行 python 脚本，触发编译并转储 IR（stdout  tee 到 `/tmp/triton_compile_run.log`）。 2. 解析 stdout 中 `Dumping intermediate results to <dir>` 行，得到 dump 目录列表。 3. **autotune 去重**：`@triton.autotune` 每个配置变体生成一个 dump 目录；从 `kernel.ttadapter.mlir` 提取 kernel 名（依次"
+   },
+   {
+    "heading": "IR dump flag 探测",
+    "anchor": "ir-dump-flag",
+    "gist": "优先级：`BISHENGIR_PRINT_IR_FLAG`（env 强制）> `--mlir-print-ir-after-all` > `--bishengir-print-ir-after=hivm-inject-sync` > `--print-after-all`（按 `bishengir-compile --help` 探测）。 - `--mlir-print-ir-after-all` / `--print-after-all`：输出含多个 `IR Dump After` 段，脚本取**最后一个**段（"
+   },
+   {
+    "heading": "输出文件与验证",
+    "anchor": "item",
+    "gist": "| 文件 | 描述 | | `<kernel>_ttir.mlir` | Triton 前端 IR（可选，受 `IR_SAVE_TTIR` 控制） | | `<kernel>_ttadapter.mlir` | 适配器 IR（可选，受 `IR_SAVE_TTADAPTER` 控制） | | `<kernel>_last_pass.mlir` | BishengIR 最终阶段 IR（**必需**，总是生成） | 验证规则：`last_pass.mlir` 必须非空且含 `hivm.hir.` 或 `llvm.` 关键"
+   },
+   {
+    "heading": "重要约束与陷阱",
+    "anchor": "item",
+    "gist": "- `bishengir-compile` 会调 `hivmc-a5` 子进程，**bishengir 的 bin 目录必须在 `$PATH`**；缺失则流程停在 `InjectIR`，不会推进到 LLVM IR。 - 编译阶段段错误通常是 Triton 缓存中不兼容的预编译头：`rm -rf ~/.triton/cache/*` 后再排查。 - 脚本的环境激活（conda / Ascend toolkit / PATH）由调用方 harness 完成，脚本内不写死路径。"
+   }
+  ],
+  "key_facts": [
+   "`--mlir-print-ir-after-all` / `--print-after-all`：输出含多个 `IR Dump After` 段，脚本取**最后一个**段（含段名）作为 last_pass。",
+   "`--bishengir-print-ir-after=<pass>`：stdout 直接就是该 pass 后的 IR，整文件采用。",
+   "三者都不可用时告警并跳过 bishengir 提取，`last_pass.mlir` 不生成。",
+   "缺 `ttir` → Triton 前端编译失败，检查 kernel 语法。",
+   "有 `ttir` 缺 `ttadapter` → adapter 转换失败，检查 Triton 方言→memref 适配 pass。",
+   "`last_pass` 无效 → 流水线停在 HIVM→LLVM lowering 之前：多为 `hivmc` 不在 PATH 或编译器内部错误，查 `/tmp/kernel_*_full_ir_dump.txt`。",
+   "`bishengir-compile` 会调 `hivmc-a5` 子进程，**bishengir 的 bin 目录必须在 `$PATH`**；缺失则流程停在 `InjectIR`，不会推进到 LLVM IR。",
+   "编译阶段段错误通常是 Triton 缓存中不兼容的预编译头：`rm -rf ~/.triton/cache/*` 后再排查。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/ir/ir_extraction.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

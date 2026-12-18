@@ -1,0 +1,142 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.apis-ir-compilation-pipeline-triton-to-linalg",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|apis-ir-compilation-pipeline-triton-to-linalg|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-triton-to-linalg",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): TritonToLinalg 转换（TTIR → Linalg IR 与元数据解析）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): TritonToLinalg 转换（TTIR → Linalg IR 与元数据解析）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "TritonToLinalg Pass 的转换器全集（tt 操作 → linalg/memref/tensor/func）、named_ops 等编译选项、mix_mode/parallel_mode 的确定与影响、_parse_linalg_metadata 提取的元数据字段与 kernel 命名规则。"
+  },
+  "title": "TritonToLinalg 转换（TTIR → Linalg IR 与元数据解析）",
+  "summary": "TritonToLinalg Pass 的转换器全集（tt 操作 → linalg/memref/tensor/func）、named_ops 等编译选项、mix_mode/parallel_mode 的确定与影响、_parse_linalg_metadata 提取的元数据字段与 kernel 命名规则。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "SIMD 路径核心转换：`ttir_to_linalg()` 序列的第 12 步（前 11 步见 ascend_passes card），用 MLIR DialectConversion 框架把 `tt` 操作映射为 linalg/memref/tensor/func。Linalg IR 是 Triton 前端与 BiSheng Compiler 的桥梁。 注意：`ttir_to_linalg()` 返回**字符串**而非 Module（后续 `linalg_to_bin_*`"
+   },
+   {
+    "heading": "转换器全集",
+    "anchor": "item",
+    "gist": "| 转换器 | 转换目标 | | StoreConverter | `tt.store` → `memref.copy` | | LoadConverter | `tt.load` → `memref.copy` + `bufferization.to_tensor` | | AddPtrConverter / AdvanceConverter | `tt.addptr` / `tt.advance` → `memref.reinterpret_cast` | | GetProgramIDConverter / G"
+   },
+   {
+    "heading": "编译选项",
+    "anchor": "item",
+    "gist": "| 选项 | 默认 | 说明 | | `globalKernel` | False | 是否全局 kernel | | `namedOps` | True（NPU 路径） | True 生成 `linalg.matmul` 等命名操作（BiSheng 可直接识别优化）；False 用 `linalg.generic`，表达更通用但优化空间小 | | `enableNd2nzOnVector` | False | Vector 核心启用 ND→NZ 布局转换 | | `enableSelectAnalysis` |"
+   },
+   {
+    "heading": "mix_mode / parallel_mode",
+    "anchor": "mix-mode-parallel-mode",
+    "gist": "由 TritonToLinalg 在转换中按操作类型确定，编码进函数属性并拼进 kernel 名： | mix_mode | 含义 | BiSheng Compiler 行为 | | `aiv` | Vector 核心（纯向量操作） | HFusion Vector 路径 | | `aic` | Cube 核心（含矩阵乘） | HFusion Cube 路径，禁用 HFusion 向量化 | | `mix_simd_simt` | 混合（含离散访存） | SIMD 部分走 HFusion，SIMT 部分走 Trit"
+   },
+   {
+    "heading": "元数据解析（_parse_linalg_metadata）",
+    "anchor": "parse-linalg-metadata",
+    "gist": "| 字段 | 正则来源 | 说明 | | `mix_mode` | `mix_mode = \"...\"` 函数属性 | 混合执行模式 | | `parallel_mode` | `parallel_mode = \"...\"` | 并行模式 | | `kernel_name` | `func.func @(\\w+)` | kernel 函数名 | | `tensor_kinds` | `tt.tensor_kind = N` | 0=输入，1=输出，供 BiSheng 内存规划 | | `bitcodes` | `b"
+   },
+   {
+    "heading": "转换示例",
+    "anchor": "item",
+    "gist": "TTIR 输入的 `tt.dot`： Linalg 输出（named_ops=True）： 函数级形态：`!tt.ptr<f32>` 参数 → `memref<?xf32>`（带 `{tt.divisibility = 16, tt.tensor_kind = 0|1}` 属性），函数带 `attributes {mix_mode = \"aiv\", parallel_mode = \"simd\"}`；load → `memref.subview` + `bufferization.to_tensor`，逐元素加法 →"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [compiler.py#L95](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/backend/compiler.py#L95) - [compiler.py#L288](https://gitcode.com/Ascend/triton"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n%dot = tt.dot %a, %b, %c : tensor<64x64xf32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/triton_to_linalg.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

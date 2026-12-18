@@ -1,0 +1,43 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend950.arch-feature.dav3510-simd-register-file-and-ub-banks",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend950",
+  "product": null,
+  "feature": "dav3510-simd-register-file-and-ub-banks",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "arch35"
+   ],
+   "products": [
+    "ascend950",
+    "ascend950dt"
+   ]
+  }
+ },
+ "facts": {
+  "what": "DAV_3510 adds a 128 KB per-AIV Register File (RegTensor VL=256B, MaskReg 32B, UnalignRegForLoad/Store) between Unified Buffer (256 KiB) and the VEC ALU, and upgrades UB bank groups to 2 read + 2 write ports (allowing 2R0W or 1R1W per cycle vs 1R or 1W on V220).",
+  "why_it_matters": "Intermediate vector results remain in RegTensor registers without round-tripping to UB, reducing UB write port contention and bank conflicts.",
+  "parameters": {
+   "register_file_kb_per_aiv": 128,
+   "regtensor_vl_bytes": 256,
+   "maskreg_bytes": 32,
+   "ub_ports_per_bank_group": "2R+2W"
+  },
+  "related_instructions": []
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "dav3510-simd-register-file-and-ub-banks",
+    "kind": "third-party-analysis",
+    "ref": "cannbot-knowledge/common/platforms/concepts/target_ascend950pr"
+   }
+  ]
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-opt.optimizations-operator-optimization-adain",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|optimizations-operator-optimization-adain|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-normalization",
+   "compute-reduction",
+   "implementation-atomic",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-adain",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Adaptive Instance Normalization 2D Backward（AdaIN Bwd）优化经验",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "class ModelNew(nn.Module):。"
+  },
+  "technique": "Adaptive Instance Normalization 2D Backward（AdaIN Bwd）优化经验",
+  "what": "class ModelNew(nn.Module):。 — **算子类别**: `adaptive_instance_normalization_2d_backward` **典型特征**: 输入为 4-D `(N, C, H, W)`，沿 `H×W` 维度做 instance 归一化反向传播；需同时输出 `grad_input`、`grad_weight`、`grad_bias` **性能基准**: 几何平均 **1.1096x** vs PyTorch，50/50 cases 通过，优化后相对 Phase 3 基线提升 **3.8662x** ---",
+  "when": "- **不触发**：不满足 本卡「触发条件」所列特征 时本优化点不适用，强行套用通常无收益甚至劣化。 - **不触发**：该改写与算子已有的其他优化手段冲突时（如已由 autotune 覆盖同一参数空间），不重复施加。 - **失效**：结构性改动（切分策略变更、kernel 分裂、模板切换）之后，本卡基于旧结构得出的收益结论失效，需重新判定。",
+  "caveats": [
+   "**必须** 将 AdaIN backward 拆分为：",
+   "`_adain_bwd_reduce`：按 `(N, C)` 统计 `grad_output` 的偏量和、与 `x` 中心化后的交叉量。",
+   "`_adain_bwd_apply`：读取 reduce 阶段的全局累加值，计算最终 `grad_input`。",
+   "**Why**: 单 kernel 同时做全局规约和逐点写回会导致 `grad_weight`/`grad_bias` 计算链与 `grad_input` 计算链相互阻塞，且无法复用 `mean`/`std`/`weight` 的加载；拆开后 apply kernel 可以一次性拿到所有统计量，避免重复读取输入。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nclass ModelNew(nn.Module):\n    def forward(self, grad_output, x, weight, mean, std):\n        N, C, H, W = x.shape\n        orig_dtype = x.dtype\n        S = H * W\n\n        grad_input = torch.empty_like(x)\n        grad_weight = torch.zeros((C,), dtype=torch.float32, device=x.device)\n        grad_bias = torch.zeros((C,), dtype=torch.float32, device=x.device)\n\n        partial_s1 = torch.zeros((N * C,), dtype=torch.float32, device=x.device)\n        partial_s2 = torch.zeros((N * C,), dtype=torch.float32, device=x.device)\n        partial_s3 = torch.zeros((N * C,), dtype=torch.float32, device=x.device)\n\n        BLOCK_S = triton.next_power_of_2(S)\n        if BLOCK_S > 1024:\n            BLOCK_S = 1024\n        NUM_TILES = (S + BLOCK_S - 1) // BLOCK_S\n\n        grid = (N * C, NUM_TILES)\n        _adain_bwd_reduce[grid](...)\n        _adain_bwd_apply[grid](...)\n\n        return grad_input, grad_weight.to(orig_dtype), grad_bias.to(orig_dtype)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/adain.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

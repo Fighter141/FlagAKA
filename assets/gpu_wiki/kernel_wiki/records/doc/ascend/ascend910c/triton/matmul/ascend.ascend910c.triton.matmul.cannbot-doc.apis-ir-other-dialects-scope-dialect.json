@@ -1,0 +1,151 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-other-dialects-scope-dialect",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-other-dialects-scope-dialect|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-other-dialects-scope-dialect",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Scope 方言（scope.scope / outline-scope / inline-scope）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Scope 方言（scope.scope / outline-scope / inline-scope）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Scope 方言提供区域作用域抽象：scope.scope 将操作分组为可携带 tcore_type（CUBE/VECTOR）等属性的逻辑作用域，支持 outline-scope（抽为独立 func.func）与 inline-scope（提升到父区域）两种变换，no_inline 属性控制内联行为。"
+  },
+  "title": "Scope 方言（scope.scope / outline-scope / inline-scope）",
+  "summary": "Scope 方言提供区域作用域抽象：scope.scope 将操作分组为可携带 tcore_type（CUBE/VECTOR）等属性的逻辑作用域，支持 outline-scope（抽为独立 func.func）与 inline-scope（提升到父区域）两种变换，no_inline 属性控制内联行为。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Scope 方言（方言名 `scope`，C++ 命名空间 `::mlir::scope`）提供区域作用域抽象，把一组操作打包为逻辑作用域整体执行。作用域可携带 `tcore_type` 等属性标注计算核心类型（CUBE/VECTOR），是 VF（Vector Function）划分和 Cube/Vector 分区编译的基础设施。核心类型枚举见 overview。"
+   },
+   {
+    "heading": "scope.scope",
+    "anchor": "scope-scope",
+    "gist": "区域作用域，内部操作作为一个整体执行；区域为单块（`SingleBlock`），隐式终止符为 `scope.return`，实现 `RegionBranchOpInterface`。 | 操作数/结果 | 类型 | 说明 | | `no_inline` | `UnitAttr` | 标记该作用域不可被 inline-scope 内联 | | `results` | `Variadic<AnyType>` | 作用域返回值 | | `$region` | `SizedRegion<1>` | 作用域区域 |"
+   },
+   {
+    "heading": "scope.return",
+    "anchor": "scope-return",
+    "gist": "`scope.scope` 区域的终止操作（`Terminator` + `ReturnLike` + `Pure`），返回作用域计算结果："
+   },
+   {
+    "heading": "outline-scope（ModuleOp）",
+    "anchor": "outline-scope-moduleop",
+    "gist": "将每个 `scope.scope` 抽为独立的 `func.func`，作用域属性（如 `tcore_type`）转移到新函数上，原位置替换为 `call`："
+   },
+   {
+    "heading": "inline-scope（ModuleOp）",
+    "anchor": "inline-scope-moduleop",
+    "gist": "将 `scope.scope` 区域内操作提升到父区域；标记了 `no_inline` 的作用域保持原样。 | 选项 | 类型 | 默认 | 说明 | | `force-inline` | bool | false | 强制内联，忽略 `no_inline` |"
+   },
+   {
+    "heading": "典型使用场景",
+    "anchor": "item",
+    "gist": "- **计算核心类型标注**：`tcore_type` 属性标记作用域在 CUBE 或 VECTOR 核心上执行，是 Mix 模式分区编译的输入。 - **VF 划分**：计算图划分为多个 Scope，每个 Scope 对应一个向量化函数。 - **编译流程控制**：`no_inline` 确保关键作用域在编译流程中保持独立边界，不被提前内联打散。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [ScopeOps.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/Scope/IR/ScopeOps.td) - [Passes.td](https://gitcode.com/Ascend/Asce"
+   }
+  ],
+  "key_facts": [
+   "**计算核心类型标注**：`tcore_type` 属性标记作用域在 CUBE 或 VECTOR 核心上执行，是 Mix 模式分区编译的输入。",
+   "**VF 划分**：计算图划分为多个 Scope，每个 Scope 对应一个向量化函数。",
+   "**编译流程控制**：`no_inline` 确保关键作用域在编译流程中保持独立边界，不被提前内联打散。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\nscope.scope : () -> () {\n  scope.return\n} {tcore_type = # hivm.tcore_type<CUBE>}\n\nscope.scope : () -> () {\n  scope.return\n} {no_inline}\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/other_dialects/scope_dialect.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

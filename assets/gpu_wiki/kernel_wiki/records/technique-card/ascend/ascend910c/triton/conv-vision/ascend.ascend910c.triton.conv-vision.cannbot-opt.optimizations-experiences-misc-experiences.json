@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.conv-vision.cannbot-opt.optimizations-experiences-misc-experiences",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|conv-vision|optimizations-experiences-misc-experiences|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "conv-vision",
+   "operators": [
+    "conv2d"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "conv-vision"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "compute-elementwise-arithmetic",
+   "compute-indexing",
+   "compute-neighborhood-convolution",
+   "optimization",
+   "optimizations-experiences-misc-experiences"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton conv-vision kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 杂项优化经验聚合",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "从 40 条杂项融合 + 17 条 Conv + 12 条 Loss + 3 条 Embedding + 2 条 Elementwise + 6 条 solve_tril YAML 经验中蒸馏的核心模式。"
+  },
+  "technique": "杂项优化经验聚合",
+  "what": "从 40 条杂项融合 + 17 条 Conv + 12 条 Loss + 3 条 Embedding + 2 条 Elementwise + 6 条 solve_tril YAML 经验中蒸馏的核心模式。 — 从小类别 YAML 经验中蒸馏的共性模式。涵盖卷积、损失函数、嵌入查找、三角求解等。",
+  "when": "Optimizing Triton conv-vision kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "**经验类型**：Memory Access Optimization",
+   "**适用条件**：Convolution Operations；Causal Conv1D Prefill (sliding window)；data_type: fp16, bf16, fp32；hardware: 910b2, 910b3, 91093, 91095；tensor_shape: nd；core_param: dim=>=512; seqlen=>=32; width=4；level: advanced",
+   "**sliding_window_register_reuse**：将卷积窗口 `[col0, col1, col2, col3]` 维护在 4 个命名寄存器中，每次迭代只 load 一个新 token（col3），其余 3 个值从前次迭代的寄存器移位获得（col0←col1←col2←col3）。相比 reference 实现每 token 需要 4 次 load，load 次数降低 75%。对于 seq_len=2048 的典型 Prefill 场景，每个 program 节省 3×2048=6144 次全局内存 load。这是整个 kernel 中最大的单项性能提升来源。",
+   "**register_shift_zero_cost**：寄存器移位 `col0 = col1; col1 = col2; col2 = col3` 在编译器层面通过寄存器重命名实现，零周期开销。不同于内存拷贝或显式 shuffle，移位不产生任何实际指令。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/experiences/misc_experiences.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

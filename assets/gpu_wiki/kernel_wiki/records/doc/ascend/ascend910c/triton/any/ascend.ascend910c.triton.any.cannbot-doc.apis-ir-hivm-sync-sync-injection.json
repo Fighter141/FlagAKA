@@ -1,0 +1,152 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-sync-sync-injection",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-sync-sync-injection|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-sync-sync-injection",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-synchronization",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 同步注入 Pass（InjectSync / GraphSyncSolver / InjectBlockSync）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 同步注入 Pass（InjectSync / GraphSyncSolver / InjectBlockSync）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM 自动同步注入机制：hivm-inject-sync（启发式，sync-mode NORMAL/BARRIERALL，enable-unit-flag，assume-alive-loops）与 hivm-graph-sync-solver（图求解，Event ID 分配更优）的选项、变换效果、对比与 Pipeline 选择逻辑。"
+  },
+  "title": "HIVM 同步注入 Pass（InjectSync / GraphSyncSolver / InjectBlockSync）",
+  "summary": "HIVM 自动同步注入机制：hivm-inject-sync（启发式，sync-mode NORMAL/BARRIERALL，enable-unit-flag，assume-alive-loops）与 hivm-graph-sync-solver（图求解，Event ID 分配更优）的选项、变换效果、对比与 Pipeline 选择逻辑。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "用户编写的 HIVM IR 通常不含同步操作，编译器根据操作间数据依赖自动插入 `set_flag`/`wait_flag`（操作语义见 sync_pipe_sync card）。注入质量直接决定\"同步开销\"瓶颈（多余 barrier、串行化），分析优化入口见 ../ir_analysis_workflow card 同步开销条目。"
+   },
+   {
+    "heading": "InjectSync Pass（`hivm-inject-sync`，func 级）",
+    "anchor": "injectsync-pass-hivm-inject-sync-func",
+    "gist": "启发式规则：按操作顺序分析数据依赖并插入同步。 | 选项 | 类型 | 默认 | 说明 | | `sync-mode` | SyncMode | NORMAL | NORMAL=按依赖插 set/wait；BARRIERALL=每个操作前后插 pipe_barrier（**仅调试**，性能极差但可排除同步问题） | | `enable-unit-flag` | bool | false | 启用 UnitFlag，处理循环可能零次执行的同步场景 | | `assume-al"
+   },
+   {
+    "heading": "变换效果（NORMAL 模式）",
+    "anchor": "normal",
+    "gist": "BARRIERALL 模式则在每步后插 `hivm.hir.pipe_barrier [PIPE_MTE2] / [PIPE_M] / [PIPE_FIX]` 等，用于二分定位同步 bug。"
+   },
+   {
+    "heading": "GraphSyncSolver Pass（`hivm-graph-sync-solver`，func 级）",
+    "anchor": "graphsyncsolver-pass-hivm-graph-sync-sol",
+    "gist": "基于图的同步求解： 1. **IR 转换**：MLIR → 内部同步图表示（SyncSolverIR）。 2. **图构建**：节点为操作、边为数据依赖。 3. **求解**：图上求解最优同步方案（Event ID 分配 + 同步点选择）。 4. **代码生成**：结果转回 MLIR，插入 set/wait。 | 选项 | 类型 | 默认 | 说明 | | `enable-unit-flag` | bool | false | 启用 UnitFlag | | `enable-tester-mode` | bool"
+   },
+   {
+    "heading": "InjectSync vs GraphSyncSolver",
+    "anchor": "injectsync-vs-graphsyncsolver",
+    "gist": "| 特性 | InjectSync | GraphSyncSolver | | 算法 | 启发式规则 | 图求解 | | Event ID 使用 | 可能较多 | 更优化（8 个/Pipe 的预算内复用更好） | | 同步粒度 | 操作级 | 可更细 | | 编译速度 | 较快 | 较慢 | | 同步质量 | 基本正确 | 冗余同步更少（同步开销更低） | | 调试支持 | BARRIERALL 模式 | Tester 模式 | **Pipeline 选择逻辑**（HIVMPipelines）：`enableHIV"
+   },
+   {
+    "heading": "InjectBlockSync Pass（`hivm-inject-block-sync`）",
+    "anchor": "injectblocksync-pass-hivm-inject-block-s",
+    "gist": "跨 Block 同步注入（操作语义见 sync_block_sync card）： | 选项 | 类型 | 默认 | 说明 | | `block-all-sync` | bool | false | 注入全部 Block 同步 | | `assume-alive-loops` | bool | false | 假设循环至少执行一次 |"
+   },
+   {
+    "heading": "实践要点",
+    "anchor": "item",
+    "gist": "- 怀疑同步 bug 时先用 InjectSync BARRIERALL 验证正确性，再切回 NORMAL/GraphSyncSolver 定位多余或缺失的同步点。 - 性能侧发现同步开销瓶颈时，启用 GraphSyncSolver 是编译器侧的第一手段；其余优化（减少依赖、调整分块）见 ../ir_analysis_workflow card。 相关：sync_overview card、["
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td#L163-L183](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/Transforms/Passes.td#L163-L183) - [Passes.td#L195-L213"
+   }
+  ],
+  "key_facts": [
+   "怀疑同步 bug 时先用 InjectSync BARRIERALL 验证正确性，再切回 NORMAL/GraphSyncSolver 定位多余或缺失的同步点。",
+   "性能侧发现同步开销瓶颈时，启用 GraphSyncSolver 是编译器侧的第一手段；其余优化（减少依赖、调整分块）见 ../ir_analysis_workflow card。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n// 变换前：load → mmadL1 → fixpipe（无同步）\n// 变换后：\nhivm.hir.load ins(%src : ...) outs(%dst_l1 : ...)\nhivm.hir.set_flag [# hivm.pipe<PIPE_MTE2>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\nhivm.hir.wait_flag [# hivm.pipe<PIPE_MTE2>, #hivm.pipe<PIPE_M>, #hivm.event<EVENT_ID0>]\nhivm.hir.mmadL1 ins(...) outs(...)\nhivm.hir.set_flag [# hivm.pipe<PIPE_M>, #hivm.pipe<PIPE_FIX>, #hivm.event<EVENT_ID1>]\nhivm.hir.wait_flag [# hivm.pipe<PIPE_M>, #hivm.pipe<PIPE_FIX>, #hivm.event<EVENT_ID1>]\nhivm.hir.fixpipe ins(...) outs(...)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/sync_sync_injection.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

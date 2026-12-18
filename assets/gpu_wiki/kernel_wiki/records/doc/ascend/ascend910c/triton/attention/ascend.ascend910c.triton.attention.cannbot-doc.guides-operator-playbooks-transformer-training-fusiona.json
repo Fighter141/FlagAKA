@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-transformer-training-fusiona",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-transformer-training-fusiona|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "fusionattention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-normalization",
+   "guides-operator-playbooks-transformer-training-fusiona",
+   "implementation",
+   "implementation-masking",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FusionAttention 算子（attention） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FusionAttention 算子（attention） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: attention（标准稠密 MHA / FlashAttentionScore）。"
+  },
+  "title": "FusionAttention 算子（attention） 实现手册",
+  "summary": "算子类别: attention（标准稠密 MHA / FlashAttentionScore）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 transformer_training_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 FusionAttention 算子（attention）",
+    "anchor": "2-fusionattention-attention",
+    "gist": "**算子类别**: `attention`（标准稠密 MHA / FlashAttentionScore） **典型特征**: Q/K/V 同构，支持 BSH/BSND/BNSD/SBH，可选 pse/sink/mask/scale/keep_prob/inner_precise **性能基准**: 61/61 pass；官方归档最佳 **0.8553x**（`opt_iter_46`）；实验最高 **0.9627x**（Exp32，Ascend910B，NPU7） ⚠️ **关键区分**：FusionAttent"
+   },
+   {
+    "heading": "§2.0 首次生成必读：为什么必须把主要框架写对",
+    "anchor": "2-0",
+    "gist": "FusionAttention 是**精度敏感型**算子：layout 转换、score dot 精度、softmax 单 pass、mask 填充值、sink 处理、keep_prob clamp、inner_precise=2 全 masked 行等任意一条遗漏，都会导致大面积精度失败。首次生成若框架写偏（如三 pass softmax、先归一化 PV、错误 mask 值），后续局部修 bug 很难把性能救回。"
+   },
+   {
+    "heading": "L1.1 精度基准使用 `torch_npu.npu_fusion_attention` + keep_prob clamp",
+    "anchor": "l1-1-torch-npu-npu-fusion-attention-keep",
+    "gist": "- golden 必须调用 `torch_npu.npu_fusion_attention`（其内部已对齐 CANN 实现）。 - `Model.forward` 中若 `keep_prob < 1.0` 必须先 `clamp(min=0.0, max=1.0)`，否则 case 42-45 等 keep_prob=0.85/0.9 场景会因 NPU dropout RNG offset 自增导致失败。 - 参考：[[fusion-attention-golden-precision-paths]]"
+   },
+   {
+    "heading": "L1.2 score dot 必须走原生精度",
+    "anchor": "l1-2-score-dot",
+    "gist": "- fp16 输入：`tl.dot` 直接以 `tl.float16` 输入（`allow_tf32=False`），累加器 `tl.float32`。 - bf16 输入：同样以 `tl.bfloat16` 输入 `tl.dot`。 - **禁止**先将 Q/K cast 到 fp32 再 `tl.dot`：fp16-cast-dot 在极端 score 量级下会产生 ~1e-2 累加偏差，被 exp 放大后 softmax_sum 超 fp32 阈值。"
+   },
+   {
+    "heading": "L1.3 PV 必须延迟归一化",
+    "anchor": "l1-3-pv",
+    "gist": "- 计算顺序：`E = exp(score - row_max)`（按输入精度落盘），然后 `output = (E @ V) / softmax_sum`。 - **禁止**先归一化 `probs = E / softmax_sum` 再 `probs @ V`：该路径 MERE 必然超标。 - 延迟归一化天然兼容 sink（分母含 exp(sink)）与全 masked 行（E=0, sum=Skv → out=0）。"
+   },
+   {
+    "heading": "L1.4 softmax kernel 必须单 pass 并正确处理全 masked 行",
+    "anchor": "l1-4-softmax-kernel-pass-masked",
+    "gist": "- `softmax_max`、`softmax_sum`、`exp` 必须合并为对同一行 score 向量的单次加载，**禁止三 pass 实现**。 - `BLOCK_KV` 必须根据实际 `Skv` 自适应：host 侧 `BLOCK_KV = triton.next_power_of_2(skv)` 作为 `tl.constexpr` 传入，禁止硬编码固定大值。 - 当 `Skv <= 512` 时，优先用 `BLOCK_KV = next_power_of_2(Skv)` 整行加载原地完成 max→exp"
+   },
+   {
+    "heading": "L1.5 mask 填充值与 sink 处理",
+    "anchor": "l1-5-mask-sink",
+    "gist": "- mask 填充值必须是 `-FLT_MAX`（约 `-3.4028234663852886e+38`），**禁止**使用 `float('-inf')`。 - `sink` 必须作为 per-head bias 读入并参与 softmax：影响 `row_max`、`row_sum`，不能忽略。 - `HAS_SINK=False` 仅在 `sink is None` 时使用；只要 `sink` 张量存在，kernel 内必须加载并加到 score 上。"
+   },
+   {
+    "heading": "L1.6 pse 必须支持 broadcast",
+    "anchor": "l1-6-pse-broadcast",
+    "gist": "- `pse` 常见 shape 包括 `[1,8,1,128]`、`[B,N,Sq,Skv]` 等，kernel 内加载时必须按实际维度 broadcast。 - **禁止**假设 pse 与 score tile 同形；对 `[1,8,1,128]` 等维度必须显式处理 broadcast，否则触发 `MemRefLayoutAttrInterface` verify assert。"
+   },
+   {
+    "heading": "L1.7 多 layout 输入在 host 侧统一转 BNSD，禁止强制 `.contiguous()`",
+    "anchor": "l1-7-layout-host-bnsd-contiguous",
+    "gist": "- BSH/BSND/SBH 统一在 host 侧转为 BNSD 后再传入 kernel；kernel 内只处理 BNSD，输出前再转回原始 layout。 - layout 转换使用 `transpose`/`view`/`permute` 即可，**不要**调用 `.contiguous()`。 - 无意义的 host 侧拷贝会显著增加 framework 延迟（实测去 `.contiguous()` 可提升 ~8% geomean）。"
+   },
+   {
+    "heading": "L1.8 输出 buffer 直接按目标 dtype 分配",
+    "anchor": "l1-8-buffer-dtype",
+    "gist": "- `attention_out` 直接分配为 `query.dtype`，避免最后 `.to(query.dtype)` 引入额外 cast kernel。 - `softmax_max` / `softmax_sum` 固定为 `torch.float32`。"
+   },
+   {
+    "heading": "L1.9 grid 并行度必须使用实际物理核数",
+    "anchor": "l1-9-grid",
+    "gist": "- cube-heavy kernel 用 `cube_core_num`，vector-heavy kernel 用 `vector_core_num`，禁止硬编码核数。"
+   }
+  ],
+  "key_facts": [
+   "golden 必须调用 `torch_npu.npu_fusion_attention`（其内部已对齐 CANN 实现）。",
+   "`Model.forward` 中若 `keep_prob < 1.0` 必须先 `clamp(min=0.0, max=1.0)`，否则 case 42-45 等 keep_prob=0.85/0.9 场景会因 NPU dropout RNG offset 自增导致失败。",
+   "参考：[[fusion-attention-golden-precision-paths]]",
+   "fp16 输入：`tl.dot` 直接以 `tl.float16` 输入（`allow_tf32=False`），累加器 `tl.float32`。",
+   "bf16 输入：同样以 `tl.bfloat16` 输入 `tl.dot`。",
+   "**禁止**先将 Q/K cast 到 fp32 再 `tl.dot`：fp16-cast-dot 在极端 score 量级下会产生 ~1e-2 累加偏差，被 exp 放大后 softmax_sum 超 fp32 阈值。",
+   "计算顺序：`E = exp(score - row_max)`（按输入精度落盘），然后 `output = (E @ V) / softmax_sum`。",
+   "**禁止**先归一化 `probs = E / softmax_sum` 再 `probs @ V`：该路径 MERE 必然超标。"
+  ],
+  "implementation": {
+   "snippet": "```python\n# 1. score_kernel (cube): Q@K^T * scale (+pse)(+sink)(+mask) -> Score f32 [B,N,Sq,Skv]\n# 2. softmax_kernel (vector): 行级 online softmax -> E + softmax_max + softmax_sum\n# 3. dropout_kernel (vector): 仅 keep_prob < 1 时触发\n# 4. output_kernel (cube): (E @ V) / softmax_sum -> Out\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/transformer_training__fusionattention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

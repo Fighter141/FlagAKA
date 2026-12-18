@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-constraint.guides-constraints-moe-dist-writing-classification",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|guides-constraints-moe-dist-writing-classification|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "data_movement-communication-collective_communication",
+   "design",
+   "guides-constraints-moe-dist-writing-classification",
+   "mixture_of_experts",
+   "parallelism"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'MoE 分布式/融合算子写法分类（定 category 的路由索引）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoE 分布式/融合算子写法分类（定 category 的路由索引）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MoE、EP、MC2 与带 `_dist.json` 任务的唯一分类入口：按「通信与计算由谁编排、kernel 如何组织」分为 host 编排、融合单 kernel、整步反向三类，给出判别顺序、叠加约束卡与生成形态要求。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (MoE 分布式/融合算子写法分类（定 category 的路由索引）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "MoE、EP、MC2 与带 `_dist.json` 任务的唯一分类入口：按「通信与计算由谁编排、kernel 如何组织」分为 host 编排、融合单 kernel、整步反向三类，给出判别顺序、叠加约束卡与生成形态要求。 **任务契约优先**：`_dist.json.delivery` 高于项目 `triton_op_generator.config.json`；冲突以任务为准，并在 `precheck.json` 记录 `delivery_contract_source=task`。 **未声明 `delivery` 不算契约**：`_dist.json` 只写了 `world_size` 时，门禁不得默认成 `host_orchestrated`， **M3 叠加 M2**：整步任务必须同时满足融合 kernel 与梯度精度约束；不得只读其中一份。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: MoE、EP、MC2 与带 `_dist.json` 任务的唯一分类入口：按「通信与计算由谁编排、kernel 如何组织」分为 host 编排、融合单 kernel、整步反向三类，给出判别顺序、叠加约束卡与生成形态要求。"
+  },
+  "observed": "本卡是 MoE / EP / MC2 与带 `_dist.json` 任务定 `category` 的唯一入口。 先按本卡确定写法类，再去读对应约束卡并逐条摘录其 Layer 1。 不要先按 attention 家族或「非注意力」类别强行归类。",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: MoE、EP、MC2 与带 `_dist.json` 任务的唯一分类入口：按「通信与计算由谁编排、kernel 如何组织」分为 host 编排、融合单 kernel、整步反向三类，给出判别顺序、叠加约束卡与生成形态要求。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/moe_dist_writing_classification.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

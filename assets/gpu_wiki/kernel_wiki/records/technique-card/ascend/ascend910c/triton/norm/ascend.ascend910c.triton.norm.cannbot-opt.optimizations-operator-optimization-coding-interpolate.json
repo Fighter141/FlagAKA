@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-opt.optimizations-operator-optimization-coding-interpolate",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|optimizations-operator-optimization-coding-interpolate|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "compute-indexing",
+   "compute-normalization",
+   "optimization",
+   "optimizations-operator-optimization-coding-interpolate",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton-Ascend Interpolate 算子开发参考文档",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "**PyTorch 正确公式：**"
+  },
+  "technique": "Triton-Ascend Interpolate 算子开发参考文档",
+  "what": "**PyTorch 正确公式：** — 适用于 `interpolate` 算子及相关运算。 ---",
+  "when": "Optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "**现象**：bilinear / bicubic 模式大面积数值不匹配，相对误差达 10%~200%。",
+   "**根因**：浮点除法顺序和整数除法截断导致坐标计算偏差。",
+   "`align_corners=False`：`src = scale * (dst + 0.5) - 0.5`，其中 `scale = src_size / dst_size`（浮点除法）",
+   "`align_corners=True`：`src = dst * (src_size - 1) / (dst_size - 1)`"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# Host 端预计算\ninv_scale_h = float(torch.tensor(H_in / H_out, dtype=torch.float32))\ninv_scale_w = float(torch.tensor(W_in / W_out, dtype=torch.float32))\n\n# Kernel 内只做乘法和加减\nsrc_y = (h_out.to(tl.float32) + 0.5) * inv_scale_h - 0.5\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/coding_interpolate.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-doc.guides-workflows-moe-critical-path",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|guides-workflows-moe-critical-path|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "debugging",
+   "guides-workflows-moe-critical-path",
+   "implementation-synchronization",
+   "mixture_of_experts",
+   "parallelism"
+  ],
+  "triggers": [
+   "consulting Triton moe reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoE 分布式/融合算子关键路径诊断导航"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoE 分布式/融合算子关键路径诊断导航",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MoE/EP 融合或 host 编排算子出现挂死、精度偏移、容量越界、融合变慢时的症状→探针→查卡导航；只给定位顺序与验证信号，不复制约束正文。"
+  },
+  "title": "MoE 分布式/融合算子关键路径诊断导航",
+  "summary": "MoE/EP 融合或 host 编排算子出现挂死、精度偏移、容量越界、融合变慢时的症状→探针→查卡导航；只给定位顺序与验证信号，不复制约束正文。",
+  "sections": [
+   {
+    "heading": "触发条件",
+    "anchor": "item",
+    "gist": "- 多卡 MoE/EP 任务在 verify/bench 阶段挂死、超时、退出码非 0，或结果与参考偏差明显。 - 融合单 kernel 版本比 host 编排基线更慢，或 launch 数检查失败。 - 路由分布变化后出现越界、丢行、重复行、梯度为零等异常。 本卡只做**定位顺序**：先缩小到“通信 / 同步 / 元数据 / tile / 精度 / 契约”哪一层， 再跳到对应约束卡。不要一上来就调 tile 或换后端。"
+   },
+   {
+    "heading": "探针顺序",
+    "anchor": "item",
+    "gist": "1. **先分清挂死还是算错**：进程未退出、日志停在集合调用 → 通信/同步层；进程正常退出但数值偏 → 元数据/精度层。 2. **确认拓扑**：打印 `_dist.json` 的 `world_size`、EP 组大小、rank→device 映射；与 `torchrun --nproc_per_node` 是否一致。 3. **确认集合调用同构**：每个 rank 是否都执行了同一组 `all_gather`/`all_reduce`/`barrier`；空路由 rank 是否被跳过。 4. **确认容量*"
+   },
+   {
+    "heading": "症状 → 查卡",
+    "anchor": "item",
+    "gist": "| 症状 | 优先探针 | 查卡 | | 进程停住、无 kernel 日志 | 第 2、3 步 | moe_dist_constraints card L1.2/L1.6 | | 单 rank 正常、多 rank 结果不一致 | 第 3、5 步 | moe_dist_constraints card L1.7 | | 接收行数超出缓冲 / 越界写 | 第 4"
+   },
+   {
+    "heading": "验证信号",
+    "anchor": "item",
+    "gist": "- **挂死类**：修复后同一用例连续跑多轮（含空 rank、全丢弃、热点路由）均正常退出； 所有 rank 的日志都到达同一 phase 末尾。 - **算错类**：布局类输出精确相等；数值类逐 rank 通过并 `all_reduce(MIN)` 为真； 全丢弃/零 dy/未使用专家三条退化用例得到精确 0。 - **性能类**：同协议下 candidate median 不劣于基线；融合路径的 profiler 行数等于契约值； 同步点数量与 phase 图一致。 - **契约类**：AST 与运行时两项都通"
+   },
+   {
+    "heading": "停止条件",
+    "anchor": "item",
+    "gist": "- 拓扑与用例不一致（world/EP 组大小对不上）时先修用例，不要改 kernel。 - 容量溢出且 `capacity_factor` 已按任务上界时，先确认路由是否合法，不要盲目放大缓冲。 - 融合路径在目标架构缺少设备侧同步能力时，先退回 host 编排基线并记录限制，不要伪造单 launch。"
+   }
+  ],
+  "key_facts": [
+   "多卡 MoE/EP 任务在 verify/bench 阶段挂死、超时、退出码非 0，或结果与参考偏差明显。",
+   "融合单 kernel 版本比 host 编排基线更慢，或 launch 数检查失败。",
+   "路由分布变化后出现越界、丢行、重复行、梯度为零等异常。",
+   "**挂死类**：修复后同一用例连续跑多轮（含空 rank、全丢弃、热点路由）均正常退出；",
+   "**算错类**：布局类输出精确相等；数值类逐 rank 通过并 `all_reduce(MIN)` 为真；",
+   "**性能类**：同协议下 candidate median 不劣于基线；融合路径的 profiler 行数等于契约值；",
+   "**契约类**：AST 与运行时两项都通过，`precheck.json` 的 `delivery_contract_source` 与",
+   "拓扑与用例不一致（world/EP 组大小对不上）时先修用例，不要改 kernel。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/moe_critical_path.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

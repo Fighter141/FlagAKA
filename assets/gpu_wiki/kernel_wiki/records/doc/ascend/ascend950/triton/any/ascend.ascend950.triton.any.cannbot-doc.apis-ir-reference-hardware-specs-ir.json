@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.apis-ir-reference-hardware-specs-ir",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|apis-ir-reference-hardware-specs-ir|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-reference-hardware-specs-ir",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): 硬件规格 IR 映射（DeviceSpec 枚举字段与各型号 TargetDeviceSpecAttr 值）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): 硬件规格 IR 映射（DeviceSpec 枚举字段与各型号 TargetDeviceSpecAttr 值）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "HACC 方言 DeviceSpec 枚举 14 个字段定义、四大系列（910B/910_93/310B/950）共享 BaseSpec 的 bits 级精确值、逐型号核心数差异与"
+  },
+  "title": "硬件规格 IR 映射（DeviceSpec 枚举字段与各型号 TargetDeviceSpecAttr 值）",
+  "summary": "HACC 方言 DeviceSpec 枚举 14 个字段定义、四大系列（910B/910_93/310B/950）共享 BaseSpec 的 bits 级精确值、逐型号核心数差异与",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "把 NPU 型号映射到 HACC 方言 `TargetDeviceSpecAttr` 的字段值，全部数据从源码（NPUTargetSpec.td / HACCAttrs.td）精确提取。架构层面的解读见 npu_hardware_overview。"
+   },
+   {
+    "heading": "DeviceSpec 枚举字段（每个字段 = TargetDeviceSpecAttr 中一个 dl_entry）",
+    "anchor": "devicespec-targetdevicespecattr-dl-entry",
+    "gist": "| 枚举值（整数） | 对应 TargetSpec 字段 | 说明 | | AI_CORE_COUNT(0) | AiCoreCount | AI Core 数量 | | CUBE_CORE_COUNT(1) | CubeCoreCount | Cube Core 数量 | | VECTOR_CORE_COUNT(2) | VectorCoreCount | Vector Core 数量（= 2×Cube） | | UB_SIZE(3) | UbSize | UB 大小（bits） | | L1_SIZE(4) |"
+   },
+   {
+    "heading": "各系列共享 BaseSpec（bits 精确值）",
+    "anchor": "basespec-bits",
+    "gist": "| 字段 | 910B / 910_93 | 310B | 950（910_95/950PR/950DT） | | UbSize | 1572864（192KB） | 2097152（256KB） | 2031616（248KB，预留 8KB） | | L1Size | 4194304（512KB） | 8388608（1024KB） | 4194304（512KB） | | L0aSize / L0bSize | 524288（64KB） | 524288 | 524288 | | L0cSize | 10485"
+   },
+   {
+    "heading": "逐型号核心数（AiCoreCount / CubeCoreCount / VectorCoreCount）",
+    "anchor": "aicorecount-cubecorecount-vectorcorecoun",
+    "gist": "| 系列 | 型号分档 | | 910B | B1/B2 = 24/24/48；B3/B4 = 20/20/40 | | 910_93 | 9362/9372 = 20/20/40；9381/9382/9391/9392 = 24/24/48 | | 310B | B1-B4 全部 = 1/1/1 | | 910_95 | 950z = 4/4/8；9579/957b/957d = 28/28/56；9581/9589/958a/958b = 32/32/64；9599 = 36/36/72 | | 950PR |"
+   },
+   {
+    "heading": "架构系列对比",
+    "anchor": "item",
+    "gist": "| Arch | UB | L1 | L0C | DCache | 代表型号 | | dav-c220 | 192KB | 512KB | 128KB | — | 910B、910_93 | | dav-m300 | 256KB | 1024KB | 128KB | — | 310B | | dav-c310 | 248KB | 512KB | 256KB | 32-120KB | 950 全系列 | 排障提示：UB 溢出报错中的 requires/available 数值单位与本表一致（bits），如 910B"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HACCAttrs.td#L241-L262](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HACC/IR/HACCAttrs.td#L241-L262) - [NPUTargetSpec.td](htt"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n#hacc.target_device_spec<\n#dlti.dl_entry<\"AI_CORE_COUNT\", 24 : i32>,\n#dlti.dl_entry<\"CUBE_CORE_COUNT\", 24 : i32>,\n#dlti.dl_entry<\"VECTOR_CORE_COUNT\", 48 : i32>,\n#dlti.dl_entry<\"UB_SIZE\", 1572864 : i32>,\n#dlti.dl_entry<\"L1_SIZE\", 4194304 : i32>,\n#dlti.dl_entry<\"L0A_SIZE\", 524288 : i32>,\n#dlti.dl_entry<\"L0B_SIZE\", 524288 : i32>,\n#dlti.dl_entry<\"L0C_SIZE\", 1048576 : i32>,\n#dlti.dl_entry<\"UB_ALIGN_SIZE\", 256 : i32>,\n#dlti.dl_entry<\"L1_ALIGN_SIZE\", 256 : i32>,\n#dlti.dl_entry<\"L0C_ALIGN_SIZE\", 4096 : i32>,\n#dlti.dl_entry<\"ARCH\", \"dav-c220\">>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/reference/hardware_specs_ir.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

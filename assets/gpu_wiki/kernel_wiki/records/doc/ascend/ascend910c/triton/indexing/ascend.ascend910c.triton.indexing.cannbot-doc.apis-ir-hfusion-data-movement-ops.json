@@ -1,0 +1,151 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.apis-ir-hfusion-data-movement-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|apis-ir-hfusion-data-movement-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hfusion-data-movement-ops",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 数据搬移操作（interleave / deinterleave / flip / gather / arange / broadcast"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 数据搬移操作（interleave / deinterleave / flip / gather / arange / broadcast",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HFusion 数据重排操作族：interleave/deinterleave 末维交织、flip 翻转、gather 轴向聚集、arange 等差序列，及 broadcast/transpose/concat/pad 的 Linalg 承载方式。"
+  },
+  "title": "HFusion 数据搬移操作（interleave / deinterleave / flip / gather / arange / broadcast",
+  "summary": "HFusion 数据重排操作族：interleave/deinterleave 末维交织、flip 翻转、gather 轴向聚集、arange 等差序列，及 broadcast/transpose/concat/pad 的 Linalg 承载方式。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "在不同形状与布局的张量间做数据重排。`interleave` / `deinterleave` / `flip` / `gather` / `arange` 由 HFusion 自行定义；`broadcast` / `transpose` / `concat` / `pad` 直接由 Linalg 命名操作承载。lowering 后的 HIVM 搬移对应物见 dma_overview 与 [vector_data_movement](../hivm/vector"
+   },
+   {
+    "heading": "interleave",
+    "anchor": "interleave",
+    "gist": "将 n 个同形状输入张量沿最后一维交织成一个输出，当前仅支持 n=2。Traits：`Pure`、`Commutative`、`SameOperandsAndResultRank`、`ReifyRankedShapedTypeOpInterface`。"
+   },
+   {
+    "heading": "deinterleave",
+    "anchor": "deinterleave",
+    "gist": "interleave 的逆操作：沿末维反交织，偶数索引元素进第一个输出、奇数索引进第二个。约束：输入末维大小必须是 2 的倍数。 | `channel_index` | 行为 | | -1 | 输出两个张量（偶数 + 奇数通道） | | 0 | 仅输出偶数索引通道 | | 1 | 仅输出奇数索引通道 |"
+   },
+   {
+    "heading": "flip",
+    "anchor": "flip",
+    "gist": "沿 `flip_axis` 翻转张量，当前仅支持最后一维。"
+   },
+   {
+    "heading": "gather",
+    "anchor": "gather",
+    "gist": "沿指定轴从源张量聚集元素，对应 `triton.language.gather` 语义。 | 操作数 | 类型 | 说明 | | `src` | AnyShaped | 源张量 | | `index` | AnyShaped | 索引张量 | | `init` | AnyShaped | 初始值（DPS） | | `axis` | I64Attr | 聚集轴 | Traits：`AllRanksMatch<[src, index, init]>`、`AllShapesMatch<[index, init]>`、`A"
+   },
+   {
+    "heading": "arange",
+    "anchor": "arange",
+    "gist": "生成等差数列张量：`arange[i, j, k] = offset + stride[0]*i + stride[1]*j + stride[2]*k`。 | 操作数 | 类型 | 说明 | | `offset` | Optional\\<Index\\> | 偏移量（默认 0） | | `strides` | Variadic\\<Index\\> | 各维步长 | | `init` | AnyShaped | 决定输出形状的初始张量 | | `result_tensor` | Optional\\<AnyShaped\\"
+   },
+   {
+    "heading": "Linalg 承载的搬移操作",
+    "anchor": "linalg",
+    "gist": "| 操作 | 说明 | 实现方式 | | `broadcast` | 广播到目标形状 | Linalg 广播语义 | | `transpose` | 维度转置 | Linalg 转置语义 | | `concat` | 沿维拼接 | Linalg 拼接语义 | | `pad` | 边界填充 | Linalg 填充语义 | 注意与内存操作区分：本卡操作都在张量语义层做重排；带 memref 基址与偏移张量的访存（gather_load / scatter_store / indirect_*）属于 [memory_op"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HFusionOps.td#L128-L213](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HFusion/IR/HFusionOps.td#L128-L213) - [HFusionStructure"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n%out = hfusion.interleave %a, %b : tensor<128x256xf32>, tensor<128x256xf32> -> tensor<128x512xf32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hfusion/data_movement_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

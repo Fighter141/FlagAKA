@@ -1,0 +1,47 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-data-movement",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.vector-data-movement",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.vector-data-movement"
+  ],
+  "semantics": "HIVM UB 内数据搬移操作族：vbrc 广播、vtranspose 转置、vinterleave/vdeinterleave 交错、vflip 翻转、vpad 填充、vconcat 拼接、vgather 索引收集的语义、类型白名单与降级映射。",
+  "constraints": [
+   "标量输入：`broadcast_dims` 为空；向量输入：非空，维度 ∈ [0, rank(src))，src 在这些维 size 为 1。",
+   "类型：I8~UI64, F16, BF16, F32, F8E4M3FN, F8E5M2, I1；**I1 输出尾轴需 16 对齐**。",
+   "`vinterleave`：N 个张量在最后一维交错合并，`interleave_channel_nums`（默认 2）必须等于 src 个数；rank 1；→ `hfusion.interleave`。",
+   "`vdeinterleave`：逆操作，`channel_num`（默认 2）+ `index_mode`：`CHANNEL_0(0) / CHANNEL_1(1) / ALL_CHANNELS(999)`（取指定通道或全部）；→ `hfusion.deinterleave`。",
+   "类型：I8/I16/UI16/I32/UI32/I64/UI64, F16, F32, BF16, F8E4M3FN, F8E5M2（interleave 无 I8）。",
+   "OTF 广播（见 vector_overview card）可在计算时随路完成，优先于显式 vbrc。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 数据搬移向量运算（vbrc/vtranspose/vinterleave/vdeinterleave/vflip/vpad/vconcat/vgather）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_data_movement"
+   }
+  ]
+ }
+}

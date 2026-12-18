@@ -1,0 +1,159 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-attr-type-system",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-attr-type-system|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-attr-type-system",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 类型系统约束（MemRef / Tensor / Vector）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 类型系统约束（MemRef / Tensor / Vector）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM 在标准 MLIR 类型上的约束：MemRef 的 AddressSpace 标注与各存储层次可用操作、strided memref 子视图、Tensor/MemRef 双语义选择、元素类型清单与矩阵乘类型组合、类型转换路径与 rank Trait。"
+  },
+  "title": "HIVM 类型系统约束（MemRef / Tensor / Vector）",
+  "summary": "HIVM 在标准 MLIR 类型上的约束：MemRef 的 AddressSpace 标注与各存储层次可用操作、strided memref 子视图、Tensor/MemRef 双语义选择、元素类型清单与矩阵乘类型组合、类型转换路径与 rank Trait。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HIVM 在标准 MLIR 类型（MemRef/Tensor/Vector）上附加 NPU 存储层次、布局与元素类型约束。"
+   },
+   {
+    "heading": "存储层次 × 可用操作",
+    "anchor": "item",
+    "gist": "| 层次 | AddressSpace | 可用操作 | 说明 | | GM | `gm` | load, store, matmul, mix_matmul | 全局内存，所有 Block 共享 | | L1 | `cbuf` | nd2nz, copy, mmadL1 输入 | CBuffer，Block 内共享 | | L0A/L0B | `ca` / `cb` | mmadL1 内部使用 | Cube A/B 矩阵缓冲 | | L0C | `cc` | fixpipe 输入 | Cube 累加器 | | U"
+   },
+   {
+    "heading": "Tensor 约束",
+    "anchor": "tensor",
+    "gist": "1. 遵循 MLIR 标准 Tensor 语义；HIVM 操作多实现 **DestinationStyleOpInterface**，Tensor 经 `outs` 操作数传入。 2. 要求 **RankedTensor**（形状确定）。 3. 大多数操作同时支持 Tensor 与 MemRef 双语义，但同一操作内通常全 Tensor 或全 MemRef。 | 场景 | 推荐类型 | | 函数间传递数据 | MemRef + AddressSpace（层次明确） | | 操作间中间结果 | Tensor（类型更安"
+   },
+   {
+    "heading": "Vector 约束",
+    "anchor": "vector",
+    "gist": "元素类型须为硬件支持类型；形状须匹配 Vector Core 计算单元。不支持组合会触发标量降级（见 vector_scalar_lowering card）。"
+   },
+   {
+    "heading": "元素类型",
+    "anchor": "item",
+    "gist": "支持：f16 / bf16 / f32 / f64（有限）/ i8 / i16 / i32 / i64 / i1。"
+   },
+   {
+    "heading": "矩阵乘类型组合",
+    "anchor": "item",
+    "gist": "| A | B | C | 说明 | | f16 | f16 | f32 | 标准 FP16 乘，FP32 累加 | | f16 | f16 | f16 | FP16 累加 | | bf16 | bf16 | f32 | BF16 乘 | | i8 | i8 | i32 | INT8 量化乘 |"
+   },
+   {
+    "heading": "类型转换路径",
+    "anchor": "item",
+    "gist": "- **bitcast**：位模式不变（总位宽相同）。 - **cast_signed / cast_unsigned**：有/无符号转换（vcast，见 vector_cast_ops card）。 - **FixpipePreQuantMode**：fixpipe 随路在线转换（F322F16/S322I8 等，见 dma_fixpipe card）。"
+   },
+   {
+    "heading": "类型相关 Trait",
+    "anchor": "trait",
+    "gist": "| Trait | 说明 | | `HIVMOpSameOperandsAndResultRank` | 操作数与结果 rank 相同（临时缓冲除外） | | `ElementwiseNaryOpTrait<N>` | N 元逐元操作，rank 相同 | | `StaticMaxRankTrait<MaxRank>` / `NoMaxRankTrait` | 静态最大 rank / 无限制 | | `VectorOnlyTrait<idx>` / `ScalarOnlyTrait<idx>` | 指定操作数仅 Ve"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMAttrs.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMAttrs.td) - [HIVMTraits.td](https://gitcode.com/Ascend"
+   }
+  ],
+  "key_facts": [
+   "**bitcast**：位模式不变（总位宽相同）。",
+   "**cast_signed / cast_unsigned**：有/无符号转换（vcast，见 vector_cast_ops card）。",
+   "**FixpipePreQuantMode**：fixpipe 随路在线转换（F322F16/S322I8 等，见 dma_fixpipe card）。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\nmemref<16x16xf16, # hivm.address_space<gm>>     // 全局内存\nmemref<16x16xf16, # hivm.address_space<cbuf>>   // L1\nmemref<16x16xf16, # hivm.address_space<ca>>     // L0A\nmemref<16x16xf16, # hivm.address_space<cb>>     // L0B\nmemref<16x16xf16, # hivm.address_space<cc>>     // L0C\nmemref<16x16xf16, # hivm.address_space<ub>>     // UB\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_type_system.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,143 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-other-dialects-annotation-dialect",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-other-dialects-annotation-dialect|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-other-dialects-annotation-dialect",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Annotation 方言（annotation.mark）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Annotation 方言（annotation.mark）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Annotation 方言提供 IR 值标注机制：annotation.mark 为任意 IR 值附加静态属性或动态键值对，effects 属性声明内存效果模式；标注信息驱动 Bufferization 决策、缓存 IO（hfusion-cache-io）与多缓冲标记（hivm.multi_buffer）等后续 Pass。"
+  },
+  "title": "Annotation 方言（annotation.mark）",
+  "summary": "Annotation 方言提供 IR 值标注机制：annotation.mark 为任意 IR 值附加静态属性或动态键值对，effects 属性声明内存效果模式；标注信息驱动 Bufferization 决策、缓存 IO（hfusion-cache-io）与多缓冲标记（hivm.multi_buffer）等后续 Pass。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Annotation 方言（方言名 `annotation`，C++ 命名空间 `::mlir::annotation`）提供 IR 值标注机制：为任意 IR 值附加键值对属性，标注信息指导后续编译 Pass 的行为（Bufferization 决策、缓存策略、多缓冲标记等）。"
+   },
+   {
+    "heading": "annotation.mark",
+    "anchor": "annotation-mark",
+    "gist": "为 IR 值附加属性标注，值可以是静态属性或动态 IR 值。实现 `MemoryEffectsOpInterface`（自定义 getEffects）。 | 操作数 | 类型 | 说明 | | `src` | `AnyType` | 被标注的值 | | `effects` | `StrArrayAttr`（默认 `[\"write\"]`） | 内存效果模式 | | `values` | `Variadic<AnyType>` | 动态属性值 | | `keys` | `OptionalAttr<StrArrayAtt"
+   },
+   {
+    "heading": "EffectMode 枚举",
+    "anchor": "effectmode",
+    "gist": "| 枚举值 | 值 | 助记符 | 说明 | | `Write` | 0 | `write` | 写效果（默认） | | `Read` | 1 | `read` | 读效果 | `effects` 默认 `[\"write\"]`，表示标注操作对被标注值有写效果；标注仅用于信息传递而不影响内存行为时设为 `[\"read\"]`。"
+   },
+   {
+    "heading": "承载属性语义",
+    "anchor": "item",
+    "gist": "`annotation.mark` 是编译 Pass 间传递意图的通用载体，两个最重要的承载场景： 1. **多缓冲标记**：`hivm-mark-multi-buffer` Pass 向缓冲区写入 `annotation.mark %buf {hivm.multi_buffer = N : i32}`（i32 即实例数，2=双缓冲、4=四缓冲），`hivm-enable-multi-buffer` 随后据此把单缓冲分配转换为多缓冲分配。完整机制与 PlanMemory 后的 `pointer_cast` 多偏移形"
+   },
+   {
+    "heading": "与 Bufferization 的交互",
+    "anchor": "bufferization",
+    "gist": "- **缓存标注**：标记需要缓存的输入/输出。 - **别名信息**：`effects` 属性告知 Bufferization 别名关系。 - **Buffer 决策**：标注信息影响 Buffer 分配与布局决策。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [AnnotationOps.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/Annotation/IR/AnnotationOps.td) - [AnnotationAttrs.td](https:/"
+   }
+  ],
+  "key_facts": [
+   "**缓存标注**：标记需要缓存的输入/输出。",
+   "**别名信息**：`effects` 属性告知 Bufferization 别名关系。",
+   "**Buffer 决策**：标注信息影响 Buffer 分配与布局决策。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n// 动态键值对标注\nannotation.mark %target keys = [\"key\"] values = [%val] : f64\n\n// 静态字典属性标注\nannotation.mark %target {key : val} : f64\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/other_dialects/annotation_dialect.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,144 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-memory-management-workspace-management",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-memory-management-workspace-management|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-memory-management-workspace-management",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 工作空间管理 Workspace Management（全局内存分配、大小推断与参数绑定）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 工作空间管理 Workspace Management（全局内存分配、大小推断与参数绑定）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "跨函数全局内存的 Workspace 机制：hivm-insert-infer-workspace-size-func / hivm-bind-workspace-arg / insert-workspace-for-mix-cv 三个 Pass、memref_ext.alloc_workspace、分配流程与局部内存规划的对比。"
+  },
+  "title": "工作空间管理 Workspace Management（全局内存分配、大小推断与参数绑定）",
+  "summary": "跨函数全局内存的 Workspace 机制：hivm-insert-infer-workspace-size-func / hivm-bind-workspace-arg / insert-workspace-for-mix-cv 三个 Pass、memref_ext.alloc_workspace、分配流程与局部内存规划的对比。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "工作空间（Workspace）是编译模型中的全局内存分配机制：与局部内存（`memref.alloc`）不同，其生命周期跨越整个模型执行，由运行时统一分配管理。Workspace 相关 Pass 负责大小推断、参数绑定和 Mix CV 场景的工作空间插入。"
+   },
+   {
+    "heading": "三个核心 Pass",
+    "anchor": "pass",
+    "gist": "| Pass | 作用域 | 功能 | | `hivm-insert-infer-workspace-size-func` | ModuleOp | 为模块中每个函数生成对应的工作空间大小推断函数，根据缓冲区分配计算所需总大小 | | `hivm-bind-workspace-arg` | ModuleOp | 为每个函数添加工作空间参数（`memref_ext.alloc_workspace`），并把函数内 `memref.alloc` 替换为工作空间内偏移分配 | | `insert-workspace-for"
+   },
+   {
+    "heading": "MemRefExt 方言操作",
+    "anchor": "memrefext",
+    "gist": "- `memref_ext.alloc_workspace`：分配全局工作空间缓冲区； - `memref_ext.bind_workspace_arg`：把工作空间绑定到函数参数。"
+   },
+   {
+    "heading": "复用与大小推断",
+    "anchor": "item",
+    "gist": "- PlanMemory 选项 `enable-global-workspace-reuse`（默认 false）：开启后生命周期不重叠的缓冲区共享工作空间偏移。 - 推断函数逻辑：遍历函数内所有 `memref.alloc` 与 `memref_ext.alloc_workspace` → 计算各分配大小（计对齐）→ 计 Inplace 复用后实际大小 → 返回总字节数。"
+   },
+   {
+    "heading": "与局部内存规划对比",
+    "anchor": "item",
+    "gist": "| 特性 | local-mem-plan | global-workspace-plan | | 分配方式 | `memref.alloc` → `pointer_cast(offset)` | `memref_ext.alloc_workspace` → 偏移绑定 | | 生命周期 | 函数内 | 跨函数 | | 地址空间 | UB/L1/L0C 等 | GM | | 管理方式 | 编译时静态分配 | 运行时动态分配 | | 复用 | Inplace 复用 | 全局复用（需开启选项） | 两种规划模式均由 `h"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td#L163-L169](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/Transforms/Passes.td#L163-L169) - [Passes.td#L171-L178"
+   }
+  ],
+  "key_facts": [
+   "`memref_ext.alloc_workspace`：分配全局工作空间缓冲区；",
+   "`memref_ext.bind_workspace_arg`：把工作空间绑定到函数参数。",
+   "PlanMemory 选项 `enable-global-workspace-reuse`（默认 false）：开启后生命周期不重叠的缓冲区共享工作空间偏移。",
+   "推断函数逻辑：遍历函数内所有 `memref.alloc` 与 `memref_ext.alloc_workspace` → 计算各分配大小（计对齐）→ 计 Inplace 复用后实际大小 → 返回总字节数。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%workspace = memref_ext.alloc_workspace() : memref<256xi8>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/memory_management/workspace_management.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

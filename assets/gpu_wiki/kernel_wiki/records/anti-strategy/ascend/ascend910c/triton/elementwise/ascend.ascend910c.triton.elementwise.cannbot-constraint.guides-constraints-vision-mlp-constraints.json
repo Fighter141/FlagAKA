@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-constraint.guides-constraints-vision-mlp-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-constraints-vision-mlp-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compute-composite",
+   "compute-elementwise-activation",
+   "data_movement-layout_transform",
+   "design",
+   "guides-constraints-vision-mlp-constraints"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'vision_mlp 类算子设计约束（视觉 MLP）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): vision_mlp 类算子设计约束（视觉 MLP）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "视觉 MLP 类算子（WeightedPermuteMLP 等 ViP/Permutator 加权置换 MLP）的经验：通用约束 V1~V8（禁 gather 融合 / 禁 store 置换折叠 / 特化转置 kernel）、65_WeightedPermuteMLP 的 Layer 1~3 与性能基准。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (vision_mlp 类算子设计约束（视觉 MLP）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "视觉 MLP 类算子（WeightedPermuteMLP 等 ViP/Permutator 加权置换 MLP）的经验：通用约束 V1~V8（禁 gather 融合 / 禁 store 置换折叠 / 特化转置 kernel）、65_WeightedPermuteMLP 的 Layer 1~3 与性能基准。 **§1 通用经验 V1~V8** · **§2 65_WeightedPermuteMLP**（判别 + Layer 1~3 + 性能基准）· **§3 常见陷阱** **禁止** 把逐元素加权组合（combine 类）折进下游 GEMM 的 A-tile load 端。 **Why:** Cube kernel 的输入 tile 必须连续；gather 加权 prologue 比 \"独立向量 kernel + 纯 GEMM\" 慢 13x（实测同规模 GEMM 0.086ms vs 融合 1.128ms）。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 视觉 MLP 类算子（WeightedPermuteMLP 等 ViP/Permutator 加权置换 MLP）的经验：通用约束 V1~V8（禁 gather 融合 / 禁 store 置换折叠 / 特化转置 kernel）、65_WeightedPermuteMLP 的 Layer 1~3 与性能基准。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（GC-1~GC-16）； 与其他类别共用的通用约束见 tensor_transform_constraints card（G1 动态 num_cores / G2 pow2 BLOCK / G4 grid 不超核数 / G7 contiguous）等，此处只写本类别特有。 本类别的核心优化哲学是 **\"host 只做布局路由，device",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 视觉 MLP 类算子（WeightedPermuteMLP 等 ViP/Permutator 加权置换 MLP）的经验：通用约束 V1~V8（禁 gather 融合 / 禁 store 置换折叠 / 特化转置 kernel）、65_WeightedPermuteMLP 的 Layer 1~3 与性能基准。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/vision_mlp_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

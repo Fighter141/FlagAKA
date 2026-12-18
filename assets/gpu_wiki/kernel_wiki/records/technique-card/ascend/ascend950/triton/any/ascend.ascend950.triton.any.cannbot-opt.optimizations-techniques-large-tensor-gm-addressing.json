@@ -1,0 +1,114 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-large-tensor-gm-addressing",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-large-tensor-gm-addressing|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-layout_transform",
+   "memory",
+   "optimization",
+   "optimizations-techniques-large-tensor-gm-addressing"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 950 (Atlas A5) (triton-ascend): 大 tensor 的 2D GM 寻址限制与 1D 平铺/M 切块",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "大缓冲的偏移一旦超过 2^31 元素，int32 偏移会触发 vector core exception（invalid GM address 类）；改用 int64 偏移或 1D 平铺并按 M 切块可正常执行。"
+  },
+  "technique": "大 tensor 的 2D GM 寻址限制与 1D 平铺/M 切块",
+  "what": "大缓冲的偏移一旦超过 2^31 元素，int32 偏移会触发 vector core exception（invalid GM address 类）；改用 int64 偏移或 1D 平铺并按 M 切块可正常执行。 — - 触发条件不是 buffer 大小本身，而是**偏移/地址实际超过 2^31 元素**：整网格 kernel 用 `pid * BLOCK + arange` 计算 int32 偏移时，8 GiB（4.295e9 元素）会报 `vector core exception`（`rtDeviceSynchronizeWithTimeout`，device error type 3，error code 507035）；同 shape 改 int64 偏移则整缓冲回读正确。 - 单 program 只写首/中/末 ti",
+  "when": "- 数据来自上表单 SoC、单栈；`2^31` 是 int32 偏移的表示上限，与 SoC 无关，但报错形态与栈版本有关。 - 原始问题出现在 12.9–20.5 GB 的 buffer（对应 6.9e9–1.1e10 元素，均超过 2^31）；更小的 buffer 只要 偏移越界同样会触发，所以按\"元素数/偏移范围\"判断而不是按 GB 判断。",
+  "caveats": [
+   "触发条件不是 buffer 大小本身，而是**偏移/地址实际超过 2^31 元素**：整网格 kernel 用 `pid * BLOCK + arange` 计算 int32 偏移时，8 GiB（4.295e9 元素）会报 `vector core exception`（`rtDeviceSynchronizeWithTimeout`，device error type 3，error code 507035）；同 shape 改 int64 偏移则整缓冲回读正确。",
+   "单 program 只写首/中/末 tile 的探针在 4 / 8 / 12.9 / 20.5 GiB 上，2D 与 1D、int32 与 int64 偏移都未报错且回读正确——说明\"大 buffer 就崩\"的说法不成立，必须看偏移是否越界。",
+   "1D 平铺 + int64 偏移可正常执行；2D tile 的行 stride 过大属性能选型问题（见",
+   "**探针口径（两条路径必须区分）**：整网格探针按 `idx = pid * BLOCK + tl.arange(0, BLOCK)` 计算，`pid` 为 int32，"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nimport torch, torch_npu, triton, triton.language as tl\n\nBLOCK = 8192\n\n\n@triton.jit\ndef fill(out_ptr, BLOCK: tl.constexpr, OFF64: tl.constexpr):\n    pid = tl.program_id(0)\n    if OFF64:\n        idx = pid.to(tl.int64) * BLOCK + tl.arange(0, BLOCK).to(tl.int64)\n    else:\n        idx = pid * BLOCK + tl.arange(0, BLOCK)          # int32 乘法，越 2^31 元素即溢出\n    tl.store(out_ptr + idx, tl.full((BLOCK,), 1.0, dtype=tl.bfloat16))\n\n\ndef run(gb, off64):\n    n = int(gb * 1024**3) // 2                            # bf16 元素数\n    buf = torch.zeros(n, dtype=torch.bfloat16, device=\"npu\")\n    fill[(n // BLOCK,)](buf, BLOCK=BLOCK, OFF64=off64)\n    torch.npu.synchronize()\n    return bool((buf.float().cpu() == 1.0).all().item())\n\n\nprint(run(4.0, False), run(4.0, True))   # 4 GiB（2^31 元素内）：True True\nprint(run(8.0, True))                    # 8 GiB + int64：True\nprint(run(8.0, False))                   # 8 GiB + int32：回读错误或 vector core exception\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/large_tensor_gm_addressing.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

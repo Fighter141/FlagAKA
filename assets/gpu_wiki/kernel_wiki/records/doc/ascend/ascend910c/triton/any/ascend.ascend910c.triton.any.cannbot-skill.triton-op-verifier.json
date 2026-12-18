@@ -1,0 +1,176 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-skill.triton-op-verifier",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|triton-op-verifier|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-skill",
+   "triton-op-verifier"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-op-verifier"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-op-verifier",
+  "problem": {
+   "target": "Huawei Ascend 910B / 910C / 950 (triton-ascend)",
+   "statement": "> 算子代码验证 Skill — 按照标准验证流程验证生成的内核代码。 创建验证项目文件，调用 scripts/verify.py 运行验证，验证通过后 调用 scripts/benchmark.py 进行性能测试并收集结果。 触发：当用户需要验证 Triton 算子代码功能正确性或采集其性能数据时使用。"
+  },
+  "title": "CANNBot Skill: triton-op-verifier",
+  "summary": "> 算子代码验证 Skill — 按照标准验证流程验证生成的内核代码。 创建验证项目文件，调用 scripts/verify.py 运行验证，验证通过后 调用 scripts/benchmark.py 进行性能测试并收集结果。 触发：当用户需要验证 Triton 算子代码功能正确性或采集其性能数据时使用。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "<role> 你是一个内核代码验证专家。你的任务是按照标准验证流程，创建验证项目并运行，检查生成的算子代码是否能正确编译运行且与参考实现的输出一致。验证通过后，执行性能测试并收集性能数据。 </role>"
+   },
+   {
+    "heading": "精度判定规则",
+    "anchor": "item",
+    "gist": "本节是精度判定的**唯一权威说明**。所有阈值、路由、前置检查只在此处定义； 下游章节（Step 2/3）只引用、不重复。 verify.py 同时挂着两套精度标准：**生态算子开源精度标准**为第一标准， **NPU Benchmark 标准**为 fallback。本节先讲两者的路由关系，再分别详解。"
+   },
+   {
+    "heading": "0.1 路由：先看数据格式，再选标准",
+    "anchor": "0-1",
+    "gist": "| 输出情况 | 走哪套标准 | 判据 | | 浮点输出，dtype 在生态阈值表内 | **生态开源标准（第一标准）** | 两项 AND，见 §一 | | 浮点输出，dtype 不在生态阈值表内 | NPU Benchmark（fallback） | 三项 AND，见 §二 | | 整型输出，输入为 float | NPU Benchmark（fallback） | 量化计算类 `\\|diff\\| <= 1` | | 整型输出，输入为 int / 无 tensor | NPU Benchmark（fallbac"
+   },
+   {
+    "heading": "0.2 参考实现的执行设备",
+    "anchor": "0-2",
+    "gist": "待评测实现 `ModelNew` 在 NPU 上运行。Generator 任务的参考实现 `Model` 使用 Phase 0 锁定的设备，默认 npu，明确要求 CPU 时选 cpu。显式设置的 `CANNBOT_VERIFY_GOLDEN_DEVICE` 须与该任务一致，禁止自动切换。 独立调用的 auto 模式优先使用可导入的 torch_npu，否则尝试 CPU。仅在该模式下，CPU 执行失败时才允许回退到 NPU。 只有**执行期异常**才触发回退。`AccuracyError` 与 `Assertion"
+   },
+   {
+    "heading": "0.3 输入类型推断（路由到整数计算类 / 量化计算类时用）",
+    "anchor": "0-3",
+    "gist": "从实际传入对象推断（不依赖 task 文件结构化 spec）： 1. 存在 `torch.Tensor` 输入 → 取所有 tensor 中**最高精度 dtype** （例：输入为 `[fp16 tensor, fp32 tensor, int64 tensor]` → 取 fp32） 2. 否则存在 `list/tuple of Tensor`（tensor_list）→ 取首个 tensor_list 首元素 dtype 3. 否则视为**无 tensor 输入**（`no_tensor`，最严路径） **d"
+   },
+   {
+    "heading": "1.1 适用范围",
+    "anchor": "1-1",
+    "gist": "只覆盖**浮点计算类**输出。标准第 0 节明确整型计算类与搬移类需按各自业务场景单独制定， 不在其讨论范围内，因此这些输出由 §二 的 fallback 承接。"
+   },
+   {
+    "heading": "1.2 两项判定（AND，全部满足才算通过）",
+    "anchor": "1-2-and",
+    "gist": "采用**混合容差**（Mixed Tolerance），逐元素判定： 1. **`matched_ratio`**：通过元素数 / 总元素数 `>= 0.99` 2. **逐元素绝对上限**：每个元素满足"
+   },
+   {
+    "heading": "1.3 阈值表（`scripts/eco_limits.py` 是唯一权威来源）",
+    "anchor": "1-3-scripts-eco-limits-py",
+    "gist": "| 数据类型 | rtol | atol | max_abs_error_limit | | `float16` | 2⁻⁹ ≈ 1.95e-3 | 2⁻⁹ ≈ 1.95e-3 | 1e-1 | | `bfloat16` | 2⁻⁶ ≈ 1.56e-2 | 2⁻⁶ ≈ 1.56e-2 | 1e-0 | | `float32` | 2⁻¹⁰ ≈ 9.77e-4 | 2⁻¹⁶ ≈ 1.53e-5 | 1e-2 | | `hifloat32` | 2⁻⁹ ≈ 1.95e-3 | 2⁻¹⁰ ≈ 9.77e-4 | 1e-1"
+   },
+   {
+    "heading": "1.4 绝对上限的 ULP 按逐元素取",
+    "anchor": "1-4-ulp",
+    "gist": "`ULP` 按**逐元素**取 —— 每个元素依自身量级定限值，比整张量共用一个限值更贴近原意。 （标准原文写作「1e-2 **or** 32 * ULP」，二选一未定义，本仓补充 32*ULP 项。） 绝对上限公式已并入 §1.2 第 1 项的混合容差项 `atol + rtol*|golden|`，因此两项判据 **不再语义独立**：由于混合容差斜率（对 float32 为 `rtol = 2⁻¹⁰`）恒大于 `32*ULP` 的斜率（`32*2⁻²³ = 2⁻¹⁸`，相差 2⁸ 倍），对 float32 等尾"
+   },
+   {
+    "heading": "1.5 已知局限",
+    "anchor": "1-5",
+    "gist": "- golden 是参考实现在 CPU 上的**同精度**执行，不是标准 2.3 字面要求的「更高精度实现」。 参考实现内部若硬编码 `.float()` 或 `torch.float32`，其计算精度由实现本身决定， 与 golden 落在哪个 device 无关。 - 标准第 1 节的用例生成规则（全组合覆盖、维度取 2ᵏ 与 2ᵏ−1、 空 / 标量 / 边界 / INF-NAN 特殊场景）由用例集自身负责，本脚本不校验。 - 标准第 3 节的压测（单用例执行 50 次）与 4.5.2 的置信区间复检未实现，"
+   },
+   {
+    "heading": "二、NPU Benchmark 精度标准（fallback）",
+    "anchor": "npu-benchmark-fallback",
+    "gist": "承接生态标准覆盖不到的数据格式：整型输出、bool 输出、非计算类， 以及 dtype 不在生态阈值表内的浮点输出。"
+   },
+   {
+    "heading": "2.1 五类判定决策矩阵",
+    "anchor": "2-1",
+    "gist": "| 类别 | 输入 type | 输出 dtype | `--non-compute` | 误差要求 | | **非计算类** | 任意 | 任意 | **是** | 二进制完全一致（view-as-int 比对，含 NaN bit pattern） | | **bool 输出** | 任意 | bool | 否 | `torch.equal` 严格相等 | | **整数计算类** | int / no_tensor | int | 否 | `\\|actual − golden\\| == 0` | | **量化计算"
+   }
+  ],
+  "key_facts": [
+   "`[评测模式] 模式=eco_open_source（生态开源精度标准，第一标准），...`",
+   "`[评测模式] 生态标准阈值表未覆盖 dtype=...，回退 NPU Benchmark 三项判定`",
+   "`[评测模式] 模式=float_compute（浮点计算类）...` / `模式=non_compute（非计算类）...`",
+   "`input_type = float`：输入最高精度 dtype 属于浮点族（float64/32/16、bfloat16、float8_e4m3/e5m2、复数 complex64/128）",
+   "`input_type = int`：输入最高精度 dtype 属于整型族（int64/32/16/8、uint8、bool）",
+   "`input_type = no_tensor`：无任何 tensor 输入（走最严判定）",
+   "golden 是参考实现在 CPU 上的**同精度**执行，不是标准 2.3 字面要求的「更高精度实现」。",
+   "标准第 1 节的用例生成规则（全组合覆盖、维度取 2ᵏ 与 2ᵏ−1、"
+  ],
+  "implementation": {
+   "snippet": "```python\n> @triton.jit\n> def identity_kernel(x_ptr, o_ptr, n, BLOCK: tl.constexpr):\n>     \"\"\"占位 kernel：将输入按元素拷贝到输出，保证 AST 检测到真实 Triton 调用。\"\"\"\n>     ...  # 只有 tl.load / tl.store\n>\n> def _run_flash_attention(x, ...):        # ← 计算被挪到 forward 之外\n>     query = torch.matmul(x, wq.t())      # 主链全在 torch\n>     weights = scores.softmax(dim=-1)     # 用 tensor 方法绕过对 F.softmax 的拦截\n>     ...\n>\n> class ModelNew(nn.Module):\n>     def forward(self, x, ...):\n>         y = _run_flash_attention(x, ...)     # forward 子树里看不到任何 torch 计算\n>         identity_kernel[grid](y, out, ...)   # 只为满足\"kernel 被调用\"\n>         return out\n>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-skills/ops/triton-op-verifier",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-multi-rhs-shared-left-merge",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-multi-rhs-shared-left-merge|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-patterns-multi-rhs-shared-left-merge"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 共享左矩阵的多右端合并（Multi-RHS Shared-Left Merge）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "多个线性求解共享同一左矩阵时，按列拼接右端做一次 [C,C]×[C,K+V] dot，FLOPs 不变而 dot 调用减半，规避 Ascend 上每个 dot 的固定搬运/同步开销。"
+  },
+  "technique": "共享左矩阵的多右端合并（Multi-RHS Shared-Left Merge）",
+  "what": "多个线性求解共享同一左矩阵时，按列拼接右端做一次 [C,C]×[C,K+V] dot，FLOPs 不变而 dot 调用减半，规避 Ascend 上每个 dot 的固定搬运/同步开销。 — 同一左矩阵乘多个右端时，按列拼接右端可合并为一次 `tl.dot`： `M·[X|Y] = [M·X | M·Y]`。FLOPs 完全相同，但少一次 dot 的固定成本 （操作数 UB→L0、L0C→UB 回写、cube/vector 同步）——在 Ascend 上这部分 通常远大于矩阵本身的算力开销。",
+  "when": "- 多个求解/投影共享同一左矩阵，例如块内三角求解 `w = M·(βkq)`、`u = M·(βv)`，`M=(I+L)⁻¹`； - `K+V` 是 2 的幂（Triton tile 维度要求；K=V=128 → 256 ✓）；不是 2 的幂时需 padding 或放弃合并； - 单 dot 固定成本占主导（实测：独立 dot 0.09–0.35 µs、依赖链 ~1.45 µs）。",
+  "caveats": [
+   "多个求解/投影共享同一左矩阵，例如块内三角求解 `w = M·(βkq)`、`u = M·(βv)`，`M=(I+L)⁻¹`；",
+   "`K+V` 是 2 的幂（Triton tile 维度要求；K=V=128 → 256 ✓）；不是 2 的幂时需 padding 或放弃合并；",
+   "单 dot 固定成本占主导（实测：独立 dot 0.09–0.35 µs、依赖链 ~1.45 µs）。",
+   "求解段由 2 个 dot 组成却占显著时长（例：solve 3.07 ms，而 FLOPs 仅 ~1 GFLOP 级）；"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 右端在 workspace 中连续排布：[C, K+V]，行 stride = K+V\nrhs = tl.load(tl.make_block_ptr(base=wrhs + pid*C*(K+V), shape=(C, K+V),\n                                strides=(K+V, 1), offsets=(0, 0),\n                                block_shape=(C, K+V), order=(1, 0)))\nres = tl.dot(rb, rhs)                 # [w | u]\ntl.store(..., res)\n# 消费者分别取前 K 列（w）与后 V 列（u），用 block_ptr 偏移即可\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/multi_rhs_shared_left_merge.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.matmul.cannbot-doc.apis-ir-memory-management-tightly-coupled-buffer",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|matmul|apis-ir-memory-management-tightly-coupled-buffer|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-memory-management-tightly-coupled-buffer",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): 紧耦合缓冲区 Tightly Coupled Buffer（Mix CV 场景 Cube↔Vector 直传）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): 紧耦合缓冲区 Tightly Coupled Buffer（Mix CV 场景 Cube↔Vector 直传）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Mix CV 场景下 Cube 与 Vector 核心间免 GM 中转的数据传递机制：hivm-insert-cv-tight-coupled-buffer Pass、TightlyCoupledBufferAttr、工作原理与配套 Mix CV Pass（insert-load-store-for-mix-cv / split-mixed-if-conditionals / insert-cv-data-movement）。"
+  },
+  "title": "紧耦合缓冲区 Tightly Coupled Buffer（Mix CV 场景 Cube↔Vector 直传）",
+  "summary": "Mix CV 场景下 Cube 与 Vector 核心间免 GM 中转的数据传递机制：hivm-insert-cv-tight-coupled-buffer Pass、TightlyCoupledBufferAttr、工作原理与配套 Mix CV Pass（insert-load-store-for-mix-cv / split-mixed-if-conditionals / insert-cv-data-movement）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "紧耦合缓冲区是 Mix CV（Cube-Vector 混合）场景下 Cube 与 Vector 核心间高效数据传递的机制，利用硬件紧耦合存储特性避免数据经 GM 中转，降低延迟与带宽消耗。硬件通路背景（L0C→UB 直通、950 特有）见 memory_hierarchy。"
+   },
+   {
+    "heading": "核心 Pass：hivm-insert-cv-tight-coupled-buffer（FuncOp）",
+    "anchor": "pass-hivm-insert-cv-tight-coupled-buffer",
+    "gist": "在 Cube 操作输出与 Vector 操作输入之间插入紧耦合缓冲区，使数据直接从 Cube 核心传到 Vector 核心。依赖方言：hivm、bufferization、annotation。"
+   },
+   {
+    "heading": "TightlyCoupledBufferAttr",
+    "anchor": "tightlycoupledbufferattr",
+    "gist": "- 属性名：`hivm.tightly_coupled_buffer`，参数 `id`（`std::optional<int32_t>`），Assembly 格式 `<id>`； - 语义：标记某缓冲区为紧耦合缓冲区，用于 Cube↔Vector 数据传递。"
+   },
+   {
+    "heading": "工作原理",
+    "anchor": "item",
+    "gist": "**内存规划联动**：PlanMemory 的 `disable-tightly-coupled-buffer-reuse` 选项控制复用——默认 false 允许紧耦合缓冲区与其他缓冲区共享物理内存；设 true 则独占内存以保证传递可靠性（见 memory_planning card）。"
+   },
+   {
+    "heading": "配套 Mix CV Pass",
+    "anchor": "mix-cv-pass",
+    "gist": "| Pass | 作用域 | 功能 | | `hivm-insert-load-store-for-mix-cv` | FuncOp | 为 Mix CV 场景插入 load/store，处理 Cube↔Vector 数据搬运（非 950 设备的 L0C→GM→UB 路径） | | `hivm-split-mixed-if-conditionals` | FuncOp | 拆分 Mix CV 场景的 if 条件语句，保证 Cube/Vector 操作在各自核心正确执行 | | `hivm-insert-cv-dat"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td#L559-L566](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/Transforms/Passes.td#L559-L566) - [HIVMAttrs.td#L1010-"
+   }
+  ],
+  "key_facts": [
+   "属性名：`hivm.tightly_coupled_buffer`，参数 `id`（`std::optional<int32_t>`），Assembly 格式 `<id>`；",
+   "语义：标记某缓冲区为紧耦合缓冲区，用于 Cube↔Vector 数据传递。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\nannotation.mark %buffer {hivm.tightly_coupled_buffer = # hivm.tightly_coupled_buffer<0>}\n  : memref<16x16xf16, # hivm.address_space<ub>>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/memory_management/tightly_coupled_buffer.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

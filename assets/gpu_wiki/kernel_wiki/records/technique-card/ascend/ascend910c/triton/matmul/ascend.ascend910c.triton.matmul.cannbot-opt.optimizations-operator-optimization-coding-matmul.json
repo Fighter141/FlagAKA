@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-operator-optimization-coding-matmul",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-operator-optimization-coding-matmul|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "compute-composite",
+   "data_movement-layout_transform",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-coding-matmul",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MatMul 算子优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "**关键原则**: 充分发挥带宽，算子行宽为 512B 的整数倍。"
+  },
+  "technique": "MatMul 算子优化",
+  "what": "**关键原则**: 充分发挥带宽，算子行宽为 512B 的整数倍。 — 适用于矩阵乘法及相关运算",
+  "when": "Optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "分块行宽分别为 K0 和 N0",
+   "**推荐**: M0=128, K0=256, N0=256",
+   "**推荐**: K0=256, M0 和 N0 影响较小",
+   "分块行宽分别为 M0 和 K0"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef matmul_kernel(\n    a_ptr, b_ptr, c_ptr,\n    M, N, K,\n    num_cores: tl.constexpr,\n    BLOCK_M: tl.constexpr,\n    BLOCK_N: tl.constexpr,\n    BLOCK_K: tl.constexpr,\n):\n# 关键:使用固定核心数启动,每个核心处理多个块\n    pid = tl.program_id(0)  # 核心ID: 0~num_cores-1\n    NUM_BLOCKS_M = triton.cdiv(M, BLOCK_M)\n    NUM_BLOCKS_N = triton.cdiv(N, BLOCK_N)\n    NUM_BLOCKS = NUM_BLOCKS_M * NUM_BLOCKS_N\n\n# 每个核心循环处理多个块\n    for block_idx in range(pid, NUM_BLOCKS, num_cores):\n# 计算当前块的2D索引\n        block_m = block_idx // NUM_BLOCKS_N\n        block_n = block_idx % NUM_BLOCKS_N\n\n# 初始化累加器\n        accumulator = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)\n\n# K维度循环\n        for k in range(0, K, BLOCK_K):\n# 加载A块\n            a_offset = (block_m * BLOCK_M + tl.arange(0, BLOCK_M))[:, None] * K + \\\n                       (k + tl.arange(0, BLOCK_K))[None, :]\n            a_mask = (block_m * BLOCK_M + tl.arange(0, BLOCK_M))[:, None] < M\n            a = tl.load(a_ptr + a_offset, mask=a_mask, other=0.0)\n\n# 加载B块\n            b_offset = (k + tl.arange(0, BLOCK_K))[:, None] * N + \\\n                       (block_n * BLOCK_N + tl.arange(0, BLOCK_N))[None, :]\n            b_mask = (block_n * BLOCK_N + tl.arange(0, BLOCK_N))[None, :] < N\n            b = tl.load(b_ptr + b_offset, mask=b_mask, other=0.0)\n\n# 矩阵乘累加\n            accumulator += tl.dot(a, b)\n\n# 存储结果\n        c_offset = (block_m * BLOCK_M + tl.arange(0, BLOCK_M))[:, None] * N + \\\n                   (block_n * BLOCK_N + tl.arange(0, BLOCK_N))[None, :]\n        c_mask = ((block_m * BLOCK_M + tl.arange(0, BLOCK_M))[:, None] < M) & \\\n                 ((block_n * BLOCK_N + tl.arange(0, BLOCK_N))[None, :] < N)\n        tl.store(c_ptr + c_offset, accumulator, mask=c_mask)\n\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/coding_matmul.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

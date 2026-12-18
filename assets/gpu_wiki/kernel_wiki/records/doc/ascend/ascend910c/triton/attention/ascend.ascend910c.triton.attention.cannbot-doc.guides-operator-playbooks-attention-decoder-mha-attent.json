@@ -1,0 +1,151 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-attention-decoder-mha-attent",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-attention-decoder-mha-attent|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "decoder_mha_attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "guides-operator-playbooks-attention-decoder-mha-attent",
+   "memory",
+   "optimization"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): decoder_mha_attention 算子 NPU 优化手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): decoder_mha_attention 算子 NPU 优化手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "decode 阶段 MHA（page size=1）算子的优化重点在 KV cache 读取：BLOCK_N 与 UB 容量估算及溢出处置顺序、index_select_simd 的“外层离散尾轴连续”使用约束、stage1/stage2 分核与 num_kv_splits 按 batch/head/seq 动态选择的经验公式。"
+  },
+  "title": "decoder_mha_attention 算子 NPU 优化手册",
+  "summary": "decode 阶段 MHA（page size=1）算子的优化重点在 KV cache 读取：BLOCK_N 与 UB 容量估算及溢出处置顺序、index_select_simd 的“外层离散尾轴连续”使用约束、stage1/stage2 分核与 num_kv_splits 按 batch/head/seq 动态选择的经验公式。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`decoder_mha_attention` 是 decode 阶段的 memory-efficient attention 实现，当前适配 page size = 1 的 MHA 场景，对外接口为 `decode_attention_fwd`。参考实现位于 triton-ascend-kernels 仓 `src/triton_ascend_kernels/attention/decoder_mha_attention.py`。 优化重点不是普通矩阵乘本身，而是**如何高效读取 KV cache**：KV 读取"
+   },
+   {
+    "heading": "优化点 1：BLOCK_N 与 UB 容量",
+    "anchor": "1-block-n-ub",
+    "gist": "当前 `_decode_att_m_fwd` 中 `BLOCK_N = 64`。以 `bf16`、`Lk = Lv = 128` 为例，单次 KV tile 大致需要： `BLOCK_N = 64` 在 `D = 128` 场景下通常稳妥；扩展到 `D = 256`/`512` 时优先评估 UB 压力。 遇到 `ub overflow` 的处置顺序： 1. 将 `BLOCK_N` 从 64 降到 32； 2. 保持 `BLOCK_N` 不变，把 `BLOCK_DMODEL` 或 `BLOCK_DV` 拆成多段处理，"
+   },
+   {
+    "heading": "优化点 2：`index_select_simd` 使用约束",
+    "anchor": "2-index-select-simd",
+    "gist": "`index_select_simd` 适合“外层离散、尾轴连续”的读取。要让它稳定生效，需保持： - `K_Buffer` 和 `V_Buffer` 的最后一维是连续 head dim； - `indices` 为一维 int 索引，表示展平后的 `token * head_num + head`； - `src_shape` 使用展平二维形态 `(total_tokens * head_num, head_dim)`； - `read_shape=(-1, BLOCK_DMODEL)` 或 `(-1, BLOC"
+   },
+   {
+    "heading": "优化点 3：分核与 split 数量",
+    "anchor": "3-split",
+    "gist": "（前者为 stage1，后者为 stage2。）调参经验： - 小 batch、小 head、长 seq：适当增大 `num_kv_splits`，让 stage1 并行度覆盖更多 vector core； - 大 batch 或多 head：降低 `num_kv_splits`，减少 stage2 开销和中间 buffer 写回； - 短 seq：若 `num_kv_splits == 1` 已满足并行度，可加 fast path，stage1 直接写最终 `o`，跳过 stage2。 建议在 Python 封装"
+   },
+   {
+    "heading": "开发者检查清单",
+    "anchor": "item",
+    "gist": "- `BLOCK_N` 调整后，是否同步评估了 UB 压力； - 是否仍保持“第 0 维离散、最后一维连续”的 KV 读取模式； - `num_kv_splits` 是否真的补足了并行度，而不是只增加了 stage2 开销。"
+   },
+   {
+    "heading": "失效边界",
+    "anchor": "item",
+    "gist": "- 当前适配 page size = 1 的 MHA decode 场景；paged/大 page 场景需另行评估。 - UB 估算以 bf16、`Lk = Lv = 128` 为前提；head dim 变化时重新计算。 - 平台范围按 Triton-Ascend README（`ae07d3d1`）的支持范围表推定（README 列 Atlas A2/A3、950PR/950DT；对应芯片 910B/910C/950），非本卡实测；性能结论来自上游作者单环境实践，采用前按本平台 benchmark 复测。"
+   }
+  ],
+  "key_facts": [
+   "`K_Buffer` 和 `V_Buffer` 的最后一维是连续 head dim；",
+   "`indices` 为一维 int 索引，表示展平后的 `token * head_num + head`；",
+   "`src_shape` 使用展平二维形态 `(total_tokens * head_num, head_dim)`；",
+   "`read_shape=(-1, BLOCK_DMODEL)` 或 `(-1, BLOCK_DV)`，第 0 维由 index 决定，第 1 维连续读取。",
+   "小 batch、小 head、长 seq：适当增大 `num_kv_splits`，让 stage1 并行度覆盖更多 vector core；",
+   "大 batch 或多 head：降低 `num_kv_splits`，减少 stage2 开销和中间 buffer 写回；",
+   "短 seq：若 `num_kv_splits == 1` 已满足并行度，可加 fast path，stage1 直接写最终 `o`，跳过 stage2。",
+   "`BLOCK_N` 调整后，是否同步评估了 UB 压力；"
+  ],
+  "implementation": {
+   "snippet": "```python\ntl.load(K_Buffer + kv_loc[:, None] * stride_token + cur_head * stride_head + offs_d[None, :])\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/attention__decoder_mha_attention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

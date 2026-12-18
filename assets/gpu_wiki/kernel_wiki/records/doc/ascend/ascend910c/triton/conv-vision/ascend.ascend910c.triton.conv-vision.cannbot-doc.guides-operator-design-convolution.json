@@ -1,0 +1,140 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.conv-vision.cannbot-doc.guides-operator-design-convolution",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|conv-vision|guides-operator-design-convolution|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "conv-vision",
+   "operators": [
+    "conv2d"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "conv-vision"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-neighborhood-convolution",
+   "data_movement",
+   "design",
+   "guides-operator-design-convolution",
+   "implementation-pipeline"
+  ],
+  "triggers": [
+   "consulting Triton conv-vision reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Causal Conv1D 卷积算子"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Causal Conv1D 卷积算子",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend Causal Conv1D 的滑动窗口寄存器复用、2D Grid 调度与 Conv+Bias+SiLU 融合策略。SSM/Mamba 架构核心层。"
+  },
+  "title": "Causal Conv1D 卷积算子",
+  "summary": "Triton Ascend Causal Conv1D 的滑动窗口寄存器复用、2D Grid 调度与 Conv+Bias+SiLU 融合策略。SSM/Mamba 架构核心层。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Causal Conv1D 用于 SSM/Mamba 架构的序列特征提取：`y_t = Σ w_k · x_{t-k}`（仅依赖当前及过去时间步）。深度卷积（每 channel 独立）、小卷积核（W=2/4）、带宽密集型。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- 深度卷积（depthwise），每 channel 独立 - 因果掩码（仅过去时间步） - 通常位于 SSM block 的 input projection 后、gate 前"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 关键技术 | | Prefill 寄存器复用 | exp_causal_conv1d_prefill_002 | col0-3 寄存器移位，每 token 仅 1 次 load（消除 75%） | | Prefill 2D Grid+BTD | [exp_causal_conv1d_prefill_003](../.."
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **滑动窗口寄存器复用**：col 值寄存器移位而非重复 load - **2D Grid 调度**：(batch, D-tiles) 双维度并行 - **编译期特化**：W_IS_4/DIM_IS_MULTIPLE 消除 mask 和循环 - **融合**：Conv+Bias+SiLU 三合一，bias 寄存器驻留"
+   }
+  ],
+  "key_facts": [
+   "深度卷积（depthwise），每 channel 独立",
+   "因果掩码（仅过去时间步）",
+   "通常位于 SSM block 的 input projection 后、gate 前",
+   "**滑动窗口寄存器复用**：col 值寄存器移位而非重复 load",
+   "**2D Grid 调度**：(batch, D-tiles) 双维度并行",
+   "**编译期特化**：W_IS_4/DIM_IS_MULTIPLE 消除 mask 和循环",
+   "**融合**：Conv+Bias+SiLU 三合一，bias 寄存器驻留"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/convolution.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,169 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ascend-ext-fixpipe",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ascend-ext-fixpipe|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ascend-ext-fixpipe",
+   "ascend",
+   "cannbot-doc",
+   "compute-quantization",
+   "data_movement-layout_transform",
+   "implementation-pipeline",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): fixpipe 操作（L0C → UB 搬运与融合后处理）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): fixpipe 操作（L0C → UB 搬运与融合后处理）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "fixpipe 将 Cube 计算结果从 L0C 搬运到 UB（仅 910_95），支持 NZ↔ND 布局转换、双目的输出、预量化与预 ReLU 融合。"
+  },
+  "title": "fixpipe 操作（L0C → UB 搬运与融合后处理）",
+  "summary": "fixpipe 将 Cube 计算结果从 L0C 搬运到 UB（仅 910_95），支持 NZ↔ND 布局转换、双目的输出、预量化与预 ReLU 融合。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "fixpipe 是昇腾 NPU 的关键硬件流水线，将 Cube 计算结果从 L0C 搬到其他存储层级，同时可选执行格式转换、量化和 ReLU 后处理。910_95 系列支持 L0C→UB 直达，实现 Cube 计算到 Vector 后处理的零拷贝流水线；A2/A3 系列仅支持 L0C→GM/L1。"
+   },
+   {
+    "heading": "数据通路",
+    "anchor": "item",
+    "gist": "- **L0C**：Cube 输出缓冲区，数据以 NZ（Narrow Z，昇腾特有分块排布）格式存储 - **UB**：Unified Buffer，Vector 的输入/输出缓冲区 - **fixpipe**：连接 L0C 与 UB 的硬件流水线，支持格式转换和融合后处理"
+   },
+   {
+    "heading": "FixpipeDMAMode — DMA 传输模式",
+    "anchor": "fixpipedmamode-dma",
+    "gist": "| 枚举值 | 说明 | 源格式 → 目标格式 | | `NZ2ND` | NZ 到 ND 转换（默认，最常用） | NZ → ND 密集格式 | | `NZ2DN` | NZ 到 DN 转换 | NZ → DN | | `NZ2NZ` | 无格式转换 | NZ → NZ（后续操作可接受 NZ 时避免转换开销） |"
+   },
+   {
+    "heading": "FixpipeDualDstMode — 双目的输出模式",
+    "anchor": "fixpipedualdstmode",
+    "gist": "| 枚举值 | 说明 | | `NO_DUAL` | 单目的输出（默认） | | `COLUMN_SPLIT` | 列分割双输出 | | `ROW_SPLIT` | 行分割双输出 |"
+   },
+   {
+    "heading": "FixpipePreQuantMode — 预量化模式",
+    "anchor": "fixpipeprequantmode",
+    "gist": "`NO_QUANT`（默认）/ `F322BF16`（fp32→bf16）/ `F322F16`（fp32→fp16）/ `S322I8`（int32→int8）。"
+   },
+   {
+    "heading": "FixpipePreReluMode — 预 ReLU 模式",
+    "anchor": "fixpipeprerelumode-relu",
+    "gist": "`NO_RELU`（默认）/ `NORMAL_RELU` / `LEAKY_RELU` / `P_RELU`。 注意：当前 Python 层 `fixpipe` 函数固定使用 `NO_QUANT` 和 `NO_RELU`，高级功能通过内部语义层调用，未来版本可能开放。"
+   },
+   {
+    "heading": "API 参考",
+    "anchor": "api",
+    "gist": "**对齐约束（违反会导致运行时错误）：** | 数据位宽 | 条件 | 对齐要求 | | 32 位（fp32/int32） | 最后一维 | 对齐到 8 | | 32 位（非 NZ2ND 模式） | 最后一维 | 对齐到 16 | | 32 位（COLUMN_SPLIT 模式） | 最后一维 | 对齐到 32 | | 32 位（NZ2DN 模式） | 第一维 | 对齐到 8 | | 16 位（fp16/int16/bf16） | 最后一维 | 对齐到 16 | | 16 位（NZ2DN 模式） | 第一维 | 对齐"
+   },
+   {
+    "heading": "典型使用场景",
+    "anchor": "item",
+    "gist": "1. **矩阵乘法后处理**：`tl.dot` 结果在 L0C，必须经 fixpipe 搬到 UB 才能做加 bias、激活等向量操作。 2. **量化融合**：搬运同时完成 fp32→bf16/fp16/int8 量化，避免额外转换开销。 3. **ReLU 融合**：搬运同时完成 ReLU 激活，实现计算与搬运的流水线重叠。"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **src 必须是 tensor、dst 必须是 buffer**：src 为 L0C 上的 `tl.tensor`，dst 为 UB 上的 `bl.buffer`；dst 地址空间必须是 `ascend_address_space.UB`，否则抛 `TypeError`。 2. **与直接 load/store 的区别**：fixpipe 是硬件级搬运，L0C 直读直写 UB 并支持格式转换与融合后处理；load/store 需经 GM 中转，效率低。 3. **dual_dst_mode 用途**：将一个"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [core.py#L273-L333](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/third_party/ascend/language/cann/extension/core.py#L273-L333) - [core.py#L247-L270](https://gitc"
+   }
+  ],
+  "key_facts": [
+   "**L0C**：Cube 输出缓冲区，数据以 NZ（Narrow Z，昇腾特有分块排布）格式存储",
+   "**UB**：Unified Buffer，Vector 的输入/输出缓冲区",
+   "**fixpipe**：连接 L0C 与 UB 的硬件流水线，支持格式转换和融合后处理"
+  ],
+  "implementation": {
+   "snippet": "```python\n@builtin\ndef fixpipe(\n    src: tl.tensor,                                  # 源张量，必须位于 L0C\n    dst: bl.buffer,                                  # 目标缓冲区，必须位于 UB\n    dma_mode: FixpipeDMAMode = FixpipeDMAMode.NZ2ND,\n    dual_dst_mode: FixpipeDualDstMode = FixpipeDualDstMode.NO_DUAL,\n    _builder=None,\n) -> None\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ascend_ext_fixpipe.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

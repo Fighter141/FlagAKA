@@ -104,7 +104,9 @@
                 "zwm890p",
                 "generic",
                 "ascend910b",
+                "ascend910c",
                 "ascend950",
+                "ascend310p",
                 "xpu-p800",
                 "mlu590",
                 "zw810e"
@@ -186,7 +188,9 @@
                 "generic",
                 "any",
                 "ascend910b",
+                "ascend910c",
                 "ascend950",
+                "ascend310p",
                 "xpu-p800",
                 "mlu590",
                 "zw810e"

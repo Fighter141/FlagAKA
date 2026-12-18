@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-operator-optimization-cube-mte3-decoupli",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-operator-optimization-cube-mte3-decoupli|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "implementation-atomic",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-cube-mte3-decoupli",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Cube/MTE3 分阶段批量解耦优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "更糟的是：当某个归约维（如 head 维 N1）被切成多个 program 并行处理时，该维的归约只能靠多 program 对同一输出地址的 atomic 竞争完成——num_g_groups 个 program 各自发 atomic_add 打到同一 token 位置，RMW 被锁串行仲裁，ato"
+  },
+  "technique": "Cube/MTE3 分阶段批量解耦优化",
+  "what": "更糟的是：当某个归约维（如 head 维 N1）被切成多个 program 并行处理时，该维的归约只能靠多 program 对同一输出地址的 atomic 竞争完成——num_g_groups 个 program 各自发 atomic_add 打到同一 token 位置，RMW 被锁串行仲裁，ato — - **适用条件**：多输出 kernel 中 Cube 累加输出与 atomic scatter 输出在同一循环体交替（MTE3 阻塞 Cube），且某归约维靠多 program atomic 竞争归约 - **命中条件**：Cube/MTE3 交替阻塞 + 归约维 atomic 爆炸，该维可单 program UB 累加，重算成本可接受",
+  "when": "- **适用条件**：多输出 kernel 中 Cube 累加输出与 atomic scatter 输出在同一循环体交替（MTE3 阻塞 Cube），且某归约维靠多 program atomic 竞争归约 - **命中条件**：Cube/MTE3 交替阻塞 + 归约维 atomic 爆炸，该维可单 program UB 累加，重算成本可接受",
+  "caveats": [
+   "**适用条件**：多输出 kernel 中 Cube 累加输出与 atomic scatter 输出在同一循环体交替（MTE3 阻塞 Cube），且某归约维靠多 program atomic 竞争归约",
+   "**命中条件**：Cube/MTE3 交替阻塞 + 归约维 atomic 爆炸，该维可单 program UB 累加，重算成本可接受",
+   "`atomic_add` 次数/program：3 × 64 = 192",
+   "`atomic_add` 次数/(row,blk) **含竞争**：`num_g_groups` 个 program 对同一 token 位置各发 3 次 → 12 次 RMW 被锁串行仲裁"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 问题代码：单 pass，Cube(dq) 与 MTE3 atomic(dk/dv/dkr) 在同一循环体交替串行\n# Grid: (B*S1 * num_g_groups,) —— head 维被切成 num_g_groups 个 program 并行\nfor blk_start in range(0, topK, BLOCK_K):\n    k_full  = tl.load(k_ptr  + tok_clamped[:, None] * D          + d_offs[None, :])\n    kr_full = tl.load(kr_ptr + tok_clamped[:, None] * D_ROPE     + dr_offs[None, :])\n    scores  = (tl.dot(q_nope, tl.trans(k_full))\n             + tl.dot(q_rope, tl.trans(kr_full))) * scale_value\n    P   = tl.exp(scores - sm_max[:, None]) / sm_sum[:, None]\n    dS  = P * (tl.dot(do_tile, tl.trans(k_full)) - delta[:, None]) * scale_value\n    acc_dq += tl.dot(dS.to(k_full.dtype), k_full)                  # Cube\n\n# 3× atomic_add RMW 夹在 Cube 之间 → MTE3 占满，Cube 等 MTE3\n    tl.atomic_add(dk_ptr  + ..., tl.dot(tl.trans(dS), q_nope))     # RMW #1\n    tl.atomic_add(dv_ptr  + ..., tl.dot(tl.trans(P),  do_tile))    # RMW #2\n    tl.atomic_add(dkr_ptr + ..., tl.dot(tl.trans(dS), q_rope))     # RMW #3\ntl.store(dq_ptr + ..., acc_dq)   # dq 循环末尾一次性写\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/cube_mte3_decoupling.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

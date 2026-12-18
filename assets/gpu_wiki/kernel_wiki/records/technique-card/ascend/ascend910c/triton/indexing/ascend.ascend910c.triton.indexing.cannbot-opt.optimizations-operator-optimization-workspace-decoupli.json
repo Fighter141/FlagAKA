@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-opt.optimizations-operator-optimization-workspace-decoupli",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|optimizations-operator-optimization-workspace-decoupli|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "compute-indexing",
+   "implementation-atomic",
+   "implementation-masking",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-workspace-decoupli"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton indexing kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Workspace 物化解耦优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "for hc in range(HC_LOOP):。"
+  },
+  "technique": "Workspace 物化解耦优化",
+  "what": "for hc in range(HC_LOOP):。 — - **适用条件**：多输出 kernel 输出间循环遍历顺序冲突（UB 放不下常驻累加器且 atomic 太贵），存在可物化复用的共享中间量 - **命中条件**：多 pass 重复 gather + 重算共享中间量，且 pass 间循环顺序 genuine 冲突无法合并",
+  "when": "- **适用条件**：多输出 kernel 输出间循环遍历顺序冲突（UB 放不下常驻累加器且 atomic 太贵），存在可物化复用的共享中间量 - **命中条件**：多 pass 重复 gather + 重算共享中间量，且 pass 间循环顺序 genuine 冲突无法合并",
+  "caveats": [
+   "**适用条件**：多输出 kernel 输出间循环遍历顺序冲突（UB 放不下常驻累加器且 atomic 太贵），存在可物化复用的共享中间量",
+   "**命中条件**：多 pass 重复 gather + 重算共享中间量，且 pass 间循环顺序 genuine 冲突无法合并",
+   "gather `k_cat` 次数：3 pass × (topK/BLOCK_K) = 3 × 64 = 192 次/program（离散 gather，最贵）",
+   "`tl.dot` 调用：Pass A 3 次/blk × 64 + Pass B1 4 次/blk × 64 + Pass B2 2 次/blk × 64 = 576 次/program"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 问题代码：3-pass，每 pass 都 gather k_cat + 重算 scores/P/dS\n# Pass A: dq 需 hc-outer（acc_dq 跨 blk 常驻，per-hc 36KB；blk-outer 需全 hc 144KB 装不下）\nfor hc in range(HC_LOOP):\n    q_cat = tl.load(...); do_pad = tl.load(...); o_pad = tl.load(...)\n    for blk_start in range(0, topK, BLOCK_K):\n        k_cat = tl.load(kcat_ptr + tok_clamped[:, None] * D_TOT + ...)  # gather #1\n        scores = tl.dot(q_cat, tl.trans(k_cat)) * scale                 # 重算\n        P = tl.exp(scores - sm_max[:, None]) * inv_sm_sum[:, None]      # 重算 exp\n        dPv = tl.dot(do_pad, tl.trans(k_cat))\n        dS = P * (dPv - delta[:, None]) * scale                          # 重算\n        acc_dqcat += tl.dot(dS.to(k_cat.dtype), k_cat)\n\n# Pass B1: dk 需 blk-outer（k_cat 跨 hc 共享，atomic 最少）\nfor blk_start in range(0, topK, BLOCK_K):\n    k_cat = tl.load(kcat_ptr + tok_clamped[:, None] * D_TOT + ...)      # gather #2（重复！）\n    for hc in range(HC_LOOP):\n        q_cat = tl.load(...); do_pad = tl.load(...); o_pad = tl.load(...)\n        scores = tl.dot(q_cat, tl.trans(k_cat)) * scale                 # 重算（重复！）\n        P = tl.exp(scores - sm_max[:, None]) * inv_sm_sum[:, None]      # 重算 exp（重复！）\n        dPv = tl.dot(do_pad, tl.trans(k_cat))\n        dS = P * (dPv - delta[:, None]) * scale                          # 重算（重复！）\n        dkcat_acc += tl.dot(tl.trans(dS).to(q_cat.dtype), q_cat)\n    tl.atomic_add(dkcat_ptr + ..., dkcat_acc, mask=tok_valid[:, None])\n\n# Pass B2: dv 同样 blk-outer，又一遍 gather + 重算 scores/P\nfor blk_start in range(0, topK, BLOCK_K):\n    k_cat = tl.load(kcat_ptr + ...)                                     # gather #3（重复！）\n    for hc in range(HC_LOOP):\n        ...scores/P 重算...\n        dv_acc += tl.dot(tl.trans(P).to(do_tile.dtype), do_tile)\n    tl.atomic_add(dv_ptr + ..., dv_acc, mask=tok_valid[:, None])\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/workspace_decoupling.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

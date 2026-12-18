@@ -1,0 +1,160 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-runtime-error-debug",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-runtime-error-debug|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "debugging",
+   "guides-workflows-runtime-error-debug",
+   "implementation-debugging",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 运行时错误排查"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 运行时错误排查",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "NPU 运行时错误的排查方法：UB 溢出、coreDim 超限、精度异常、Scalar 退化、离散访存的诊断命令与修复代码，以及全零/NaN、超时、部分元素错误的排查路径。"
+  },
+  "title": "运行时错误排查",
+  "summary": "NPU 运行时错误的排查方法：UB 溢出、coreDim 超限、精度异常、Scalar 退化、离散访存的诊断命令与修复代码，以及全零/NaN、超时、部分元素错误的排查路径。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "运行时错误发生在 kernel 编译成功后的 NPU 执行阶段。"
+   },
+   {
+    "heading": "错误 1：UB 溢出（部分场景运行时才暴露）",
+    "anchor": "1-ub",
+    "gist": "报错：`ub overflow, requires 3072256 bits while 1572864 bits available!`（提示语：multi-buffer 使能或某些 op 需要额外 local buffer）。 排查：`ENABLE_PRINT_UB_BITS=1` 查占用 → 查 BLOCK_SIZE → 查 multibuffer → 查 int8（约占 2 倍片上空间）。 UB 容量与估算： | 硬件 | 单 buffer | double buffer | | A2/A3 | 192 K"
+   },
+   {
+    "heading": "错误 2：coreDim 超限",
+    "anchor": "2-coredim",
+    "gist": "报错：`coreDim=524288 can't be greater than UINT16_MAX`。`coreDim = ceil(N / BLOCK_SIZE)`，上限 65535。"
+   },
+   {
+    "heading": "错误 3：精度异常",
+    "anchor": "3",
+    "gist": "排查：`TRITON_INTERPRET=1` 取 CPU 基准 → `TRITON_DEVICE_PRINT=1` + `tl.device_print` 打印 NPU 中间结果 → 逐步对比定位差异点。 | 原因 | 表现 | 修复 | | 浮点计算顺序差异 | 微小差异（1e-6） | 正常，`torch.allclose` 验证 | | 数据类型退化 | 较大差异 | 查 int64/int32 scalar 退化 | | bf16/fp16 精度损失 | 中等差异 | 关键计算升 fp32 | | mas"
+   },
+   {
+    "heading": "错误 4：Scalar 退化（性能）",
+    "anchor": "4-scalar",
+    "gist": "表现：`aiv_vec_ratio < 10%`，Scalar 成最长流水。int64 Vector ADD、int64/int32 Vector CMP 会退化为 Scalar。修复：比较操作数转 fp32："
+   },
+   {
+    "heading": "错误 5：离散访存（性能）",
+    "anchor": "5",
+    "gist": "表现：MTE2 时间远超理论值（`数据量 / 1.8TB/s`）。修复：保证最低维连续；`tl.make_block_ptr` 的 stride 反映真实内存布局；避免非对齐访存。"
+   },
+   {
+    "heading": "其他运行时症状",
+    "anchor": "item",
+    "gist": "| 症状 | 可能原因 | 排查/修复 | | NPU 执行超时 | grid 过多分批调度 / 死锁 / 数据规模过大 | grid 对齐物理核数；查跨核依赖；缩小数据测试 | | 结果全零或全 NaN | mask 错误未加载数据 / 类型转换错 / 除零 | `tl.device_print` 打印加载后数据；解释器验证 | | 部分元素错误 | 边界处理 / mask / 对齐 | 查 `offsets < N`、`boundary_check`，解释器逐步验证 | | 性能远低于预期 | scalar 退"
+   },
+   {
+    "heading": "运行时日志分析",
+    "anchor": "item",
+    "gist": "流水图看点：SCALAR/FLOWCTRL 饱和 → 标量优化；规律性断流 → 基本块过小；空白段 → 流水未利用。 msProf 采集失败检查项：CANN 环境变量、`--soc-version` 与硬件匹配（`npu-smi info`）、`--kernel-name` 用 kernel 函数名而非文件名、输出目录写权限、无其他 msProf 进程。"
+   },
+   {
+    "heading": "要点",
+    "anchor": "item",
+    "gist": "1. UB 溢出是最常见运行时问题，严格控制单核数据量。 2. msProf（上板 + 仿真）是运行时调试核心。 3. Scalar 退化是性能问题常见原因，优先查数据类型。 4. 解释器对而 NPU 错不一定是硬件 bug：浮点精度、mask、类型转换、编译器优化差异皆可能。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - profiling card - [performance_guidelines card](https://gitcode.com/Ascend/triton-asc"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\nmin_block = triton.next_power_of_2(triton.cdiv(N, 65535))\nBLOCK_SIZE = max(32768, min_block)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/runtime_error_debug.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

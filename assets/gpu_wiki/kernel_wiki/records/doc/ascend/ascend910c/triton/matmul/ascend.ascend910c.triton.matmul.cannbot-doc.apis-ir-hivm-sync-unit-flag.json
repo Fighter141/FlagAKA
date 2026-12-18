@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-hivm-sync-unit-flag",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-hivm-sync-unit-flag|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-sync-unit-flag",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-synchronization",
+   "lookup",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM UnitFlag 同步机制（unit_flag_cond / unit_flag_mode）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM UnitFlag 同步机制（unit_flag_cond / unit_flag_mode）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM UnitFlag 条件同步语义：DISABLED/RESERVED/ENABLED_WITHOUT_UPDATE/ENABLED_WITH_UPDATE 四模式，嵌入宏操作处理循环\"至少执行一次\"依赖，UnitFlagEnabledInterface 方法与库调用值编码。"
+  },
+  "title": "HIVM UnitFlag 同步机制（unit_flag_cond / unit_flag_mode）",
+  "summary": "HIVM UnitFlag 条件同步语义：DISABLED/RESERVED/ENABLED_WITHOUT_UPDATE/ENABLED_WITH_UPDATE 四模式，嵌入宏操作处理循环\"至少执行一次\"依赖，UnitFlagEnabledInterface 方法与库调用值编码。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "UnitFlag 是嵌入在宏操作（如 mmadL1）内的条件同步机制，解决循环\"至少执行一次\"的依赖问题：Split-K 场景中 L0C 需首迭代清零、后续累加，但若循环可能**零次执行**，set_flag/wait_flag 配对会被打破导致同步错误。`unit_flag_cond` 为 true 时，即使循环未执行同步也能正确完成。"
+   },
+   {
+    "heading": "四种模式",
+    "anchor": "item",
+    "gist": "| 模式 | 值 | 二进制 | 说明 | | DISABLED | 0 | 0b00 | 禁用（默认），常规参与同步分析 | | RESERVED | 1 | 0b01 | 保留未用，**不传递给库调用** | | ENABLED_WITHOUT_UPDATE | 2 | 0b10 | 启用但不更新标志计数器——操作可能不执行但需保持同步配对 | | ENABLED_WITH_UPDATE | 3 | 0b11 | 启用并更新标志计数器——循环至少执行一次且条件为 true |"
+   },
+   {
+    "heading": "在宏操作中的使用",
+    "anchor": "item",
+    "gist": "- `unit_flag_cond`：Variadic\\<I1\\>，通常 0 或 1 个条件值，语义为\"循环是否至少执行一次\"。 - `unit_flag_mode`：UnitFlagArrayAttr，**数组长度应与输出 Tensor 数量一致**。"
+   },
+   {
+    "heading": "UnitFlagEnabledInterface",
+    "anchor": "unitflagenabledinterface",
+    "gist": "实现该接口的操作可用以下方法（接口完整清单见 attr_interfaces card）： | 方法 | 返回类型 | 说明 | | `getUnitFlagModes()` / `setUnitFlagModes(...)` | `optional<SmallVector<UnitFlagAttr>>` / void | 读/写 UnitFlag 模式数组 | | `getUnitFlagConditions()` / `setUnitFlagConditions(...)"
+   },
+   {
+    "heading": "与 InjectSync 的关系",
+    "anchor": "injectsync",
+    "gist": "InjectSync Pass 开启 `enable-unit-flag=true` 时会自动在宏操作上设置 UnitFlag 模式与条件（见 sync_sync_injection card）。若使用 `assume-alive-loops=true`（假设所有循环至少执行一次），则可避免插入 UnitFlag——假设不成立时会导致同步错误，属于调试选项。 相关：sync_overview card、[sync_sync_inje"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMAttrs.td#L512-L534](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMAttrs.td#L512-L534) - [HIVMInterfaces.td#L68"
+   }
+  ],
+  "key_facts": [
+   "`unit_flag_cond`：Variadic\\<I1\\>，通常 0 或 1 个条件值，语义为\"循环是否至少执行一次\"。",
+   "`unit_flag_mode`：UnitFlagArrayAttr，**数组长度应与输出 Tensor 数量一致**。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\nscf.for %arg0 = %start to %end step %step {\n  %init_condition = arith.cmpi eq, %arg0, %start : index\n  hivm.hir.mmadL1 ins(%ma, %mb, %init_condition, ... : ...)\n                  outs(%mc : memref<256x256xf32>)\n                  unit_flag_mode([# hivm.unit_flag<ENABLED_WITH_UPDATE>])\n                  unit_flag_cond(%loop_alive_cond)\n}\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/sync_unit_flag.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-attr-enumerations",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.attr-enumerations",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.attr-enumerations"
+  ],
+  "semantics": "HIVM 方言全部枚举属性的取值速查：IteratorType/DataLayout/AddressSpace/Pipe/TCoreType/Event/UnitFlag/SyncBlockMode/ReduceOperation/AtomicKind/VFMode/DescaleMode/MatmulBiasMode 等 30 个枚举的整数值与语义。",
+  "constraints": [
+   "**TCoreType**（操作级）：CUBE(1) / VECTOR(2) / CUBE_OR_VECTOR(3) / CUBE_AND_VECTOR(4)。",
+   "**TFuncCoreType**（函数级）：AIC(1) Cube kernel / AIV(2) Vector kernel / MIX(3) 混合 / AIC_OR_AIV(4)。",
+   "**TModuleCoreType**（模块级）：AIC(1) / AIV(2) / MIX(3)，由函数组成推断（全 AIC→AIC，全 AIV→AIV，否则 MIX）。",
+   "**Event**（8 值）：EVENT_ID0(0) ~ EVENT_ID7(7)，每 Pipe 8 个 Event ID（用法见 sync_pipe_sync card）。",
+   "**UnitFlag**（4 值）：DISABLED(0) / RESERVED(1) / ENABLED_WITHOUT_UPDATE(2) / ENABLED_WITH_UPDATE(3)（用法见 sync_unit_flag card）。",
+   "**SyncBlockMode**（6 值）：ALL_CUBE(0) / ALL_VECTOR(1) / ALL_SUB_VECTOR(2) / BARRIER_CUBE(3) / BARRIER_VECTOR(4) / ALL(5)（用法见 sync_block_sync card）。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 枚举属性速查（30+ 枚举完整取值表）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_enumerations"
+   }
+  ]
+ }
+}

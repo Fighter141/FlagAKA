@@ -1,0 +1,182 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.norm.cannbot-doc.guides-operator-playbooks-normalization-groupnormswish",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|norm|guides-operator-playbooks-normalization-groupnormswish|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "groupnormswish"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "compute-elementwise-activation",
+   "compute-normalization",
+   "guides-operator-playbooks-normalization-groupnormswish",
+   "implementation",
+   "implementation-masking",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton norm reference or playbook on Huawei Ascend 950 (Atlas A5) (triton-ascend): GroupNormSwish 算子（norm-fused / forward） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 950 (Atlas A5) (triton-ascend): GroupNormSwish 算子（norm-fused / forward） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "算子类别: normfused（分组归一化 + Swish 激活融合）。"
+  },
+  "title": "GroupNormSwish 算子（norm-fused / forward） 实现手册",
+  "summary": "算子类别: normfused（分组归一化 + Swish 激活融合）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 normalization_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 GroupNormSwish 算子（norm-fused / forward）",
+    "anchor": "2-groupnormswish-norm-fused-forward",
+    "gist": "**算子类别**: `norm-fused`（分组归一化 + Swish 激活融合） **典型特征**: 输入 `[N, C, *spatial]`，按 `num_groups` 分组归一化后应用 Swish 激活；输出含归一化结果 + mean + rstd 统计量 **性能基准**: geomean **1.2549x**（50/50 cases 全过，使用标量 load 通用路径 + constexpr 入参静态化） **融合搜索最优**（fusion-search, 2026-09-01）: **1.403"
+   },
+   {
+    "heading": "L1.1 Kernel 架构 —— 单 kernel fused（硬性）",
+    "anchor": "l1-1-kernel-kernel-fused",
+    "gist": "**必须**使用单 kernel fused 架构。一个 `@triton.jit` kernel 内完成: 1. Pass 1: one-pass reduce（sum + sq_sum） 2. Pass 2: normalize → weight → bias → swish → store **禁止**使用双 kernel split（stats kernel + apply kernel）。 **Why**: 双 kernel 增加一次 launch 开销和中间结果（mean/rstd）的内存流量。历史验证"
+   },
+   {
+    "heading": "L1.2 Grid 维度 —— 1D grid + 交错循环（硬性）",
+    "anchor": "l1-2-grid-1d-grid",
+    "gist": "Kernel 内: **Why**: 固定 grid 大小为核心数，调度开销最小；交错循环确保负载均衡。 **禁止**: - 2D grid `(N, num_groups)` —— 当 `N * num_groups > VEC_CORE_NUM` 时调度开销显著 - Kernel 内 `for g in range(num_groups)` 串行处理多个 group"
+   },
+   {
+    "heading": "L1.3 禁止 tl.reshape（硬性）",
+    "anchor": "l1-3-tl-reshape",
+    "gist": "**完全禁止**在 kernel 内部使用 `tl.reshape`。 **Why**: Ascend 9.0.0.beta1 上 `tl.reshape` 存在 correctness bug（输出异常值）和编译限制（shape 参数必须是 Python 字面量，不能是 `tl.constexpr` 参数）。 **后果**: 不使用 2D reshape 向量化广播路径，统一使用 1D 标量 load 路径处理 weight/bias。"
+   },
+   {
+    "heading": "L1.4 BLOCK_SIZE 策略 —— dtype-aware + 最大化（硬性）",
+    "anchor": "l1-4-block-size-dtype-aware",
+    "gist": "**Why**: - 最大化 BLOCK_SIZE 最大化 UB 利用率 - 仅对 `D % 16 != 0` 缩 block，确保 `BLOCK_SIZE < D` 走标量 load 路径（见 N3） - 不要对所有 case 缩 block（会导致性能下降和 vector core 异常）"
+   },
+   {
+    "heading": "L1.5 multibuffer/unit_flag（硬性）",
+    "anchor": "l1-5-multibuffer-unit-flag",
+    "gist": "**首次生成时不添加** `multibuffer=True, unit_flag=True`。 **Why**: 在 GroupNormSwish 上实测添加后性能从 1.198x 下降至更低。仅对纯 element-wise 算子有明确收益，Norm 类算子因存在 reduce 和循环，multibuffer 收益不确定。 作为 Phase 4 独立优化点单独测试，若性能下降则移除。"
+   },
+   {
+    "heading": "L1.6 入参静态化优化（硬性）",
+    "anchor": "l1-6",
+    "gist": "**必须**将 `channels_per_group` 和 `elems_per_group` 声明为 `tl.constexpr`。 **Why**: 这两个参数在单次 kernel 启动后不变，声明为 `tl.constexpr` 可触发 Triton Ascend 编译器的**启动级特化**（launch-level specialization），生成特化代码。实测从 0.9094x 提升至 1.2549x（提升 38%）。 **禁止**: 将 `channels_per_group` 和 `elems_"
+   },
+   {
+    "heading": "L2.3 可选: Host 侧快速路径检测（跳过 weight/bias）",
+    "anchor": "l2-3-host-weight-bias",
+    "gist": "若需要在特定场景下获得更高性能（如 benchmark 固定 weight=1, bias=0），可在 host 侧添加检测: **注意**: 这是可选优化，不是必须。通用实现只需一个带标量 load 的 kernel 即可达标（1.198x）。"
+   },
+   {
+    "heading": "L3.1 标量 load 路径（已验证有效，通用首选）",
+    "anchor": "l3-1-load",
+    "gist": "**适用条件**: 所有 case（无前置条件） **性能**: geomean 1.198x（通用路径） **优势**: 无 scalar 降级，不依赖 D 的对齐性，代码简单"
+   },
+   {
+    "heading": "L3.3 BLOCK_SIZE 最大化策略（已验证有效）",
+    "anchor": "l3-3-block-size",
+    "gist": "**Why**: 最大化 UB 利用率；仅对不整除 16 的 D 缩 block，避免向量除法 scalar 降级。"
+   },
+   {
+    "heading": "§2.4 GroupNormSwish 性能基准",
+    "anchor": "2-4-groupnormswish",
+    "gist": "| 版本 | 架构 | weight 策略 | 加速比 | 特点 | | 稳定版 | 单 kernel fused | 标量 load | 1.198x | 通用，稳定复现 | | 优化版 | 单 kernel fused + constexpr | 标量 load | **1.2549x** | 通用，入参静态化后性能提升 38% | | 优化版 | 单 kernel fused | 跳过 w/b | 1.304x | task-specific，需检测 | **历史反模式（应避免）**: | 版本 | 架构 |"
+   }
+  ],
+  "key_facts": [
+   "✅ **单 kernel fused 架构**（Pass 1 reduce + Pass 2 normalize/weight/bias/swish 合一）",
+   "✅ **标量 load 路径**（通用，不依赖 weight/bias 值）",
+   "✅ **constexpr 入参静态化**（channels_per_group / elems_per_group 声明为 tl.constexpr，+38%）",
+   "❌ **禁止 USE_2D / tl.reshape**（Ascend 9.0.0.beta1 上有 correctness bug 和编译限制）",
+   "❌ **禁止双 kernel split**（launch 开销大，历史验证双 kernel 最高仅 0.669x）",
+   "⚠️ **跳过 weight/bias 仅作为 host 侧可选快速路径**，不在 kernel 层面硬编码",
+   "2D grid `(N, num_groups)` —— 当 `N * num_groups > VEC_CORE_NUM` 时调度开销显著",
+   "Kernel 内 `for g in range(num_groups)` 串行处理多个 group"
+  ],
+  "implementation": {
+   "snippet": "```python\n# ✅ 正确: 单 kernel fused\n@triton.jit\ndef group_norm_swish_kernel(...):\n# Pass 1: reduce\n    for d_start in range(0, elems_per_group, BLOCK_SIZE):\n        ...\n# 计算 mean, rstd\n# Pass 2: normalize + weight + bias + swish\n    for d_start in range(0, elems_per_group, BLOCK_SIZE):\n        ...\n\n# ❌ 错误: 双 kernel split\n@triton.jit\ndef group_norm_stats_kernel(...): ...\n@triton.jit\ndef group_norm_apply_kernel(...): ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/normalization__groupnormswish.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

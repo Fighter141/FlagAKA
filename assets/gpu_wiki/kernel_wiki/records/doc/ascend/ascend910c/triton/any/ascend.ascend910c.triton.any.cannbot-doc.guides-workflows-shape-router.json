@@ -1,0 +1,152 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-shape-router",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-shape-router|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "guides-workflows-shape-router",
+   "implementation"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 形状驱动算子决策树"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 形状驱动算子决策树",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "从 PyTorch 算子代码自动路由到对应 ops/techniques/experiences 的决策树。覆盖 MatMul、Attention、Normalization、Reduction、Gather/Scatter、Elementwise 六类。"
+  },
+  "title": "形状驱动算子决策树",
+  "summary": "从 PyTorch 算子代码自动路由到对应 ops/techniques/experiences 的决策树。覆盖 MatMul、Attention、Normalization、Reduction、Gather/Scatter、Elementwise 六类。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "拿到一个 PyTorch 算子但不确定走哪个 ops 页时，按此决策树逐级判断。"
+   },
+   {
+    "heading": "MatMul 路径",
+    "anchor": "matmul",
+    "gist": "- `trans_a=True, trans_b=True` → 双转置专项 - M,N≥512 → diagonal core mapping - M,N,K 任一 <128 → micro-tiling - 后接激活/RMSNorm/RoPE → fusion"
+   },
+   {
+    "heading": "Attention 路径",
+    "anchor": "attention",
+    "gist": "- seq≥1024 → Flash Attention - GQA/MQA → 多头共享 KV 优化 - 推理分页 KV → Paged Attention - causal mask → Causal Flash Attention"
+   },
+   {
+    "heading": "Normalization 路径",
+    "anchor": "normalization",
+    "gist": "- 有 Skip Connection → Skip+Norm 融合 - hidden_dim 超 UB → 列分块 - 后接 RoPE → Norm+RoPE 融合"
+   },
+   {
+    "heading": "Reduction 路径",
+    "anchor": "reduction",
+    "gist": "- K≥4096 → Split 归约 - 非末轴 → 二分折叠树"
+   },
+   {
+    "heading": "Gather/Scatter 路径",
+    "anchor": "gather-scatter",
+    "gist": "- MoE 路由 → binned dispatch/scatter - 大词表 → 向量化 gather"
+   },
+   {
+    "heading": "Elementwise 路径",
+    "anchor": "elementwise",
+    "gist": "- SiLU/GELU/SwiGLU → 对应激活优化 - 含广播 → 广播路径 - 多输入融合 → 多路拼接"
+   }
+  ],
+  "key_facts": [
+   "`trans_a=True, trans_b=True` → 双转置专项",
+   "M,N≥512 → diagonal core mapping",
+   "M,N,K 任一 <128 → micro-tiling",
+   "后接激活/RMSNorm/RoPE → fusion",
+   "seq≥1024 → Flash Attention",
+   "GQA/MQA → 多头共享 KV 优化",
+   "推理分页 KV → Paged Attention",
+   "causal mask → Causal Flash Attention"
+  ],
+  "implementation": {
+   "snippet": "```python\n输入：PyTorch 算子代码 / 原子分解列表 / 算子描述\n\n├── 含 mm/bmm/matmul/linear/einsum(ik,kj→ij) ?\n│   └── YES → MatMul 路径 → ops/matmul\n│\n├── 含 softmax(QK^T) @ V 结构 ?\n│   └── YES → Attention 路径 → ops/attention\n│\n├── 含 mean/var/rms 后接归一化 ?\n│   └── YES → Normalization 路径 → ops/normalization\n│\n├── 含 sum/max/min(dim=)/logsumexp ?\n│   └── YES → Reduction 路径 → ops/reduction\n│\n├── 含 tensor[indices] 或 out[indices] = val ?\n│   └── YES → Gather/Scatter 路径 → ops/gather_scatter\n│\n└── 输入输出同形状，无跨元素依赖 ?\n    └── YES → Elementwise 路径 → ops/elementwise\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/shape_router.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

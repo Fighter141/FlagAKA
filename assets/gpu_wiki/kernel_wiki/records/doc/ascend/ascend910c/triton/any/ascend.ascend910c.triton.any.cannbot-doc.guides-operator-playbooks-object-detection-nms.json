@@ -1,0 +1,181 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-operator-playbooks-object-detection-nms",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-operator-playbooks-object-detection-nms|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-ordering",
+   "guides-operator-playbooks-object-detection-nms",
+   "implementation",
+   "implementation-masking",
+   "implementation-pipeline",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): NMS 算子（Non-Maximum Suppression） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): NMS 算子（Non-Maximum Suppression） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: sorttopk + indexinggather 复合（顺序算法 + 每轮成对 IoU 计算）。"
+  },
+  "title": "NMS 算子（Non-Maximum Suppression） 实现手册",
+  "summary": "算子类别: sorttopk + indexinggather 复合（顺序算法 + 每轮成对 IoU 计算）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 object_detection_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 NMS 算子（Non-Maximum Suppression）",
+    "anchor": "2-nms-non-maximum-suppression",
+    "gist": "**算子类别**: `sort-topk` + `indexing-gather` 复合（顺序算法 + 每轮成对 IoU 计算） **典型特征**: 输入 boxes `[N,4]` + scores `[N]`，输出定长 `selected_indices [max_output_size]` + `num_selected`。包含过滤 → argsort → 顺序遍历 → 每轮 IoU 抑制四个阶段 **性能基准**: 31/31 verify pass，几何平均加速比 **1.0187x** vs torch"
+   },
+   {
+    "heading": "版本演进",
+    "anchor": "item",
+    "gist": "| 版本 | geomean | kernel 延迟 | 关键技术 | 状态 | | v1 | 0.9857x | 13.21 ms | 分离 kernel + 逐轮 .item() 同步 | 已被 v2 替换 | | v2 | 1.0187x | 4.38 ms | fused kernel + device counter + chunked loop | 当前归档 |"
+   },
+   {
+    "heading": "§2.0 首次生成必读：为什么必须把主要框架写对",
+    "anchor": "2-0",
+    "gist": "NMS 是一个**顺序算法**——每轮的候选范围 `[i+1, N)` 依赖上一轮的抑制结果。这意味着不能简单地把整个 N 轮循环搬进单个 kernel（kernel 内无法跨轮传递 suppressed 状态的动态变化），但逐轮 `.item()` 同步又是主要性能瓶颈。**首次生成如果把框架写偏（例如全 kernel 化、逐轮 host 同步、把 NMS 当 sort-topk 优化），后续迭代很难通过局部修bug把性能救回来**。 本章按 Layer 1→3 组织： - **L1 是硬性约束**，首次生成必须"
+   },
+   {
+    "heading": "L1.1 必须复用 IOU 的 1D Grid + 交织循环模式",
+    "anchor": "l1-1-iou-1d-grid",
+    "gist": "（见 §1 D5） - **必须**在 IoU 抑制循环中使用 `pid = tl.program_id(0)` 配合 `for block_idx in range(pid, num_blocks, num_cores)` 的交织循环模式。 - **Why:** NMS 每轮的 IoU 计算本质上是当前 box 与候选 box 集合的成对计算，与 §3 IOU L1.2 同构；交织循环天然负载均衡，且 `num_blocks` 随 `N - cur_idx - 1` 递减，无需额外处理。 - **How to a"
+   },
+   {
+    "heading": "L1.2 kernel 内必须用 tl.cdiv",
+    "anchor": "l1-2-kernel-tl-cdiv",
+    "gist": "（见 §1 D2）"
+   },
+   {
+    "heading": "L1.3 NPU 原生 NMS 与标准算法不兼容时必须替换 Golden",
+    "anchor": "l1-3-npu-nms-golden",
+    "gist": "（见 §1 D3） - **具体到 NMS**：`npu_nms_v4` 在 `pad_to_max_output_size=False` 时返回变长输出，与定长 `max_output_size` 输出不兼容；其内部排序/抑制规则不透明。"
+   },
+   {
+    "heading": "L1.4 suppressed 数组必须用 int8 + OR 合并",
+    "anchor": "l1-4-suppressed-int8-or",
+    "gist": "- **必须**用 `torch.zeros(N, dtype=torch.int8)` 表示 suppressed 状态，kernel 内用 `existing | suppress_mask.to(tl.int8)` 合并。 - **Why:** int8 节省显存（vs int32 节省 4x）；OR 操作是幂等的，支持多次 kernel 调用累加抑制标记，免原子操作。 - **How to apply:**"
+   },
+   {
+    "heading": "L1.5 主循环必须在 Host 侧 Python 中执行，禁止全 kernel 化",
+    "anchor": "l1-5-host-python-kernel",
+    "gist": "- **必须**用 Python `while i < N` 主循环（v2 用 chunked loop），禁止试图把整个 N 轮循环搬进单个 kernel。 - **Why:** NMS 是**顺序算法**——每轮的候选范围 `[i+1, N)` 依赖上一轮的抑制结果；chunked loop 以 CHUNK=256 为粒度批量 launch，在 chunk 边界同步 suppressed 状态，是顺序算法在 Triton 上的最优落地形式。 - **How to apply:** 见 L2.1 Host 侧骨架"
+   },
+   {
+    "heading": "L1.6 grid_size 必须动态限制为实际核数",
+    "anchor": "l1-6-grid-size",
+    "gist": "（见 §1 D4）"
+   },
+   {
+    "heading": "L1.7 cur_box 必须标量加载 + broadcast，禁止向量重复加载",
+    "anchor": "l1-7-cur-box-broadcast",
+    "gist": "- **必须**当前 box 的 4 个坐标 `(cur_x1, cur_y1, cur_x2, cur_y2)` 和 `cur_area` 用标量 `tl.load` 加载 1 次，与候选向量 `[BLOCK_N]` broadcast 计算 IoU。 - **Why:** 每轮 cur_box 是固定值，若每个候选 box 都重新加载 cur_box 会浪费访存带宽。 - **How to apply:** 见 L2.2 kernel 骨架。"
+   },
+   {
+    "heading": "L1.8 选中逻辑必须 fused 进 kernel 的 pid==0 分支（v2 关键约束）",
+    "anchor": "l1-8-fused-kernel-pid-0-v2",
+    "gist": "- **必须**把 `selected_indices` 写入和 `num_sel` 自增逻辑放在 kernel 的 `if pid == 0` 分支内执行，禁止在 host 侧逐轮写入。 - **Why:** host 侧逐轮 `selected_indices[num_selected] = ...` 需要 `.item()` 同步读 `num_selected` 和 `suppressed[i]`，N 轮累计同步开销巨大（v1 的主要瓶颈）。fused 进 kernel 后，`num_sel_tensor`"
+   }
+  ],
+  "key_facts": [
+   "**L1 是硬性约束**，首次生成必须全部满足；",
+   "**L2 是 host chunked loop 骨架 + fused kernel 骨架**，必须一次写对；",
+   "**L3 是关键技巧**，贴出消除同步开销的核心代码。",
+   "**必须**在 IoU 抑制循环中使用 `pid = tl.program_id(0)` 配合 `for block_idx in range(pid, num_blocks, num_cores)` 的交织循环模式。",
+   "**Why:** NMS 每轮的 IoU 计算本质上是当前 box 与候选 box 集合的成对计算，与 §3 IOU L1.2 同构；交织循环天然负载均衡，且 `num_blocks` 随 `N - cur_idx - 1` 递减，无需额外处理。",
+   "**How to apply:** 直接套用 §3 IOU L1.2 骨架，把 `gtboxes` 替换为单个 `cur_box` 标量 broadcast。",
+   "**具体到 NMS**：`npu_nms_v4` 在 `pad_to_max_output_size=False` 时返回变长输出，与定长 `max_output_size` 输出不兼容；其内部排序/抑制规则不透明。",
+   "**必须**用 `torch.zeros(N, dtype=torch.int8)` 表示 suppressed 状态，kernel 内用 `existing | suppress_mask.to(tl.int8)` 合并。"
+  ],
+  "implementation": {
+   "snippet": "```python\nsuppressed = torch.zeros(N, dtype=torch.int8, device=boxes.device)\n# kernel 内:\n  existing = tl.load(suppressed_ptr + offs, mask=mask, other=0)\n  new_supp = existing | suppress_mask.to(tl.int8)\n  tl.store(suppressed_ptr + offs, new_supp, mask=mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/object_detection__nms.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

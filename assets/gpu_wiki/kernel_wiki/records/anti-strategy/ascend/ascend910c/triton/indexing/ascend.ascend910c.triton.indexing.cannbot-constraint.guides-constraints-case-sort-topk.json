@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-constraint.guides-constraints-case-sort-topk",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-constraints-case-sort-topk|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compute-ordering",
+   "data_movement-layout_transform",
+   "design",
+   "guides-constraints-case-sort-topk",
+   "implementation-memory_management",
+   "tiling"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the '@architecture_decision(\"ub-aware-row-block\", reason=\"TopK 每行计算量小，需通过 ROWS_PER_BLOCK' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): @architecture_decision(\"ub-aware-row-block\", reason=\"TopK 每行计算量小，需通过 ROWS_PER_BLOCK",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "TopK 优化：目标维 permute 到末维后按行处理，每行切分为 <=4096 的 2 幂 tile，tile 内用 tl.sort 排序取 top-K，再用固定 next_pow2(2*K) 缓冲区合并，避免全局排序和选择排序"
+  },
+  "attempted": "Violating Ascend Triton design constraint (@architecture_decision(\"ub-aware-row-block\", reason=\"TopK 每行计算量小，需通过 ROWS_PER_BLOCK) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "TopK 优化：目标维 permute 到末维后按行处理，每行切分为 <=4096 的 2 幂 tile，tile 内用 tl.sort 排序取 top-K，再用固定 next_pow2(2*K) 缓冲区合并，避免全局排序和选择排序 沿某一维度取前 K 个值 排序维度需先 permute 到末维，按 (rows, n) 二维处理 全局 `tl.sort` 整行（n 大时开销高）",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: TopK 优化：目标维 permute 到末维后按行处理，每行切分为 <=4096 的 2 幂 tile，tile 内用 tl.sort 排序取 top-K，再用固定 next_pow2(2*K) 缓冲区合并，避免全局排序和选择排序"
+  },
+  "observed": "⚠️ **排序原语写 `tl.sort`**，`ext.sort` 在本环境（Triton 3.2.0 + Ascend）会 `MLIRCompilationError`。详见 `operators-math_compute__sort card` 顶部说明。 本卡源自 designer 设计案例，仅含**定性**配置结论（如「性能最优」 「并行度低」），无定量实测数值，故按 SPEC §9 不作为 `perf_card`。",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: TopK 优化：目标维 permute 到末维后按行处理，每行切分为 <=4096 的 2 幂 tile，tile 内用 tl.sort 排序取 top-K，再用固定 next_pow2(2*K) 缓冲区合并，避免全局排序和选择排序",
+  "implementation": {
+   "snippet": "```python\nTILE = min(4096, next_pow2(N))\nCOMBINED = next_pow2(2 * K)\n\nfor c in range(0, N, TILE):\n    tile = load(X[row, c:c+TILE])\n    tile = where(col_idx < N, tile, PAD_VAL)\n    sorted_tile = tl.sort(tile, dim=1, descending=DESCENDING)\n    chunk_topk = sorted_tile[:, :K]          # 或 ext.gather\n\n    if c == 0:\n        best = chunk_topk\n    else:\n        merged = alloc([1, COMBINED])\n        merged = fill(merged, PAD_VAL)\n        merged[:, 0:K] = best\n        merged[:, K:2*K] = chunk_topk\n        sorted_merged = tl.sort(merged, dim=1, descending=DESCENDING)\n        best = sorted_merged[:, :K]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/case_sort_topk.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

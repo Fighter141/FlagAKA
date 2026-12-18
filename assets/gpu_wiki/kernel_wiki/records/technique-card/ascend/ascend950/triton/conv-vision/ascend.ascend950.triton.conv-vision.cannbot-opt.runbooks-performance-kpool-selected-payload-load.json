@@ -1,0 +1,113 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.conv-vision.cannbot-opt.runbooks-performance-kpool-selected-payload-load",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|conv-vision|runbooks-performance-kpool-selected-payload-load|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "conv-vision",
+   "operators": [
+    "conv2d"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "conv-vision"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-indexing",
+   "optimization",
+   "runbooks-performance-kpool-selected-payload-load"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton conv-vision kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 950 (Atlas A5) (triton-ascend): KPool Seed Tail Cache 按保留槽读取双平面载荷",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "KPool Seed Tail Cache 写槽稀疏时，比较预先筛选写槽和直接读取双平面载荷的开销。"
+  },
+  "technique": "KPool Seed Tail Cache 按保留槽读取双平面载荷",
+  "what": "KPool Seed Tail Cache 写槽稀疏时，比较预先筛选写槽和直接读取双平面载荷的开销。 — Ascend 950PR 上的 KPool seed-tail 根据有符号 slot 更新环形缓存的 K 和 Gate 两个平面，每行各有 128 个 BF16 元素。长输入中，连续许多 token 最终只留下少量行。父版已经屏蔽无效的尾缓存写回，但仍会先读入这些 token 的两个宽载荷。",
+  "when": "Ascend 950PR 上的 KPool seed-tail 根据有符号 slot 更新环形缓存的 K 和 Gate 两个平面，每行各有 128 个 BF16 元素。长输入中，连续许多 token 最终只留下少量行。父版已经屏蔽无效的尾缓存写回，但仍会先读入这些 token 的两个宽载荷。",
+  "caveats": [
+   "（来源平台：Ascend 950PR；证据等级：artifact_verified）38 份原生设备 CSV 包含 3800 条记录，32 例在两个正式半窗都更快。另有每版 76 次完整状态逐比特校验。设备时延和模拟、HBM 字节计数应分别解释。[条目 17：逐例时延与状态校验记录](https://gitcode.com/cann/cannbot-knowledge/issues/171#note_208324183)",
+   "（来源平台：Ascend 950PR；证据等级：tool_observed）复测短环、带 padding 的较长环、全负 slot，每组更换两种初始缓存。父版及候选的两平面、未写槽、padding 和源输入均逐字节匹配参考。迁移到新布局时，还应覆盖最后四行和跨 tile 前瞻。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nraw = tl.load(SLOT + rows, mask=rows < N, other=-1)\nahead = tl.load(SLOT + rows + 4, mask=rows + 4 < N, other=-1)\nvalid = ((raw >> (SLOT_BITS - 1)).to(tl.int32) == 0) & (rows < N)\nahead_valid = (ahead >> (SLOT_BITS - 1)).to(tl.int32) == 0\nslot = tl.maximum(raw.to(tl.int32), 0)\nahead_slot = tl.maximum(ahead.to(tl.int32), 0)\nblock = slot >> RING_SHIFT if RING_SHIFT >= 0 else slot // RING\nahead_block = ahead_slot >> RING_SHIFT if RING_SHIFT >= 0 else ahead_slot // RING\nselected = valid & ~(ahead_valid & (ahead_block == block))\n\n# src covers one payload row per selected token.\nkey = tl.load(K + src, mask=selected[:, None], other=0)\ngate = tl.load(Gate + src, mask=selected[:, None], other=0)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/runbooks/performance/kpool_selected_payload_load.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

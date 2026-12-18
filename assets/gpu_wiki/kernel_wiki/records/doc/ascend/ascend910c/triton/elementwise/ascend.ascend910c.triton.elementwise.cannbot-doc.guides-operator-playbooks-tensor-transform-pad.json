@@ -1,0 +1,171 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.guides-operator-playbooks-tensor-transform-pad",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-operator-playbooks-tensor-transform-pad|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "pad"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-elementwise-arithmetic",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-tensor-transform-pad",
+   "implementation",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Pad 算子（transformation-memory） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Pad 算子（transformation-memory） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: transformationmemory。"
+  },
+  "title": "Pad 算子（transformation-memory） 实现手册",
+  "summary": "算子类别: transformationmemory。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 tensor_transform_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§3 Pad 算子（transformation-memory）",
+    "anchor": "3-pad-transformation-memory",
+    "gist": "**算子类别**: `transformation-memory` **典型特征**: 数据搬运为主，计算极简（仅边界坐标映射），输出 shape != 输入 shape **性能基准**: 51 cases 全过，几何平均加速比 **1.68x**（大矩阵可达 18x+）"
+   },
+   {
+    "heading": "L1.1 必须做多 kernel 分支",
+    "anchor": "l1-1-kernel",
+    "gist": "（特化分派原则见 §1 G3） - 通用 4D kernel 的逐元素坐标解码 overhead 极大，仅作为兜底方案 - **必须**为高频场景（2D/3D constant）写特化 kernel"
+   },
+   {
+    "heading": "L1.2 constant 模式必须拆分为 fill + copy",
+    "anchor": "l1-2-constant-fill-copy",
+    "gist": "- **禁止**在 kernel 内逐元素判断 `if in_bounds else fill_value` - **必须**先 `output.fill_(value)`，再用 copy kernel 搬运有效数据"
+   },
+   {
+    "heading": "L1.3 Host 侧必须做维度压缩",
+    "anchor": "l1-3-host",
+    "gist": "- **必须**在调用 kernel 前 squeeze 前导 size-1 维度 - 压缩后需同步调整 pad_list 的维度对应关系"
+   },
+   {
+    "heading": "L1.4 坐标比较必须用 float32",
+    "anchor": "l1-4-float32",
+    "gist": "（见 §1 G8）"
+   },
+   {
+    "heading": "L1.5 禁止硬编码 num_cores",
+    "anchor": "l1-5-num-cores",
+    "gist": "（见 §1 G1）"
+   },
+   {
+    "heading": "L2.2 多核并行骨架模式",
+    "anchor": "l2-2",
+    "gist": "**模式 A - 按元素分配（适合通用/1D 场景）**: **模式 B - 按行分配（适合 2D/3D 场景）**:"
+   },
+   {
+    "heading": "L3.4 Block Size Scaling（关键，决定能否过目标加速比）",
+    "anchor": "l3-4-block-size-scaling",
+    "gist": "- Pad 为纯内存搬运算子，**BLOCK cap 从默认 512 提升到 16384 可显著降低 kernel launch 次数、提高访存效率**。 - 实测 51 cases：cap=512 时 geomean ~1.08x；cap=1024 → 1.14x；cap=2048 → 1.20x；cap=4096/8192 → 1.20x；**cap=16384 → 1.25x**；cap=32768 时大 W 形状出现 MLIR 编译错误。 - **推荐策略**：在 verify 不失败的范围内选择最大 ca"
+   },
+   {
+    "heading": "§3.4 Pad 性能基准",
+    "anchor": "3-4-pad",
+    "gist": "- 几何平均 **1.68x**，51/51 cases 全过（大矩阵可达 18x+） ---"
+   }
+  ],
+  "key_facts": [
+   "通用 4D kernel 的逐元素坐标解码 overhead 极大，仅作为兜底方案",
+   "**必须**为高频场景（2D/3D constant）写特化 kernel",
+   "**禁止**在 kernel 内逐元素判断 `if in_bounds else fill_value`",
+   "**必须**先 `output.fill_(value)`，再用 copy kernel 搬运有效数据",
+   "**必须**在调用 kernel 前 squeeze 前导 size-1 维度",
+   "压缩后需同步调整 pad_list 的维度对应关系",
+   "Pad 为纯内存搬运算子，**BLOCK cap 从默认 512 提升到 16384 可显著降低 kernel launch 次数、提高访存效率**。",
+   "实测 51 cases：cap=512 时 geomean ~1.08x；cap=1024 → 1.14x；cap=2048 → 1.20x；cap=4096/8192 → 1.20x；**cap=16384 → 1.25x**；cap=32768 时大 W 形状出现 MLIR 编译错误。"
+  ],
+  "implementation": {
+   "snippet": "```python\n# 将多维坐标压缩为 1D 偏移，避免 kernel 内多维索引计算\ncoords = tl.arange(0, BLOCK_SIZE)\n# 逐维度解码（仅对需要处理的维度）\nd0 = coords // stride_d0\nd1 = (coords % stride_d0) // stride_d1\n# ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/tensor_transform__pad.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

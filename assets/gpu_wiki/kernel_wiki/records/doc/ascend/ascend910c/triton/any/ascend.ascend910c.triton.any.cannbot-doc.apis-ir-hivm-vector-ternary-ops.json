@@ -1,0 +1,133 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-vector-ternary-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-vector-ternary-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-vector-ternary-ops",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 三元向量运算（hivm.hir.vsel）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 三元向量运算（hivm.hir.vsel）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.vsel 条件选择操作语义：cond ? src0 : src1 的逐元选择、cond 可为标量 i1、rank≤1、Extra Buffer 需求与 linalg.select 降级，以及 vcmp→vsel 典型链。"
+  },
+  "title": "HIVM 三元向量运算（hivm.hir.vsel）",
+  "summary": "hivm.hir.vsel 条件选择操作语义：cond ? src0 : src1 的逐元选择、cond 可为标量 i1、rank≤1、Extra Buffer 需求与 linalg.select 降级，以及 vcmp→vsel 典型链。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "三元族只有一个操作 `hir.vsel`（`HIVM_ElementwiseTernaryOp`），按条件张量逐元素二选一，对应 Triton 的 `tl.where(cond, x, y)`。"
+   },
+   {
+    "heading": "操作数与约束",
+    "anchor": "item",
+    "gist": "| 操作数 | 元素类型 | 说明 | | `src[0]`（condition） | I1, I8 | AnyType，允许标量 i1 | | `src[1]` / `src[2]` | I1, AnyI8, AnyI16, F16, BF16, AnyI32, F32, I64 | 两者类型必须一致 | | `dst` | 同 src[1] | — | - 最大 rank **1**（`StaticMaxRankTrait<1>`）——高维需先行展平或经 OTF 支持。 - 支持 OTF 广播（Broadcas"
+   },
+   {
+    "heading": "降级",
+    "anchor": "item",
+    "gist": "vsel → `linalg.select`。典型链：`hir.vcmp` 生成条件 → `hir.vsel` 选择（对应 `tl.where(tl.x < 0, 0, tl.x)` 类模式）。vcmp 的整数比较标量降级会连累整条 vcmp→vsel 链，见 vector_compare_ops card。 相关：vector_compare_ops card、[vector_binary_ops card](vector_b"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMVectorOps.td#L1016-L1018](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMVectorOps.td#L1016-L1018) - [HIVMVecto"
+   }
+  ],
+  "key_facts": [
+   "最大 rank **1**（`StaticMaxRankTrait<1>`）——高维需先行展平或经 OTF 支持。",
+   "支持 OTF 广播（BroadcastableOTF）。",
+   "需要 Extra Buffer（ExtraBufferOpInterface，见 extra_buffer）。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%r = hivm.hir.vsel ins(%cond, %x, %y : tensor<16xi8>, tensor<16xf32>, tensor<16xf32>)\n                   outs(%dst : tensor<16xf32>) -> tensor<16xf32>\n// cond 可为标量 i1\n%r = hivm.hir.vsel ins(%c, %x, %y : i1, tensor<16xf32>, tensor<16xf32>)\n                   outs(%dst : tensor<16xf32>) -> tensor<16xf32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_ternary_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

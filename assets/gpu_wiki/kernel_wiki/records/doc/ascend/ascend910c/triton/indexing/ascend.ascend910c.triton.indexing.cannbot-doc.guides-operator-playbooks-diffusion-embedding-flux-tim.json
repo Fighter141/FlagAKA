@@ -1,0 +1,149 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.guides-operator-playbooks-diffusion-embedding-flux-tim",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-operator-playbooks-diffusion-embedding-flux-tim|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "flux_timestep_guidance_proje"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "compute-composite",
+   "compute-elementwise-activation",
+   "guides-operator-playbooks-diffusion-embedding-flux-tim",
+   "implementation",
+   "precision",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FluxTimestepGuidanceProjectionEmbedding 算子（diffusion-embedding） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): FluxTimestepGuidanceProjectionEmbedding 算子（diffusion-embedding） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: timestep[B]×1000 → 外积 freqs[384] → sin/cos concat 得 [B,768]；Linear(768→3072)+SiLU+Linear(3072→768) 全程 fp32；pooled[B,3072]@Wt^T；两路相加 cast 回输入 dtype。B∈[1,384]，60 case。"
+  },
+  "title": "FluxTimestepGuidanceProjectionEmbedding 算子（diffusion-embedding） 实现手册",
+  "summary": "典型特征: timestep[B]×1000 → 外积 freqs[384] → sin/cos concat 得 [B,768]；Linear(768→3072)+SiLU+Linear(3072→768) 全程 fp32；pooled[B,3072]@Wt^T；两路相加 cast 回输入 dtype。B∈[1,384]，60 case。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 diffusion_embedding_constraints card（DE1~DE10）， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 10_FluxTimestepGuidanceProjectionEmbedding 算子（本类首个实例）",
+    "anchor": "2-10-fluxtimestepguidanceprojectionembed",
+    "gist": "**算子类别**: `diffusion-embedding`（F1-F6 全命中） **典型特征**: timestep[B] ×1000 → 外积 freqs[384] → sin/cos concat 得 [B,768]；Linear(768→3072)+SiLU+Linear(3072→768) 全程 fp32；pooled[B,3072]@Wt^T；两路相加 cast 回输入 dtype。B∈[1,384]，60 case，dtype ∈ {fp16, bf16, fp32} × bias {fp32,"
+   },
+   {
+    "heading": "§2.0 首次生成必读：为什么必须把段级融合框架写对",
+    "anchor": "2-0",
+    "gist": "首次生成最大的坑是 **GEMM 实现路径**：按大 M 直觉写 `tl.dot` 得到 300-1600x 灾难退化（DE1）。其次是**中间舍入**：漏掉参考实现的 `.to(bias.dtype)` 回转，verify 位级失败且难定位（DE3）。骨架必须在 Phase 2 就定为：**段级融合 + 向量外积 + 舍入 constexpr 复现**；结构错了后续 round 在 tile 上救不回。"
+   },
+   {
+    "heading": "L1.2 `F.linear` 语义 `y = x @ Wᵀ`：kernel 传 `w.stride(1), w.stride(0)`（交换 stride），行主 `[N,K]` 直接 load，无 Host 侧 transpose",
+    "anchor": "l1-2-f-linear-y-x-w-kernel-w-stride-1-w",
+    "gist": "- 权重从 forward 入参传入（无 RNG 复刻）；方阵下算成 `x @ W` shape 检查不报错、只有数值错"
+   },
+   {
+    "heading": "L1.3 3-kernel 结构（同 DE2，本例阶段划分）",
+    "anchor": "l1-3-3-kernel-de2",
+    "gist": "- K1 `_timestep_embed_kernel`（纯 Vector：scale/outer/sin/cos/cat 单 kernel，中间不落 HBM） - K2 `_vec_linear_silu_kernel`（linear1 + bias + SiLU） - K3+4 `_vec_dual_linear_add_cast_kernel`（DE4 双路 pass-merge + per-branch round + add + cast）"
+   },
+   {
+    "heading": "§2.4 性能基准（本例实测，round-4 champion 按 B 分段）",
+    "anchor": "2-4-round-4-champion-b",
+    "gist": "| B 段 | cases | 加速比 geomean | 区间 | 备注 | | 1-12 | 26 | **1.953x** | [1.86, 2.10] | 融合压 launch 的主收益段 | | 13-31 | 9 | 1.284x | [1.08, 1.49] | bm16 消 masked-lane | | 32-95 | 10 | 1.139x | [0.99, 1.44] | bm32 段 | | 96-127 | 3 | 1.067x | [1.00, 1.18] | BN256 gate 生效"
+   }
+  ],
+  "key_facts": [
+   "权重从 forward 入参传入（无 RNG 复刻）；方阵下算成 `x @ W` shape 检查不报错、只有数值错",
+   "K1 `_timestep_embed_kernel`（纯 Vector：scale/outer/sin/cos/cat 单 kernel，中间不落 HBM）",
+   "K2 `_vec_linear_silu_kernel`（linear1 + bias + SiLU）",
+   "K3+4 `_vec_dual_linear_add_cast_kernel`（DE4 双路 pass-merge + per-branch round + add + cast）"
+  ],
+  "implementation": {
+   "snippet": "```python\nbm  = 64 if B >= 128 else 32 if B >= 17 else 16\n# 边界演进：初始 32 → round-4 调至 128/32 → round-6 把 bm32 下界 32→17（B∈[17,31]\n# 从 bm16/NUM_M=2 升为 bm32/NUM_M=1，少付一整趟 W 面板重读，5 case 各 +33~38%）\nbn2 = 256 if (bm == 32 and B >= 96) else 128   # 仅 K2（N=3072 段），NUM_M>=3 保核饱和\nBK = 128                                        # 缩小全线回归，不试\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/diffusion_embedding__flux_timestep_guidance_projection_embedding.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

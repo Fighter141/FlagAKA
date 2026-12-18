@@ -1,0 +1,147 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.apis-ir-hivm-vector-cast-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|apis-ir-hivm-vector-cast-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-vector-cast-ops",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 类型转换（hivm.hir.vcast）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 类型转换（hivm.hir.vcast）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.vcast 类型转换操作语义：round_mode 七种舍入模式与 cast 三种模式、浮点↔整数转换支持矩阵、odd 仅 f32→f16、低→高精度只需 rint、hfusion.cast 降级。"
+  },
+  "title": "HIVM 类型转换（hivm.hir.vcast）",
+  "summary": "hivm.hir.vcast 类型转换操作语义：round_mode 七种舍入模式与 cast 三种模式、浮点↔整数转换支持矩阵、odd 仅 f32→f16、低→高精度只需 rint、hfusion.cast 降级。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`hir.vcast` 在 UB 内做逐元类型转换，对应 Triton 的张量 `.to(dtype)`。它是一元族中**唯一不要求输入输出元素类型相同**的操作（无 SameOperandsElementType，自带 hasVerifier）。最大 rank 2，输入 VectorOnly，需要 Extra Buffer（见 extra_buffer），支持 OTF 广播。"
+   },
+   {
+    "heading": "round_mode（RoundMode，默认 rint）",
+    "anchor": "round-mode-roundmode-rint",
+    "gist": "| 字面量 | 值 | 语义 | | `RINT` | 0 | 就近取偶（默认） | | `ROUND` | 1 | 四舍五入（远离零） | | `FLOOR` | 2 | 向下取整 | | `CEIL` | 3 | 向上取整 | | `TRUNC` | 4 | 向零截断 | | `ODD` | 5 | Von Neumann 舍入 | | `TRUNCWITHOVERFLOW` | 6 | 截断并保留溢出行为 |"
+   },
+   {
+    "heading": "cast（CastMode，默认 cast_signed）",
+    "anchor": "cast-castmode-cast-signed",
+    "gist": "| 字面量 | 值 | 语义 | | `cast_signed` | 0 | 有符号语义转换（默认） | | `cast_unsigned` | 1 | 无符号语义转换 | | `bitcast` | 2 | 位模式重解释 | 相关 UnsignedMode 枚举：SI2SI / SI2UI / UI2SI / UI2UI。"
+   },
+   {
+    "heading": "转换支持矩阵（节选要点）",
+    "anchor": "item",
+    "gist": "| 源→目标 | 支持的 round_mode | | f32→f16 / i64 / i32 / i16 / bf16 | rint, round, floor, ceil, trunc（f32→f16 另支持 odd） | | f16→f32；bf16→f32 | 仅 rint | | f16→i32 / i16 / i8 / ui8 / i4；bf16→i32 | 五种模式（rint/round/floor/ceil/trunc） | | i8/ui8→f16；i8→i1；i16→f32；i32→i64/i1"
+   },
+   {
+    "heading": "降级与辨析",
+    "anchor": "item",
+    "gist": "- vcast → `hfusion.cast {round_mode = ...}`。 - `vcast(cast = bitcast)` 与独立的 `hir.bitcast` 不同：vcast 的 bitcast 是元素级位重解释，独立 bitcast 处理 memref 视图级重解释。 相关：vector_unary_ops card、vector_scalar_lowering card、[../ir_analy"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMVectorOps.td#L420-L500](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMVectorOps.td#L420-L500) - [HIVMAttrs.td#"
+   }
+  ],
+  "key_facts": [
+   "**odd 仅 f32→f16** 支持。",
+   "**低精度→高精度（如 f16→f32）只需 rint**——无舍入歧义。",
+   "浮点→整数通常支持全部五种舍入。",
+   "vcast → `hfusion.cast {round_mode = ...}`。",
+   "`vcast(cast = bitcast)` 与独立的 `hir.bitcast` 不同：vcast 的 bitcast 是元素级位重解释，独立 bitcast 处理 memref 视图级重解释。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%r = hivm.hir.vcast ins(%src : tensor<16x32xf32>) outs(%dst : tensor<16x32xf16>)\n                    round_mode = # hivm.round_mode<rint> -> tensor<16x32xf16>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_cast_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

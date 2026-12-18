@@ -7,33 +7,55 @@
   "vendor": "kunlunxin",
   "arch": "xpu-p800",
   "product": "p800",
-  "sm_arch": null,
-  "compute_capability": null
+  "compute_capability": null,
+  "sm_arch": "xmlir"
  },
  "facts": {
-  "summary": "Kunlunxin P800 XPU accelerator executing Triton kernels via XMLIR lowering and triton.language.extra.xpu.libdevice.",
+  "summary": "Kunlunxin P800 XPU accelerator executing Triton kernels via XMLIR lowering, Cluster/SMEM hierarchy, and triton.language.extra.xpu.libdevice under torch_xmlir.",
   "peak_compute": [],
   "memory": {
+   "capacity_gb": null,
+   "kind": "HBM (XPU Global Memory + per-Cluster Shared Memory SMEM)",
+   "bandwidth_tb_s": null,
+   "bus_width_bits": null,
+   "l2_cache_mb": null,
    "provenance": "architecture-analysis"
   },
   "compute_units": {
+   "torch_device_namespace": "cuda",
+   "torch_extension": "torch_xmlir",
+   "triton_extra_libdevice": "triton.language.extra.xpu.libdevice",
+   "fp64_supported": false,
+   "fp8_supported": false,
+   "legal_num_warps": [
+    1,
+    2,
+    4,
+    8,
+    16
+   ],
    "provenance": "architecture-analysis"
   },
   "unavailable": {
-   "peak_compute": "Query exact SKU clocks and core counts on the deployed card via runtime device properties or vendor SMI utility."
+   "peak_compute": "Query exact P800 SKU clocks and cluster counts via xpu-smi or measure dense GEMM throughput on the target card.",
+   "capacity_gb": "Query total device memory at runtime via xpu-smi or torch.cuda.get_device_properties(0).total_memory.",
+   "bandwidth_tb_s": "Measure sustained HBM bandwidth on the deployed P800 SKU via contiguous copy microbenchmark.",
+   "bus_width_bits": "Not exposed by torch_xmlir device properties.",
+   "l2_cache_mb": "Query via xpu-smi / XPU driver attributes on the target host."
   },
   "usage_notes": [
-   "Verify exact core count and on-chip buffer capacity dynamically at runtime via flag_gems.runtime and vendor driver utilities before hard-coding persistent grid sizes."
+   "Isolate workers by setting both XPU_VISIBLE_DEVICES and CUDA_VISIBLE_DEVICES, and wrap every Triton kernel launch in flag_gems.runtime.torch_device_fn.device."
   ]
  },
  "provenance": {
   "evidence_class": "architecture-analysis",
   "sources": [
    {
-    "title": "p800 backend specification",
+    "title": "FlagOS-OP p800-kunlunxin device profile & FlagGems _kunlunxin backend",
     "kind": "third-party-analysis",
-    "ref": "FlagOS-OP/configs/devices/p800-kunlunxin.yaml & FlagGems/_kunlunxin"
+    "ref": "FlagOS-OP/configs/devices/p800-kunlunxin.yaml"
    }
-  ]
+  ],
+  "last_verified": "2026-12-16"
  }
 }

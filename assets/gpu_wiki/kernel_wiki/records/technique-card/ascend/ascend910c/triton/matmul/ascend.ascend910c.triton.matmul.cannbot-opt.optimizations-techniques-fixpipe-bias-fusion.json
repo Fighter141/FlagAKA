@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-techniques-fixpipe-bias-fusion",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-techniques-fixpipe-bias-fusion|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "compute-quantization",
+   "data_movement-layout_transform",
+   "optimization",
+   "optimizations-techniques-fixpipe-bias-fusion",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): FixPipe 随路操作与 Bias 融合优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "tl.dot+bias 累加的 Cube 侧融合、tl.trans/.to(dtype) 顺序调换启用随路转置、fixpipe API 与随路量化/激活/双目标输出及 910_95 L0C→UB 直通。"
+  },
+  "technique": "FixPipe 随路操作与 Bias 融合优化",
+  "what": "tl.dot+bias 累加的 Cube 侧融合、tl.trans/.to(dtype) 顺序调换启用随路转置、fixpipe API 与随路量化/激活/双目标输出及 910_95 L0C→UB 直通。 — 触发条件：①`tl.dot` 后对累加器加 bias；②`tl.dot` 参数中同时出现 `tl.trans()` 和 `.to(dtype)` 且 trans 在前；③Cube 结果需量化/ReLU/布局转换等后处理。",
+  "when": "Optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend).",
+  "caveats": [
+   "**L0C→UB 直通**：910_95 独有，Cube 结果零拷贝进入 Vector 工作区；A2/A3 需 L0C→GM→UB 中转",
+   "`dual_dst_mode`：仅 910_95、仅 L0C→UB、仅 NZ2ND/NZ2NZ 时可用；用于 Mix 模式下 Cube-Vector 协同",
+   "`NZ2DN`：仅 910_95",
+   "**非 910_95 平台调用 `al.fixpipe()` 会抛 `RuntimeError`**"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\naccumulator = tl.zeros((BLOCK_SIZE_M, BLOCK_SIZE_N), dtype=tl.float32)\nfor k in range(0, tl.cdiv(K, BLOCK_SIZE_K)):\n    ...\n    accumulator = tl.dot(x, w, accumulator)\n\nif HAS_BIAS:\n    b = tl.load(b_ptr + offset_wn, mask=offset_wn < N, other=0.0)\n    accumulator += b[None, :]              # 隐式广播，Vector 侧执行\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/fixpipe_bias_fusion.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

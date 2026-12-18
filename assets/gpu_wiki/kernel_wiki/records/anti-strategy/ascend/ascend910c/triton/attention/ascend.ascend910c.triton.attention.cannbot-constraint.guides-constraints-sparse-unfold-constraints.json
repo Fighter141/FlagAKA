@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-constraint.guides-constraints-sparse-unfold-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-constraints-sparse-unfold-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-constraint",
+   "compute-neighborhood-convolution",
+   "data_movement-memory_access",
+   "design",
+   "guides-constraints-sparse-unfold-constraints",
+   "implementation-masking",
+   "precision"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'sparse_unfold 类算子设计约束（邻域展开 Sparse-展开型 attention）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): sparse_unfold 类算子设计约束（邻域展开 Sparse-展开型 attention）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "F.unfold/im2col 邻域展开（Sparse-展开型）attention 的判别特征与设计硬约束：aclnn 行布局舍入契约、softmax 分 dtype 逐位配方、运行时除数解码 miscompile、dot 操作数 2 的幂、合并投影 BN 档。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (sparse_unfold 类算子设计约束（邻域展开 Sparse-展开型 attention）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "F.unfold/im2col 邻域展开（Sparse-展开型）attention 的判别特征与设计硬约束：aclnn 行布局舍入契约、softmax 分 dtype 逐位配方、运行时除数解码 miscompile、dot 操作数 2 的幂、合并投影 BN 档。 **L1.1 ★★★ 必须 与参考共用 aclnn 的边界保持同布局；换成自研 Triton GEMM 后 M 行布局才不敏感** **Why:** 实测（op50，case `[6,192,38,10]` fp16）：同一份输入数据，aclnn `F.linear` **How to apply:** 中间量若还回 torch/aclnn 计算（或对齐 aclnn golden），行序必须逐字复刻参考；",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: F.unfold/im2col 邻域展开（Sparse-展开型）attention 的判别特征与设计硬约束：aclnn 行布局舍入契约、softmax 分 dtype 逐位配方、运行时除数解码 miscompile、dot 操作数 2 的幂、合并投影 BN 档。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（`GC-1`~`GC-15`）； attention 主链约束（Layer 1、F1~F6、精度闸门、测量口径）继承 flash_attention_constraints card， 家族内写法分类见 [attention_writing_classification card](attention_writing_classification",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: F.unfold/im2col 邻域展开（Sparse-展开型）attention 的判别特征与设计硬约束：aclnn 行布局舍入契约、softmax 分 dtype 逐位配方、运行时除数解码 miscompile、dot 操作数 2 的幂、合并投影 BN 档。",
+  "implementation": {
+   "snippet": "```python\n# ❌ NPU 上低精度采样 / 公式手推 bound —— 构造 device、采样 dtype、顺序次数、rng 四处缺一即全错\nwq = torch.empty(INNER, c, device='npu', dtype=torch.float16).uniform_(-b, b)\n# ✅ CPU fp32 字面量常数（host 侧禁 math.sqrt，repr 级字面量 round-trip 逐位一致）\n_GAIN  = 0.5773502691896257      # sqrt(2/(1+sqrt(5)**2)) 的双精度 repr\n_SQRT3 = 1.7320508075688772\nbound_in  = _SQRT3 * (_GAIN / (c ** 0.5))      # kaiming_uniform_(a=√5) ≡ uniform(±1/√fan_in)\nbound_out = _SQRT3 * (_GAIN / (INNER ** 0.5))\nwq  = torch.empty(INNER, c).uniform_(-bound_in, bound_in)     # CPU fp32，顺序/次数与参考一致\nwkv = torch.empty(2*INNER, c).uniform_(-bound_in, bound_in)\nwo, bo = ..., ...               # ⚠️ to_out 默认 bias=True：weight 与 bias 都要建（Q3）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/sparse_unfold_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-doc.guides-operator-design-normalization",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|guides-operator-design-normalization|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-normalization",
+   "data_movement-memory_access",
+   "design",
+   "guides-operator-design-normalization",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton norm reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Normalization 归一化算子"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Normalization 归一化算子",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend 归一化算子（RMSNorm/LayerNorm/GroupNorm）的融合模式、列分块策略与数值稳定性优化。"
+  },
+  "title": "Normalization 归一化算子",
+  "summary": "Triton Ascend 归一化算子（RMSNorm/LayerNorm/GroupNorm）的融合模式、列分块策略与数值稳定性优化。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "归一化是 Transformer 架构中除 Attention/GEMM 外的第三大计算类别。在 910B 上，核心优化在于融合（Skip Add、RoPE）和列分块（超 UB 容量）。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- 含 `mean/var/rms + normalize` 计算 - PyTorch：`F.layer_norm`/`F.rms_norm`/`F.group_norm` - 归约沿最后 1-N 维"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 提升 | 核心技术 | | Skip Add + RMSNorm | exp_fused_rms_norm_001 | 35% | 原地 residual 更新同时计算方差 | | Skip + LayerNorm | [exp_fused_add_layernorm_001](../../optimization"
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **Column Blocking**：hidden_dim 超 UB 时分列处理，两次 pass（mean_sq → normalize） - **Skip Add 融合**：`x + residual` 与 Norm 在单 kernel 完成，避免中间 HBM 写 - **Persistent Kernel**：grid-stride loop，rows 远大于核数时固定核数 - **fp32 精度**：mean_sq 用 fp32 累加，`tl.rsqrt` 优于 `1/tl.sqrt`"
+   }
+  ],
+  "key_facts": [
+   "含 `mean/var/rms + normalize` 计算",
+   "PyTorch：`F.layer_norm`/`F.rms_norm`/`F.group_norm`",
+   "**Column Blocking**：hidden_dim 超 UB 时分列处理，两次 pass（mean_sq → normalize）",
+   "**Skip Add 融合**：`x + residual` 与 Norm 在单 kernel 完成，避免中间 HBM 写",
+   "**Persistent Kernel**：grid-stride loop，rows 远大于核数时固定核数",
+   "**fp32 精度**：mean_sq 用 fp32 累加，`tl.rsqrt` 优于 `1/tl.sqrt`"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/normalization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

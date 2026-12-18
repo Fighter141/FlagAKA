@@ -1,0 +1,156 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-hivm-macro-matmul",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-hivm-macro-matmul|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-macro-matmul",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 宏操作 Matmul（hivm.hir.matmul）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 宏操作 Matmul（hivm.hir.matmul）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.matmul 操作语义：GM→GM 全局矩阵乘 C = descale × (A×B + bias)，编译器自动管理 L1/L0 搬运与同步，支持反量化 descale（PerChannel/PerTensor）、bias、转置、Swizzle 调度与 L1/L0 分块参数。"
+  },
+  "title": "HIVM 宏操作 Matmul（hivm.hir.matmul）",
+  "summary": "hivm.hir.matmul 操作语义：GM→GM 全局矩阵乘 C = descale × (A×B + bias)，编译器自动管理 L1/L0 搬运与同步，支持反量化 descale（PerChannel/PerTensor）、bias、转置、Swizzle 调度与 L1/L0 分块参数。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`hir.matmul` 是全局矩阵乘：直接从 GM 读 A/B、结果写回 GM，计算语义 `C = A × B` 或 `C = descale × (A × B + bias)`（有 bias/descale 时）。涉及 MTE2（GM 加载）与 MTE3（GM 写回）两个 Pipeline，**L1/L0 层次的数据搬运与同步由编译器自动管理**——用户只给 GM 地址和 Tiling 参数。Triton `tl.dot` 在非 Split-K 场景通常映射为它；需要手动控制数据流时用 [mmadL1](mac"
+   },
+   {
+    "heading": "输入/输出操作数",
+    "anchor": "item",
+    "gist": "| 参数 | 类型 | 必选 | 说明 | | `$a` / `$b` | AnyShaped | 是 | 矩阵 A `m×k`、B `k×n` | | `$c` | AnyShaped | 是 | 输出矩阵 C `m×n` | | `$tilingParams` | AnyShaped | 否 | Tiling 参数 | | `$bias` | AnyShaped | 否 | Bias 向量，形状 `[n]` | | `$descale` | AnyShaped | 否 | 反量化缩放因子，形状随 descale"
+   },
+   {
+    "heading": "属性",
+    "anchor": "item",
+    "gist": "| 属性 | 类型 | 说明 | | `aTranspose` / `bTranspose` | UnitAttr | A/B 转置加载 | | `descaleMode` | HIVM_DescaleModeAttr | 反量化模式（见下表） |"
+   },
+   {
+    "heading": "I64 操作数（Tiling / 调度参数）",
+    "anchor": "i64-tiling",
+    "gist": "| 参数 | 类型 | 说明 | | `blockSizes` | Variadic\\<I64\\> | M/N/K 在 L1 层次的分块大小（通常 3 个值） | | `processSizes` | Variadic\\<I64\\> | M/N/K 在 L0 层次的分块大小（通常 3 个值） | | `swizzleOffset` | I64 | Swizzle 调度的连续块起始编号 | | `swizzleDirection` | I64 | Swizzle 遍历方向 | | `epiloguePTiles` |"
+   },
+   {
+    "heading": "DescaleMode",
+    "anchor": "descalemode",
+    "gist": "| 模式 | 值 | descale 形状 | 说明 | | DescaleNull | 0 | 无 | 不反量化 | | DescalePerChannel | 1 | `[n]` | 按 Channel 反量化 | | DescalePerTensor | 2 | `[1]` | 按 Tensor 反量化 | 枚举详情见 attr_enumerations card。"
+   },
+   {
+    "heading": "IR 层约束",
+    "anchor": "ir",
+    "gist": "1. Core Type 由 `HIVMInferCoreTypeInterface` 推断（Cube Core）；Pipeline 为 MTE2 + MTE3。 2. `NoMaxRankTrait`：不限制 rank；`getOpName()` 返回 `\"matmul\"`。 3. 操作数通常带 `#hivm.address_space<gm>` 标记。 4. descale 操作数存在时 descaleMode 必须与其形状一致；bias 形状必须 `[n]`。"
+   },
+   {
+    "heading": "要点",
+    "anchor": "item",
+    "gist": "- **Swizzle**：改变 GM 数据块读取顺序以规避 bank conflict；offset 定起始块、direction 定方向。 - **descale 公式**：`C = descale × (A × B + bias)`，服务量化推理场景。 - 需要在矩阵乘后融合 Vector 后处理（激活/量化/通信）时，改用 mix_matmul。 相关：macro_overview card、[macro_mix_matmu"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMMacroOps.td#L236-L318](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMMacroOps.td#L236-L318) - [ops.mlir](https"
+   }
+  ],
+  "key_facts": [
+   "**Swizzle**：改变 GM 数据块读取顺序以规避 bank conflict；offset 定起始块、direction 定方向。",
+   "**descale 公式**：`C = descale × (A × B + bias)`，服务量化推理场景。",
+   "需要在矩阵乘后融合 Vector 后处理（激活/量化/通信）时，改用 mix_matmul。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n// 基本矩阵乘\nhivm.hir.matmul\n   ins(%A_gm, %B_gm : memref<16x16xf16, # hivm.address_space<gm>>,\n                      memref<16x16xf16, # hivm.address_space<gm>>)\n   outs(%res_gm : memref<16x16xf16, # hivm.address_space<gm>>)\n   descale_mode = # hivm.descale_mode<DescaleNull>\n\n// Per-Channel Descale + Bias\nhivm.hir.matmul\n   ins(%A_gm, %B_gm : ...)\n   outs(%res_gm : ...)\n   bias = %bias_gm : memref<16xf16, # hivm.address_space<gm>>\n   descale = %descale_gm : memref<16xf16, # hivm.address_space<gm>>\n   descale_mode = # hivm.descale_mode<DescalePerChannel>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_matmul.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

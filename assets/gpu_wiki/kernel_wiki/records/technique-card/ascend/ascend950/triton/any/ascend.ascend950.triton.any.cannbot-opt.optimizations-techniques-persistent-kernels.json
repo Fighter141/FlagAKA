@@ -1,0 +1,114 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-persistent-kernels",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-persistent-kernels|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "optimization",
+   "optimizations-techniques-persistent-kernels",
+   "parallelism"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Persistent Kernel 模式",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton Ascend Persistent Kernel（grid-stride loop）：适用场景、核数配置与 multi-round 调度对比。"
+  },
+  "technique": "Persistent Kernel 模式",
+  "what": "Triton Ascend Persistent Kernel（grid-stride loop）：适用场景、核数配置与 multi-round 调度对比。 — 当 n_rows >> num_cores 时，使用 grid-stride loop 固定核数，消除大量 block 的启动开销和 multi-round 调度损耗。",
+  "when": "- n_rows 远大于 AI Core 数（如 batch×seq_len >> 20/24） - 每个 program 处理多个 row - 标准 grid 导致 block 数远多于核数",
+  "caveats": [
+   "n_rows 远大于 AI Core 数（如 batch×seq_len >> 20/24）",
+   "每个 program 处理多个 row",
+   "标准 grid 导致 block 数远多于核数",
+   "910b2: ~24 Vector cores"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\ngrid = (min(n_blocks, NUM_CORES),)  # 固定 grid 到核数\n@triton.jit\ndef persistent_kernel(ptr, n, BLOCK_SIZE: tl.constexpr):\n    pid = tl.program_id(0)\n    for block_id in range(pid, tl.cdiv(n, BLOCK_SIZE), tl.num_programs(0)):\n# 每个 core 处理多个 block\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/persistent_kernels.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

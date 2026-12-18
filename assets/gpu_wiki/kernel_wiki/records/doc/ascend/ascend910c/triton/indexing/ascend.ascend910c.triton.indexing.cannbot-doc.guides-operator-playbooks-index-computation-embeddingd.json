@@ -1,0 +1,173 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.guides-operator-playbooks-index-computation-embeddingd",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-operator-playbooks-index-computation-embeddingd|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "embeddingdensebackward"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "compute-indexing",
+   "guides-operator-playbooks-index-computation-embeddingd",
+   "implementation",
+   "implementation-atomic",
+   "implementation-masking"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): EmbeddingDenseBackward 算子（index-accumulate） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): EmbeddingDenseBackward 算子（index-accumulate） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: indexaccumulate（按索引将梯度累加到 embedding 权重。"
+  },
+  "title": "EmbeddingDenseBackward 算子（index-accumulate） 实现手册",
+  "summary": "算子类别: indexaccumulate（按索引将梯度累加到 embedding 权重。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 index_computation_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§4 EmbeddingDenseBackward 算子（index-accumulate）",
+    "anchor": "4-embeddingdensebackward-index-accumulat",
+    "gist": "**算子类别**: `index-accumulate`（按索引将梯度累加到 embedding 权重；`embedding_dense_backward`） **典型特征**: 尾维度 `E`/`D` 通常较宽，索引重复概率高，fp16/bf16 累加精度敏感 **性能基准**: Level1 索引计算类算子旧版本均能达到 ≥0.6x 几何平均加速比 vs torch"
+   },
+   {
+    "heading": "§4.0 首次生成必读：为什么必须把主要框架写对",
+    "anchor": "4-0",
+    "gist": "EmbeddingDenseBackward 是**三阶段结构必须一次写对**的算子：频数统计、连续维向量 scatter_add、padding 清零。若试图用单个 kernel 内双重循环实现，原子数会随 `N×E` 爆炸，性能极差且易触发 Vector Core timeout。**首次生成如果把框架写偏（例如未拆分为 freq/scatter-add/padding-zero、未用 fp32 workspace、未对连续 E 维做向量 atomic），后续迭代很难救回**。"
+   },
+   {
+    "heading": "L1.1 必须拆分为三阶段 kernel",
+    "anchor": "l1-1-kernel",
+    "gist": "- **必须**拆分为 `freq_kernel`、`scatter_add_kernel`、`padding_zero_kernel` 三个 kernel。 - **禁止**把所有可选逻辑塞进同一张 JIT 签名，或用单个 kernel 内双重标量循环实现。 - **Why:** 单个 kernel 内对 `N` 和 `E` 做双重标量循环，每个 `(pos, e)` 单独 `tl.atomic_add`，原子数随 `N×E` 爆炸，性能极差且易触发 Vector Core timeout。 - **How to"
+   },
+   {
+    "heading": "L1.2 必须对连续 `E`/`D` 维做向量 `tl.atomic_add`",
+    "anchor": "l1-2-e-d-tl-atomic-add",
+    "gist": "- **必须**按 embedding_dim `E` 分核，每个 program 负责一段连续 `E`，对 `grad_output` 做向量加载后执行向量 `tl.atomic_add`。 - **禁止**用 `tl.get_element(..., [j])` 拆成标量后再 atomic_add。 - **Why:** 向量 atomic 原子数下降 1~2 个数量级；标量提取破坏 SIMD。 - **How to apply:** 见 §4.3 L3.2 `embedding_grad_kernel`。"
+   },
+   {
+    "heading": "L1.3 fp16/bf16 累加必须使用 fp32 workspace",
+    "anchor": "l1-3-fp16-bf16-fp32-workspace",
+    "gist": "- **必须**分配 `torch.float32` 中间 buffer 进行 `atomic_add`，最后 cast 回原始 dtype。 - **Why:** fp16/bf16 `atomic_add` 直接累加会导致精度下降。"
+   },
+   {
+    "heading": "L1.4 `scale_grad_by_freq` 必须查表，禁止二次扫描",
+    "anchor": "l1-4-scale-grad-by-freq",
+    "gist": "- **必须**先用 `freq_kernel` 统计每个 index 出现次数，主 kernel 查 `1/freq` 缩放。 - **禁止**在 `scatter_add_kernel` 内二次扫描 indices 统计频数。 - **Why:** 频数统计与主累加分拆避免热循环内分支和二次遍历。"
+   },
+   {
+    "heading": "L1.5 `padding_idx` 清零必须使用独立轻量 kernel",
+    "anchor": "l1-5-padding-idx-kernel",
+    "gist": "- **必须**用 `padding_zero_kernel` 独立轻量 kernel 清零 `padding_idx` 行。 - **禁止**在热 scatter 循环内判断 `if idx != padding_idx`。 - **Why:** 热循环内分支破坏向量化。"
+   },
+   {
+    "heading": "L2.1 三阶段调用骨架",
+    "anchor": "l2-1",
+    "gist": "推荐拆分为三个 kernel，避免把所有可选逻辑塞进同一张 JIT 签名： 1. **`freq_kernel`**：N-并行 `tl.atomic_add(freq_ptr + idx, 1.0)`，统计每个输出位置出现次数。 2. **`scatter_add_kernel`**：N 分块，连续 D 维向量 `tl.atomic_add`，按 `1/freq` 缩放，fp32 累加。 3. **`padding_zero_kernel`**：清零 `padding_idx` 对应的行。"
+   },
+   {
+    "heading": "§4.4 EmbeddingDenseBackward 性能基准",
+    "anchor": "4-4-embeddingdensebackward",
+    "gist": "| 维度 | cases | 加速比区间 | 备注 | | 参考 Level1 索引计算类算子 | 24_EmbeddingDenseBackward | ≥0.6x | 旧版本几何平均加速比 vs torch；新版本若未拆分三阶段/未用 fp32 workspace 普遍跌至 0.05x~0.4x | **关键结论**: 1. 必须拆分为 freq / scatter-add / padding-zero 三个 kernel。 2. 必须对连续 `E`/`D` 维做向量 `tl.atomic_add`。 3. f"
+   }
+  ],
+  "key_facts": [
+   "**必须**拆分为 `freq_kernel`、`scatter_add_kernel`、`padding_zero_kernel` 三个 kernel。",
+   "**禁止**把所有可选逻辑塞进同一张 JIT 签名，或用单个 kernel 内双重标量循环实现。",
+   "**Why:** 单个 kernel 内对 `N` 和 `E` 做双重标量循环，每个 `(pos, e)` 单独 `tl.atomic_add`，原子数随 `N×E` 爆炸，性能极差且易触发 Vector Core timeout。",
+   "**How to apply:** 见 §4.2 L2.1 三阶段调用骨架。",
+   "**必须**按 embedding_dim `E` 分核，每个 program 负责一段连续 `E`，对 `grad_output` 做向量加载后执行向量 `tl.atomic_add`。",
+   "**禁止**用 `tl.get_element(..., [j])` 拆成标量后再 atomic_add。",
+   "**Why:** 向量 atomic 原子数下降 1~2 个数量级；标量提取破坏 SIMD。",
+   "**How to apply:** 见 §4.3 L3.2 `embedding_grad_kernel`。"
+  ],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef freq_kernel(indices_ptr, freq_ptr, N, BLOCK_N: tl.constexpr):\n    pid = tl.program_id(0)\n    offs = pid * BLOCK_N + tl.arange(0, BLOCK_N)\n    mask = offs < N\n    idx = tl.load(indices_ptr + offs, mask=mask).to(tl.int32)\n    tl.atomic_add(freq_ptr + idx, 1.0, mask=mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/index_computation__embeddingdensebackward.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

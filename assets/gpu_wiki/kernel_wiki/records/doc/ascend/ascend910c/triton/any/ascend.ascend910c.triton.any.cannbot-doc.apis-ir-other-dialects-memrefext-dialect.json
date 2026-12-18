@@ -1,0 +1,134 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-other-dialects-memrefext-dialect",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-other-dialects-memrefext-dialect|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-other-dialects-memrefext-dialect",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MemRefExt 方言（memref_ext.alloc_workspace）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MemRefExt 方言（memref_ext.alloc_workspace）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MemRefExt 方言扩展标准 MemRef 方言，提供 NPU 设备特有的 memref_ext.alloc_workspace 工作空间分配操作，与 HACC 方言协作完成 Host 端大小推断、传参和 Device 端子区域分配。"
+  },
+  "title": "MemRefExt 方言（memref_ext.alloc_workspace）",
+  "summary": "MemRefExt 方言扩展标准 MemRef 方言，提供 NPU 设备特有的 memref_ext.alloc_workspace 工作空间分配操作，与 HACC 方言协作完成 Host 端大小推断、传参和 Device 端子区域分配。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "MemRefExt 方言（方言名 `memref_ext`，C++ 命名空间 `::bishengir::memref_ext`，依赖 arith）扩展 MLIR 标准 MemRef 方言，提供 NPU 设备特有的内存分配操作，核心是 Kernel 临时存储用工作空间（Workspace）的分配。工作空间管理的完整机制见 workspace_management。"
+   },
+   {
+    "heading": "memref_ext.alloc_workspace",
+    "anchor": "memref-ext-alloc-workspace",
+    "gist": "分配工作空间内存。工作空间大小由 Host 端 `hacc.infer_workspace_shape_function` 推断，Device Kernel 内用本操作从传入的工作空间中切出子区域。内存效果为 `MemAlloc<DefaultResource, 0, FullEffect>`。 | 操作数/结果 | 类型 | 说明 | | `workspaceArg` | `Optional<AnyMemRef>` | 已有工作空间参数（复用场景，配合 `from ... offset = [...]` 语法）"
+   },
+   {
+    "heading": "Lowering 路径",
+    "anchor": "lowering",
+    "gist": "编译流程中本操作被 lowering 为两条路径之一：HIVM 层的内存分配，或标准 `memref.alloc` 加偏移计算。"
+   },
+   {
+    "heading": "与 HACC 方言的协作",
+    "anchor": "hacc",
+    "gist": "工作空间内存生命周期由 HACC 方言管理（HACC 方言总览见 overview，参数类型见 kernel_args）："
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [MemRefExtOps.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/MemRefExt/IR/MemRefExtOps.td) - [MemRefExtBase.td](https://gitc"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n// 静态大小分配\n%ws = memref_ext.alloc_workspace() : memref<100xi8>\n\n// 动态大小分配\n%ws = memref_ext.alloc_workspace(%dynamic) : memref<2x?xi32>\n\n// 从已有工作空间带偏移分配\n%ws = memref_ext.alloc_workspace(%dynamic) from %arg offset = [%offset]\n  : from memref<?xi8> to memref<2x?xi32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/other_dialects/memrefext_dialect.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,169 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.apis-ir-reference-ir-operation-index",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|apis-ir-reference-ir-operation-index|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-reference-ir-operation-index",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): IR 操作速查索引（按方言分组的 op 名 → 功能速查）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): IR 操作速查索引（按方言分组的 op 名 → 功能速查）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "AscendNPU-IR 各方言操作的按组速查：HIVM（DMA/间接访问/向量/Macro/同步/其他）、HFusion、HACC、Scope/Symbol/MemRefExt/MathExt/HMAP/Annotation、AscendDPX、Triton/TritonGPU/Gluon，用于 last_pass.mlir 阅读时快速定位 op 语义。"
+  },
+  "title": "IR 操作速查索引（按方言分组的 op 名 → 功能速查）",
+  "summary": "AscendNPU-IR 各方言操作的按组速查：HIVM（DMA/间接访问/向量/Macro/同步/其他）、HFusion、HACC、Scope/Symbol/MemRefExt/MathExt/HMAP/Annotation、AscendDPX、Triton/TritonGPU/Gluon，用于 last_pass.mlir 阅读时快速定位 op 语义。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "按方言分组的 op → 一句话功能速查。每组只保留检索价值最高的条目；完整逐条清单（含各 op 专属文档链接）见 resource 上游文档。"
+   },
+   {
+    "heading": "DMA 操作",
+    "anchor": "dma",
+    "gist": "| 操作 | 功能 | | `hivm.hir.load` | GM→UB 加载（MTE2），支持 padding/隐式转置 | | `hivm.hir.store` | UB→GM 写回（MTE3），支持原子操作 | | `hivm.hir.copy` | 地址空间间拷贝，Pipe 按源/目标动态推断 | | `hivm.hir.fixpipe` | L0C→GM/L1/UB 输出（FIX），支持量化/激活/布局随路操作 | | `hivm.hir.nd2nz` / `nz2nd` | GM↔L1 的 ND↔NZ"
+   },
+   {
+    "heading": "间接访问操作",
+    "anchor": "item",
+    "gist": "| 操作 | 功能 | | `hivm.hir.gather_load` / `scatter_store` | 按索引聚集加载 / 散射写回 | | `hivm.hir.local_load` / `local_store` | UB 与寄存器间数据转移（SIMT 模式） | | `hivm.hir.indirect_load` / `indirect_store` | 间接寻址加载 / 写回 | | `hivm.hir.gatherT` / `scatterT` | 张量级 gather/scatter | |"
+   },
+   {
+    "heading": "向量操作（全部 PIPE_V / VECTOR 核心）",
+    "anchor": "pipe-v-vector",
+    "gist": "| 分组 | 操作 | | 一元 | `vexp` `vabs` `vln` `vrelu` `vrsqrt` `vsqrt` `vtanh` `vsin` `vcos` `verf` `vrec` `vnot` | | 二元 | `vadd` `vsub` `vmul` `vmulext` `vdiv` `vmax` `vmin` `vor` `vand` `vxor` `vmod` `vmodui` `vpow` | | 移位 | `vshl` `vshr` | | 比较/三元/转换/广播 | `vcmp` `"
+   },
+   {
+    "heading": "Macro 操作",
+    "anchor": "macro",
+    "gist": "| 操作 | InPipe→OutPipe | 功能 | | `hivm.hir.mmadL1` | MTE1→M | L1 驻留矩阵乘（Cube） | | `hivm.hir.batchMmadL1` | MTE1→M | 批量矩阵乘 | | `hivm.hir.matmul` | MTE2→MTE3 | 端到端矩阵乘宏操作 | | `hivm.hir.mix_matmul` / `mix_group_matmul` | MTE2→MTE3 | Mix 场景矩阵乘 / 分组矩阵乘 |"
+   },
+   {
+    "heading": "同步操作",
+    "anchor": "item",
+    "gist": "| 操作 | 功能 | | `hivm.hir.set_flag` / `wait_flag` | 跨 Pipeline 事件通知 / 等待（配 EVENT_ID0-7） | | `hivm.hir.pipe_barrier` | 单 Pipeline 内屏障 | | `hivm.hir.sync_block` / `sync_block_set` / `sync_block_wait` | 跨 AI Core 块同步 |"
+   },
+   {
+    "heading": "其他 HIVM 操作",
+    "anchor": "hivm",
+    "gist": "| 操作 | 功能 | | `hivm.hir.get_block_idx/num` `get_sub_block_idx/num` | 核/子核索引与数量查询 | | `hivm.hir.pointer_cast` | PlanMemory 后 alloc 的物理偏移表示（见 memory_planning） | | `hivm.hir.set_atomic` / `set_mask_norm` / `set_ctrl` | 原"
+   },
+   {
+    "heading": "HFusion 方言（高层可融合 IR）",
+    "anchor": "hfusion-ir",
+    "gist": "| 分组 | 操作 | | 特殊/调试 | `hfusion.print` `assert` `barrier` `symbolic_dim` `sort` `arange` `histogram` | | 逐元素 | `hfusion.mulext` `isinf` `isnan` `isfinite` | | 数据移动 | `hfusion.interleave` `deinterleave` `flip` `cumsum` `cumprod` `embedding_gather` `gather_load`"
+   },
+   {
+    "heading": "HACC 方言",
+    "anchor": "hacc",
+    "gist": "不定义独立操作，通过属性标注 `func.func` 与 `ModuleOp`（`hacc.DeviceSpec`、函数类型、kernel 参数类型等），见 attribute_enum_index card 与 hardware_specs_ir card。"
+   },
+   {
+    "heading": "其他小方言",
+    "anchor": "item",
+    "gist": "| 方言 | 操作 | 功能 | | Scope | `scope.scope` / `scope.return` | 局部变量作用域管理 | | Symbol | `symbol.symbolic_int` / `bind_symbolic_shape` | 符号化维度，支持动态形状 | | MemRefExt | `memref_ext.alloc_workspace` | 全局工作空间分配（见 [workspace_management](../memory_management/workspace_mana"
+   },
+   {
+    "heading": "AscendDPX 方言（SIMT 设备 op，仅 Reg-based 架构）",
+    "anchor": "ascenddpx-simt-op-reg-based",
+    "gist": "| 分组 | 操作 | | 线程/块索引 | `thread_id_x/y/z` `block_idx[_x/y/z]` `block_dim_*` `grid_dim_*` `core_id` | | 时钟 | `clock32` `clock64` | | 内存/同步 | `load` `store` `sync_threads` | | warp 洗牌 | `shfl.up/down/bfly/idx` | | 原子 | `atomic_add/sub/and/or/xor/max/min/umax/umin"
+   },
+   {
+    "heading": "Triton / TritonGPU / Gluon 方言",
+    "anchor": "triton-tritongpu-gluon",
+    "gist": "| 方言 | 分组与代表操作 | | Triton（前端） | 指针/类型：`tt.int_to_ptr` `ptr_to_int` `bitcast` `fp_to_fp` `addptr`；访存：`tt.load` `store` `atomic_rmw/cas`；张量：`splat` `expand_dims` `reshape` `broadcast` `cat` `join` `split` `trans` `make_range`；计算：`tt.dot` `dot_scaled` `clampf` `p"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/reference/ir_operation_index.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

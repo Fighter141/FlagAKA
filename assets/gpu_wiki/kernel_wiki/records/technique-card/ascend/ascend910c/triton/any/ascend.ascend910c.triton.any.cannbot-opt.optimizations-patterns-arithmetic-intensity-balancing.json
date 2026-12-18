@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-arithmetic-intensity-balancing",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-arithmetic-intensity-balancing|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "optimization",
+   "optimizations-patterns-arithmetic-intensity-balancing",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 算术强度均衡",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "比较每个 tile 的计算与搬运周期，选择匹配瓶颈资源的 tile 大小和工作分配。"
+  },
+  "technique": "算术强度均衡",
+  "what": "比较每个 tile 的计算与搬运周期，选择匹配瓶颈资源的 tile 大小和工作分配。 — Choose tile sizes and work assignment by comparing estimated per-tile compute cycles against per-tile memory-transfer cycles, so the bottleneck lands on the resource whose consumption has a hard floor (FLOPs for matmul-like kernels, bytes for movement-bound ke",
+  "when": "The hot loop is a `tl.dot`-style contraction or reduction over tiles loaded from GM, where each loaded operand tile is reused many times within the iteration (so arithmetic intensity grows with tile size), block sizes, heads-per-program, or grid mapping are st",
+  "caveats": [
+   "Per-byte work is fixed (pure elementwise, no operand reuse scales with",
+   "The measured path is overwhelmingly one-sided (an estimate ratio of",
+   "Per-block fixed costs (synchronization, launch, prologue/epilogue) or",
+   "Compute cycles: per-tile MACs (sum over `tl.dot` calls of `M*N*K`), divided"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\ndef cycles_per_tile(m, n, k, *, dots, l2_bytes, gm_bytes, hw):\n    \"\"\"Steady-state estimate with overlapping L2 and GM service.\"\"\"\n    cube = dots * m * n * k / hw[\"cube_mac_per_cycle\"]\n    l2 = l2_bytes / hw[\"l2_bytes_per_cycle_per_core\"]\n    gm = gm_bytes / hw[\"gm_bytes_per_cycle_per_core\"]\n    return cube, max(l2, gm)\n\n# Illustrative inputs only: not verified constants for any 950 product.\nEXAMPLE_HW = {\n    \"cube_mac_per_cycle\": 4096,\n    \"l2_bytes_per_cycle_per_core\": 95,\n    \"gm_bytes_per_cycle_per_core\": 30,\n}\nfor label, gm_bytes in ((\"L2 hit\", 0), (\"GM miss\", 3000)):\n    cube, mem = cycles_per_tile(20, 20, 512, dots=1,\n                                l2_bytes=3000, gm_bytes=gm_bytes,\n                                hw=EXAMPLE_HW)\n    bound = \"compute\" if cube >= mem else \"memory\"\n    print(f\"{label}: cube={cube:.0f} mem={mem:.0f} -> {bound}\")\n# L2 hit: cube=50 mem=32 -> compute\n# GM miss: cube=50 mem=100 -> memory\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/arithmetic_intensity_balancing.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

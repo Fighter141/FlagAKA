@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-opt.optimizations-patterns-gather-then-dense-compute",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|optimizations-patterns-gather-then-dense-compute|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement",
+   "optimization",
+   "optimizations-patterns-gather-then-dense-compute"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton indexing kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 先 Gather 再稠密计算",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "把选中行收集到连续缓冲区，再执行规则的 dot 或归约，避免热循环反复离散读取。"
+  },
+  "technique": "先 Gather 再稠密计算",
+  "what": "把选中行收集到连续缓冲区，再执行规则的 dot 或归约，避免热循环反复离散读取。 — When a kernel's hot path feeds indirect/random-row loads into regular dense arithmetic, split the work into two phases: one streaming pass that writes the referenced rows into a contiguous buffer (with any dtype conversion folded in), then a dense tiled comput",
+  "when": "Your kernel's hot loop resolves data-dependent row indices and loads scattered rows before a regular dot or reduction: Profiling shows the gather dominating the path: many small indirect row loads that the compiler cannot turn into block transfers. The selecte",
+  "caveats": [
+   "The indices are effectively all identical (hot-spotting makes the densify pass slow too); compute the referenced-row set instead.",
+   "`dense-substitution` wins instead: computing over the FULL source with a scattered mask is cheaper when the selection ratio is high and the mask matrix is affordable.",
+   "The source working set is already cache-resident and the gather is a row-indexed, `BLOCK_D`-wide contiguous load rather than a per-element issue floor: densification then only adds a write pass plus a cold read of a larger buffer.",
+   "Per-lane index arithmetic (`row = base + idx[k]`) feeding `tl.load` with data-dependent pointers, followed by `tl.dot` or a reduction."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nfor k in range(num_steps):                 # every iteration re-gathers\n    row_ptr = base + idx[k] * stride       # data-dependent pointer\n    vals = tl.load(row_ptr + offs)         # one random row per lane\n    acc = tl.dot(vals, w, acc)             # dense math on gathered rows\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/gather_then_dense_compute.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

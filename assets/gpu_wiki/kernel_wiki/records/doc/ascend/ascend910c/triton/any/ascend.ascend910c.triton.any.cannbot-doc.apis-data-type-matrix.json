@@ -1,0 +1,172 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-data-type-matrix",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-data-type-matrix|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "apis-data-type-matrix",
+   "ascend",
+   "cannbot-doc",
+   "compute-quantization",
+   "lookup",
+   "precision",
+   "quality-compatibility-version_migration"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 数据类型支持矩阵（Data Type Support Matrix）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 数据类型支持矩阵（Data Type Support Matrix）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton-Ascend 各数据类型在 load/store、dot、数学、归约、cast、原子操作上的支持矩阵；512B 对齐建议、dtype 选择推荐与 Ascend 扩展 cast 参数。"
+  },
+  "title": "数据类型支持矩阵（Data Type Support Matrix）",
+  "summary": "Triton-Ascend 各数据类型在 load/store、dot、数学、归约、cast、原子操作上的支持矩阵；512B 对齐建议、dtype 选择推荐与 Ascend 扩展 cast 参数。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "标记：✓ 完全支持；✓* 支持但 Triton 内部将 bool 转为 int8 运算；× 不支持（硬件限制）；部分 = 部分操作支持。910_95 对 FP8 有额外支持，表中以备注说明。"
+   },
+   {
+    "heading": "数据类型总览",
+    "anchor": "item",
+    "gist": "| 数据类型 | Triton 名称 | 字节数 | Ascend 支持 | 说明 | | int8 | `tl.int8` | 1 | ✓ | 占用更大片上空间 | | int16 | `tl.int16` | 2 | ✓ | - | | int32 | `tl.int32` | 4 | ✓ | 最常用整数类型 | | int64 | `tl.int64` | 8 | ✓ | mod 仅支持 -2^24 ~ 2^24 | | uint8 | `tl.uint8` | 1 | × | 硬件不支持 | | uint1"
+   },
+   {
+    "heading": "Load/Store 支持",
+    "anchor": "load-store",
+    "gist": "| 数据类型 | tl.load | tl.store | 说明 | | int8 / int16 / int32 / int64 | ✓ | ✓ | - | | uint8 / uint16 / uint32 / uint64 | × | × | 硬件限制 | | fp16 / fp32 / bf16 | ✓ | ✓ | - | | fp64 | × | × | 硬件限制 | | bool | ✓ | ✓ | - |"
+   },
+   {
+    "heading": "Dot（矩阵乘）支持",
+    "anchor": "dot",
+    "gist": "| 输入类型 | tl.dot | 累加器类型 | out_dtype | 说明 | | int8 × int8 | ✓ | fp32 | int32 | out_dtype 缺乏 int8 支持 | | int16 × int16 | × | - | - | - | | fp16 × fp16 | ✓ | fp32 | fp32 | 硬件默认 fp32 累加 | | fp32 × fp32 | ✓ | fp32 | fp32 | - | | bf16 × bf16 | ✓ | fp32 | fp32 | NPU"
+   },
+   {
+    "heading": "数学运算支持",
+    "anchor": "item",
+    "gist": "| 数据类型 | 算术(+,-,*,/) | 位运算(&,\\|,^,~,<<,>>) | 三角函数 | 指数/对数 | 比较(>,<,==) | | int8 | ✓ | ✓ | × | × | ✓ | | int16 | ✓ | ✓ | × | × | ✓ | | int32 | ✓ | ✓ | × | × | ✓ | | int64 | ✓ | ✓ | × | × | ✓ | | fp16 | ✓ | × | ✓ | ✓ | ✓ | | fp32 | ✓ | × | ✓ | ✓ | ✓ | | bf16 | ✓"
+   },
+   {
+    "heading": "归约操作支持",
+    "anchor": "item",
+    "gist": "| 数据类型 | tl.sum | tl.max | tl.min | tl.argmax | tl.argmin | tl.reduce | | int8 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | int16 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | int32 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | int64 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | fp16 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | fp32 | ✓ | ✓ | ✓ |"
+   },
+   {
+    "heading": "类型转换（Cast）支持",
+    "anchor": "cast",
+    "gist": "所有支持类型间可互转（int8/16/32/64、fp16/32、bf16、bool 全矩阵 ✓）。Ascend 扩展 cast 参数： | 参数 | 说明 | Ascend 扩展 | | `fp_downcast_rounding` | 浮点降精度舍入：`rtne`（默认）、`rtz` | - | | `bitcast` | 位级别重解释 | - | | `overflow_mode` | 整数溢出处理：`trunc`（默认）、`saturate` | ✓ Ascend 扩展 |"
+   },
+   {
+    "heading": "对齐要求汇总",
+    "anchor": "item",
+    "gist": "NPU 芯片亲和 512B 对齐场景： | 数据类型 | 元素大小 | 512B 对齐元素数 | 推荐 BLOCK_SIZE | | int8 | 1B | 512 | 512 的倍数 | | int16 / fp16 / bf16 | 2B | 256 | 256 的倍数 | | int32 / fp32 | 4B | 128 | 128 的倍数 | | int64 | 8B | 64 | 64 的倍数 |"
+   },
+   {
+    "heading": "原子操作 dtype 支持",
+    "anchor": "dtype",
+    "gist": "| 数据类型 | atomic_add | atomic_max | atomic_min | atomic_and | atomic_or | atomic_xor | atomic_xchg | atomic_cas | | int8 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | × | | int16 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | int32 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | int64 | × | × | × |"
+   },
+   {
+    "heading": "dot_scaled dtype 支持",
+    "anchor": "dot-scaled-dtype",
+    "gist": "| 缩放张量类型 | fp4 | fp8 | bf16 | fp16 | 说明 | | Ascend A2/A3 | × | × | ✓ | ✓ | 缩放张量值为 int8（GPU 为 uint8） | | Ascend 910_95 | × | ✓ | ✓ | ✓ | 缩放张量值为 int8（GPU 为 uint8） |"
+   },
+   {
+    "heading": "推荐 dtype 选择",
+    "anchor": "dtype",
+    "gist": "| 场景 | 输入 | 计算 | 输出 | 说明 | | 矩阵乘推理 | bf16 | fp32 | bf16 | NPU 上 bf16 性能最优 | | 矩阵乘训练 | fp16 | fp32 | fp16 | fp16 动态范围更大 | | 归约操作 | fp16/bf16 | fp32 | fp16/bf16 | 归约内部 fp32 避免精度损失 | | 向量操作 | fp32 | fp32 | fp32 | 简单操作直接 fp32 | | 索引操作 | int32 | int32 | int32 | 索引统"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - outline card"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef cast_kernel(x_ptr, y_ptr, n, BLOCK: tl.constexpr):\n    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = i < n\n    x = tl.load(x_ptr + i, mask=mask)\n    y = tl.cast(x, tl.float32)\n    y = tl.cast(y, tl.bfloat16, fp_downcast_rounding=\"rtz\")\n    tl.store(y_ptr + i, y, mask=mask)\n\n# 饱和转换\ny = tl.cast(x, tl.int8, overflow_mode=\"saturate\")\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/data_type_matrix.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

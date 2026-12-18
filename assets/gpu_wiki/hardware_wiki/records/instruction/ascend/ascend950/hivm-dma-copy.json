@@ -1,0 +1,39 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend950.instruction.hivm-dma-copy",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend950",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.copy",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "arch35"
+   ],
+   "products": [
+    "ascend950"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.copy ins(%src : memref<16x16xf16, #hivm.address_space<ub>>)\n              outs(%dst : memref<16x16xf16, #hivm.address_space<ub>>)\nhivm.hir.copy ins(%src : memref<16x16xf16, #hivm.address_space<ub>>)\n              outs(%dst : memref<16x16xf16, #hivm.address_space<cbuf>>)   // UB→L1，仅 Ascend950"
+  ],
+  "semantics": "hivm.hir.copy 操作语义：本地内存层级间拷贝（UB→UB / GM→L1 / UB→L1），Pipeline 按源目标地址空间动态确定，仅支持左侧 Padding，UB→L1 限 Ascend950。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM DMA Copy（hivm.hir.copy）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_copy"
+   }
+  ]
+ }
+}

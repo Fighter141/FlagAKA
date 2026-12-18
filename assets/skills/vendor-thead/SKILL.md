@@ -22,3 +22,7 @@ description: Alibaba T-Head Zhenwu PPU (_thead / ppu / ZW810E / ZWM890P) SAIL CU
 - **FlagGems `_thead` tuned operators**: `61` entries; `num_warps=[1, 2, 4, 8]`, `num_stages=[1, 2, 3, 4, 5, 8]`.
 - **ATREX reference PPU kernels (`alibaba-atrex-kernels/src/ppu/`)**: `['flash_attn']`.
 - **Bundled references (`references/`)**: `README.md`, `heuristics_config_utils.py`, `general_ops_thead_expand.yaml`, `mm_ppu_expand.yaml`, `thead-ppu.yaml`.
+
+## Auto-Distilled Empirical Rules (Verified via Supervisor & Wiki Gate)
+
+- *(No empirical campaign records distilled yet.)*

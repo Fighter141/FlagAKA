@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.indexing.cannbot-opt.optimizations-techniques-where-optimization",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|indexing|optimizations-techniques-where-optimization|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-ordering",
+   "data_movement-memory_access",
+   "implementation-masking",
+   "optimization",
+   "optimizations-techniques-where-optimization",
+   "programming_model-execution_unit-scalar"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton indexing kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Where 条件优化（单位置 False 场景）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "condition 仅一个位置为 False 的 tl.where 退化为标量离散访存，改用 get_element + insert_slice 保持向量化。"
+  },
+  "technique": "Where 条件优化（单位置 False 场景）",
+  "what": "condition 仅一个位置为 False 的 tl.where 退化为标量离散访存，改用 get_element + insert_slice 保持向量化。 — `tl.where(condition, A, B)` 且 condition 同时满足： 1. 形式为 `X != y`：`X` 是地址偏移向量（如 `base + tl.arange(0, BLOCK_SIZE)`），`y` 是标量/常量 2. **仅一个位置为 False**：`y` 在 `X` 取值范围内只出现一次 3. A、B、X shape 相同 直观理解：当 `y ∈ [base, base + BLOCK_SIZE)` 时，`X == y` 仅在偏移 `_offs = y - base` 处成立，w",
+  "when": "`tl.where(condition, A, B)` 且 condition 同时满足： 1. 形式为 `X != y`：`X` 是地址偏移向量（如 `base + tl.arange(0, BLOCK_SIZE)`），`y` 是标量/常量 2. **仅一个位置为 False**：`y` 在 `X` 取值范围内只出现一次 3. A、B、X shape 相同 直观理解：当 `y ∈ [base, base + BLOCK_SIZE)` 时，`X == y` 仅在偏移 `_offs = y - base` 处成立，w",
+  "caveats": [
+   "`get_element`：从 B 提取单个元素（标量操作，只执行一次）",
+   "`insert_slice`：将该元素写入 A 的指定位置（向量化操作）",
+   "910_95 为 Reg-based 架构（支持 SIMT VF），910B 为 Mem-based；**两种架构下单位置 False 的 where 都应替换**，SIMT 下退化行为更复杂",
+   "`get_element`/`insert_slice` dtype 支持：int8/16/32/64、uint8/16/32/64、fp16、fp32、bf16 均支持；**bool 不支持**（A/B 为 bool 时不能用此优化）"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\ntry:\n    import triton.language.extra.cann.extension as extension\nexcept Exception:\n    extension = tl\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/where_optimization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

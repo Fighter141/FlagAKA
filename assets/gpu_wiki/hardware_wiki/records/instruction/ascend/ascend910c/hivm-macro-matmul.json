@@ -1,0 +1,44 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-macro-matmul",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.matmul",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "// 基本矩阵乘\nhivm.hir.matmul\n   ins(%A_gm, %B_gm : memref<16x16xf16, #hivm.address_space<gm>>,\n                      memref<16x16xf16, #hivm.address_space<gm>>)\n   outs(%res_gm : memref<16x16xf16, #hivm.address_space<gm>>)\n   descale_mode = #hivm.descale_mode<DescaleNull>\n// Per-Channel Descale + Bias\nhivm.hir.matmul\n   ins(%A_gm, %B_gm : ...)"
+  ],
+  "semantics": "hivm.hir.matmul 操作语义：GM→GM 全局矩阵乘 C = descale × (A×B + bias)，编译器自动管理 L1/L0 搬运与同步，支持反量化 descale（PerChannel/PerTensor）、bias、转置、Swizzle 调度与 L1/L0 分块参数。",
+  "constraints": [
+   "**Swizzle**：改变 GM 数据块读取顺序以规避 bank conflict；offset 定起始块、direction 定方向。",
+   "**descale 公式**：`C = descale × (A × B + bias)`，服务量化推理场景。",
+   "需要在矩阵乘后融合 Vector 后处理（激活/量化/通信）时，改用 mix_matmul。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 宏操作 Matmul（hivm.hir.matmul）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_matmul"
+   }
+  ]
+ }
+}

@@ -1,0 +1,143 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-memory-management-memory-planning",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-memory-management-memory-planning|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-memory-management-memory-planning",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 内存规划（hivm-plan-memory Pass：物理偏移分配、Inplace 复用、溢出检测）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 内存规划（hivm-plan-memory Pass：物理偏移分配、Inplace 复用、溢出检测）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm-plan-memory Pass 的两种规划模式（local-mem-plan/global-workspace-plan）、核心算法（生命周期分析、Inplace 复用、控制流与子视图处理）、选项表与 UB 溢出检测。"
+  },
+  "title": "内存规划（hivm-plan-memory Pass：物理偏移分配、Inplace 复用、溢出检测）",
+  "summary": "hivm-plan-memory Pass 的两种规划模式（local-mem-plan/global-workspace-plan）、核心算法（生命周期分析、Inplace 复用、控制流与子视图处理）、选项表与 UB 溢出检测。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`hivm-plan-memory`（ModuleOp 作用域）是内存管理子系统的核心：把逻辑缓冲区（`memref.alloc`）映射到物理内存偏移，通过生命周期与依赖分析实现 Inplace 复用与偏移分配。"
+   },
+   {
+    "heading": "选项",
+    "anchor": "item",
+    "gist": "| 选项 | 类型 | 默认 | 说明 | | `mem-plan-mode` | MemPlanMode | `LOCAL_MEM_PLAN` | 规划模式 | | `enable-global-workspace-reuse` | bool | false | 全局工作空间复用 | | `enable-print-memory-allocated-size` | bool | false | 打印已分配内存大小 | | `restrict-inplace-as-isa` | bool | false | 限制内"
+   },
+   {
+    "heading": "核心算法",
+    "anchor": "item",
+    "gist": "1. **生命周期分析**：确定每个缓冲区定义点到末次使用的活跃区间（liveness interval）。 2. **Inplace 复用**：活跃区间不重叠的缓冲区共享物理偏移。典型用例中 4 个 UB 缓冲区经复用只占 2 个偏移：`copy_in_ub→0`、`dst1→8192`、`dst2→0`（复用 copy_in）、`copy_out_ub→8192`（复用 dst1）。 3. **控制流处理**：`scf.for` 循环内缓冲区跨迭代不能 Inplace 复用；`scf.if` 分支间需考虑冲突；"
+   },
+   {
+    "heading": "UB 溢出检测",
+    "anchor": "ub",
+    "gist": "分配完成后检测 UB 需求是否超容量（910B：1572864 bits = 192KB），超出即编译期报错："
+   },
+   {
+    "heading": "前置 Pass",
+    "anchor": "pass",
+    "gist": "`hivm-normalize-loop-iterator`（FuncOp）：在 PlanMemory 之前规范化循环迭代器的特殊状态，保证内存规划正确性。 多缓冲区场景下 `pointer_cast` 会携带多个偏移，见 multi_buffer card。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td#L130-L161](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/Transforms/Passes.td#L130-L161) - [plan-memory.mlir](h"
+   }
+  ],
+  "key_facts": [
+   "vcast：源/目标类型大小相同可 Inplace，不同则独立偏移；",
+   "带 broadcast 的操作：需要额外 temp_buffer，策略取决于 broadcast 维度；",
+   "带 temp_buffer 的操作：temp_buffer 与主缓冲区独立分配（见 extra_buffer card）。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n// 变换前\n%copy_in_ub = memref.alloc() : memref<16x16x16xf16, # hivm.address_space<ub>>\n%dst1 = memref.alloc() : memref<16x16x16xf16, # hivm.address_space<ub>>\n\n// 变换后：alloc 替换为地址空间内字节偏移的 pointer_cast\n%0 = arith.constant 0 : i64\n%copy_in_ub = hivm.hir.pointer_cast(%0) : memref<16x16x16xf16, # hivm.address_space<ub>>\n%1 = arith.constant 8192 : i64\n%dst1 = hivm.hir.pointer_cast(%1) : memref<16x16x16xf16, # hivm.address_space<ub>>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/memory_management/memory_planning.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

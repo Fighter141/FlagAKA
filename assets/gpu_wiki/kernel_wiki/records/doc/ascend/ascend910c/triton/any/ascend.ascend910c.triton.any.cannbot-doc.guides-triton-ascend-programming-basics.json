@@ -1,0 +1,126 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-triton-ascend-programming-basics",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-triton-ascend-programming-basics|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "guides-triton-ascend-programming-basics",
+   "implementation",
+   "implementation-masking",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 编程基础：核心概念与标准 Kernel 结构"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 编程基础：核心概念与标准 Kernel 结构",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend 编程基础（核心概念 / 标准 Kernel 五步 / 边界 Mask / 编程模式 / Autotune）提炼摘要；完整正文见同目录 programming_basics_full card。"
+  },
+  "title": "编程基础：核心概念与标准 Kernel 结构",
+  "summary": "Triton Ascend 编程基础（核心概念 / 标准 Kernel 五步 / 边界 Mask / 编程模式 / Autotune）提炼摘要；完整正文见同目录 programming_basics_full card。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "**canonical 正文见 programming_basics_full card**（`Triton Ascend 基础知识参考手册`）； 本卡仅为该卡 §1 编程基础的提炼摘要与导航入口，正文以 full 卡为准，避免同一段正式知识独立维护两份。"
+   },
+   {
+    "heading": "摘要",
+    "anchor": "item",
+    "gist": "- **核心概念**：Kernel（`@triton.jit`）、Grid（`kernel[grid](args)`）、Block（`tl.program_id`）、内存层次（全局/共享/寄存器）。 - **标准 Kernel 五步**：① 核间切分（`pid * BLOCK`）→ ② 核内循环 → ③ 构造索引 → ④ 边界 mask → ⑤ load → 计算 → store。 - **边界处理**：`mask = idx < numel`，`tl.load(..., other=0.0)`。 - **编程模式"
+   }
+  ],
+  "key_facts": [
+   "**核心概念**：Kernel（`@triton.jit`）、Grid（`kernel[grid](args)`）、Block（`tl.program_id`）、内存层次（全局/共享/寄存器）。",
+   "**标准 Kernel 五步**：① 核间切分（`pid * BLOCK`）→ ② 核内循环 → ③ 构造索引 → ④ 边界 mask → ⑤ load → 计算 → store。",
+   "**边界处理**：`mask = idx < numel`，`tl.load(..., other=0.0)`。",
+   "**编程模式**：向量（逐元素）、归约（`tl.sum` + `tl.atomic_add`）、矩阵乘（`tl.make_block_ptr` + `tl.dot`）。",
+   "**Autotune**：Ascend 不支持 CUDA 专用 `num_warps/num_ctas/num_stages`，主要调 `BLOCK_SIZE` 与 `grid`。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/triton_ascend/programming_basics.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

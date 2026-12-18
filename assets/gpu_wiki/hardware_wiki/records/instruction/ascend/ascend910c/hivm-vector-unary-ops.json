@@ -1,0 +1,43 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-unary-ops",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.vexp",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "%r = hivm.hir.vexp ins(%src : tensor<5x?x10xf32>) outs(%dst : tensor<5x?x10xf32>) -> tensor<5x?x10xf32>\n%r = hivm.hir.vabs ins(%src : tensor<1x?x10xf32>) outs(%dst : tensor<5x?x10xf32>) broadcast = [0] -> tensor<5x?x10xf32>\n%r = hivm.hir.vrelu ins(%src : tensor<?x5x10xf32>) outs(%dst : tensor<5x?x10xf32>) transpose = [1, 0, 2] -> tensor<5x?x10xf32>\nhivm.hir.vnot ins(%src : memref<5x1x10xi32>) outs(%dst : memref<5x?x10xi32>) broadcast = [1]"
+  ],
+  "semantics": "HIVM 一元逐元向量操作族语义与约束：12 个 op 的元素类型白名单、最大 rank、OTF 广播/转置、temp_buffer 与 NoLibraryFunctionTrait 差异，及 linalg/HFusion 降级映射。",
+  "constraints": [
+   "vabs 在 i64 或 SIMT VF 模式下会标量降级，见 vector_scalar_lowering card。",
+   "类型转换不属于本族：`hir.vcast` 见 vector_cast_ops card（唯一不要求输入输出同元素类型的一元操作，最大 rank 2）。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 一元向量运算（hir.vexp/vabs/vln/vrelu/vrsqrt/vsqrt/vtanh/vsin/vcos/verf/vrec/vnot）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_unary_ops"
+   }
+  ]
+ }
+}

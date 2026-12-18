@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-amortized-neutral-padding-layou",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-amortized-neutral-padding-layou|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "data_movement-layout_transform",
+   "optimization",
+   "optimizations-patterns-amortized-neutral-padding-layou",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 摊销式中性 Padding 内部布局",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "为内部张量引入 tile 对齐的物理维度与中性填充值，把一次性 padding 代价摊销到多次消费中。"
+  },
+  "technique": "摊销式中性 Padding 内部布局",
+  "what": "为内部张量引入 tile 对齐的物理维度与中性填充值，把一次性 padding 代价摊销到多次消费中。 — Introduce an internal tensor with tile-aligned physical extents and consumer-specific neutral values when one padding/preparation cost is amortized across repeated consumers. Keep logical extents as separate metadata so padding changes storage and lowering, no",
+  "when": "One internal tensor's true length along a tiled axis is not tile-divisible (e.g. 100 valid elements while tiles are 128), and several consumer kernels or tiles read it repeatedly, with each consumer rebuilding the same boundary handling — tail masks, pointer c",
+  "caveats": [
+   "The consumer still needs the same semantic mask, so padding removes no measured boundary work.",
+   "Different consumers require incompatible neutral values or interpret padded coordinates as real positions.",
+   "Extra padded compute, GM bytes, allocation, preparation, cache invalidation, or compilation outweigh the removed boundary path.",
+   "The padded representation would become a public output, break alias or mutation semantics, or require a recovery copy for other users."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```text\nnet_candidate_cost = preparation + padded_storage_traffic + inactive_compute\n                        - repeated_boundary_work_removed\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/amortized_neutral_padding_layout.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

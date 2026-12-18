@@ -1,0 +1,176 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-skill.triton-simulator-optimizer",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|triton-simulator-optimizer|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-skill",
+   "triton-simulator-optimizer"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-simulator-optimizer"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B / 910C / 950 (triton-ascend): CANNBot Skill: triton-simulator-optimizer",
+  "problem": {
+   "target": "Huawei Ascend 910B / 910C / 950 (triton-ascend)",
+   "statement": "> Triton-Ascend 算子的 simulator 采集与性能归因技能（真实 case 驱动、指令级证据）。 本 skill 一体两段：**采集层**先在真实 NPU 上探测各 case 实际发射的 @triton.jit kernel， 为每条 dispatch 路径选工作量中位数的真实 case，按策略 A 窗口采集 → B 冻结单迭代工作量 只缩 program 数与迭代次数并强制复验 → C 只缩分核维度（4 核/单核）阶梯采集；逐 kernel collect.sh、多 kernel collect_all.sh，最后 build_sim_index.py 产出 sim_index.json 总清单 （真实 wor"
+  },
+  "title": "CANNBot Skill: triton-simulator-optimizer",
+  "summary": "> Triton-Ascend 算子的 simulator 采集与性能归因技能（真实 case 驱动、指令级证据）。 本 skill 一体两段：**采集层**先在真实 NPU 上探测各 case 实际发射的 @triton.jit kernel， 为每条 dispatch 路径选工作量中位数的真实 case，按策略 A 窗口采集 → B 冻结单迭代工作量 只缩 program 数与迭代次数并强制复验 → C 只缩分核维度（4 核/单核）阶梯采集；逐 kernel collect.sh、多 kernel collect_all.sh，最后 build_sim_index.py 产出 sim_index.json 总清单 （真实 workload ↔ 仿真产物映射 + 跨轮 comparability），roundsN 轮次版本化。 **分析层**消费同指纹产物做三维度归因：①空泡（busy ≥95% + C/V 掩盖 + 无★阻塞才收敛， 未达则空泡交集定位 → 存储层级 → 编译选项查表 + IR 取证，编译器证据充分时按 blocked/ 未收敛停止并输出《编译器需求单》）；②草图冗余（ceiling sketch + 逐变量冗余清单）； ③峰值缺口（逐 pipe 语义量 vs 理论速率对拍，缺口 >10% 归因七类）。上板 pipe 占比仅供 总表展示，bound 以仿真 ra",
+  "sections": [
+   {
+    "heading": "角色定位",
+    "anchor": "item",
+    "gist": "本 skill 是 Triton-Ascend 算子的 **simulator 采集 + 性能归因** 一体化技能，与 `triton-latency-optimizer`（优化技术 owner）严格分工： - **本 skill**：采集（真实 case 探测、策略 A/B/C、数据包与清单）+ 解析（pipe 占比、 热源码行）+ 三维度归因（空泡 / 草图冗余 / 峰值缺口）+ 报告与归档自检。 **只读被测算子，不改代码，不定义优化技术。** - **triton-latency-optimizer**：优"
+   },
+   {
+    "heading": "两路数据与三维度",
+    "anchor": "item",
+    "gist": "| 数据路 | 来源 | 回答的问题 | | 上板 msprof CSV（秒级，采集层 C1 直接执行） | task_duration_us → kernel 排序；pipe 占比表 → 总表展示 | kernel 按耗时选择；pipe 占比**仅供参考**，不构成归因依据 | | 仿真 trace.json（指令级，采集层 C3 由本 skill 采集） | **busy（稳态占比与空闲）/ 掩盖矩阵 / WAIT_FLAG 等待关系 / 空泡区间** | 空泡从哪来、谁在等谁 | | IR（ttir / tt"
+   },
+   {
+    "heading": "采集流程（强制顺序）",
+    "anchor": "item",
+    "gist": "0. **全 kernel dispatch执行路径枚举门禁（硬门禁）**：`scripts/dispatch_kernel_enumerate.py <impl.py>` 以 AST 枚举 全部 `@triton.jit` 算子 kernel（排除 ZerosLike/Empty 等 framework 辅助 kernel）。**每个枚举到的 kernel 都必须出现在 采集状态表中，禁止静默跳过。** 1. **环境准备**（SOC_VERSION、CANN 探测、simulator lib、Triton 编译"
+   },
+   {
+    "heading": "降级与交付边界",
+    "anchor": "item",
+    "gist": "有真实 task/cases 时按 **A → B → C（先 4 后 1）→ 显式降级** 执行，策略细节以步骤 4 为准。 无真实 task/cases 时允许直接使用 mini；除此之外，mini 只允许在 A/B/C 均失败后使用。 - **board**：`msprof op` 在真实 NPU 上采集，**通常秒级完成**（相对 simulator 的分钟到小时级）， 保留真实 workload，提供 kernel 时间和 pipe 概览，无逐指令 CSV/完整仿真 trace； 不得代替 simulat"
+   },
+   {
+    "heading": "跨轮对比：复现与优化收益",
+    "anchor": "item",
+    "gist": "`sim_index.json.comparability` 是**同版本仿真归因对比**的检查结果，不是优化收益判定器： - **同版本复现/归因对比**：impl、task、多 case 同名 JSON、SOC、CANN、仿真模式与 shrink_spec_hash 必须一致且有效；缺失/unknown 或不一致时不得直接对拍 pipe/trace。 `real` 模式无收缩 spec 合法；`shrunk` 必须有同一 spec。相同 spec 本身不保证可比。 - **优化前后收益比较**：允许 impl"
+   },
+   {
+    "heading": "产物布局约定（固化：全部 simulator 产物下沉一级到 `<workdir>/simulator/`）",
+    "anchor": "simulator-workdir-simulator",
+    "gist": "算子工作目录（`<workdir>`）下**所有** simulator 产物统一放入 `simulator/` 子目录， 与算子本体文件（任务 .py/.json、output/、report card 等）隔离。 **轮次版本化（roundsN 约定，强制）**：同一版本算子的第 N 次 profiling 采集， 其**全部**输入/产物/日志整体存放在 `simulator/roundsN/` 下，轮与轮之间完全隔离、 互不覆盖。第 N 轮的 tag 约定为 `roundN`（产物目录 `roundN__<ke"
+   },
+   {
+    "heading": "采集层产物口径（C0–C3）",
+    "anchor": "c0-c3",
+    "gist": "**第一步永远是上板 msprof 秒级采集**：先对该 case 采集上板数据（`msprof op`，秒级）， 再据 `task_duration_us` 选 kernel。C0 的排序依据来自 C1 的上板输出，因此顺序是 「先上板采集（C1）→ 再定分析对象（C0）」；下框按产物编号排列，不代表执行先后。"
+   },
+   {
+    "heading": "trace 六项硬口径（A1/A2 必读）",
+    "anchor": "trace-a1-a2",
+    "gist": "1. **结构识别**：子核 trace 用 metadata `process_name` 建 pid→pipe；合并文件按 `pid=coreN.*` + `tid=pipe` 识别，不能笼统把两者都当成 tid。 2. **活跃区间**：筛 `ph=X`，剔除 WAIT_FLAG/BAR 后取 eff 并归并；queue 与 active/eff 不得混算。 3. **重叠指标分别判定**：普通 pipe 对 = 交集/min(活跃A,活跃B)，<10% 命中适用 pipe 对的掩盖失效；`cv_union."
+   },
+   {
+    "heading": "收口：根因 → 重采 → 报告归档",
+    "anchor": "item",
+    "gist": "主报告总表除流水线占比与三维度结论外，**必须含「建议优化方向」列**（每 kernel 一行，格式 = 方向描述 + 主编号 + 依据章节，落到变量级 / 源文件:行）。编号按 `references-optimization-point-map card` 由症状映射得到，**引用** `triton-latency-optimizer-references-Index card` 的既有编号（不新增、不重排、不维护第二套目录）；证据不足时写「待确认（缺 … 证据）」且不填编号，不得空列。 - **根因与建议**：全部"
+   },
+   {
+    "heading": "脚本契约（JSON 中间层，强制）",
+    "anchor": "json",
+    "gist": "- 每个采集/分析脚本只产 JSON；**报告是 agent 唯一手工环节，报告中的每个数字必须可溯源到 JSON 字段，禁止转录计算**； - 数据缺口在 JSON 中显式 null + reason，禁止估算填充； - 采集/分析失败：对应报告节**保留标题 + 失败块**（失败阶段 / 退出码 / stderr 摘要 / 已试策略 / 重采建议），禁止删节；§5 按证据等级降级给建议（实测 > 上板 > 静态 IR > 架构推断，逐条标注）。 | JSON 产物 | 产出脚本 | 消费方 | | `analy"
+   },
+   {
+    "heading": "kernel_verdicts.json（跨轮登记表，工作目录顶层）",
+    "anchor": "kernel-verdicts-json",
+    "gist": "agent 在每轮报告结论后更新，C0 脚本只读： `exhausted` 登记条件（三项同时满足，证据缺一不可）：双流水已收敛（busy ≥95% + C/V 掩盖 + 无★阻塞点）+ 峰值缺口 ≤10% + 冗余清单无可实现去除项。只有 verdict 的 `code_md5` 与本轮当前代码一致时，status=exhausted 才允许 C0 顺延；指纹缺失或不同必须重新分析。"
+   },
+   {
+    "heading": "归档（§5.1，skill 自包含）",
+    "anchor": "5-1-skill",
+    "gist": "新归档首选 `opt_iter_N`，`iter_N` 仅用于兼容既有产物；两种命名不得在同一轮混用。 Simulator 采集完成后执行机械交接，不逐 kernel 复制、不手工改写路径： `import-simulator` 自身即做校验，任一不过即中止且**不登记 manifest**：迭代目录落在 `<workdir>/output/` 内、`sim_index` 与磁盘 capture 的完整性、非 partial、impl SHA-256； 软链模式下还校验**软链目标存在且不越出 workdir 边界"
+   }
+  ],
+  "key_facts": [
+   "**本 skill**：采集（真实 case 探测、策略 A/B/C、数据包与清单）+ 解析（pipe 占比、",
+   "**triton-latency-optimizer**：优化技术的唯一 owner；本 skill 只产出归因报告，不定义优化技术，",
+   "**策略 A（默认）——窗口采集**：`sim_case__<kernel>.py` 原样加载真实典型 case 入参，",
+   "**策略 B（策略 A 失败时）——保语义收缩 + 复验**：仿真工作量 ≈ **program 数 ×",
+   "**spec 复用约定（跨轮对比性依据）**：`--shrink-spec` 缺省时，脚本只自动复用当前",
+   "**策略 C（策略 A、B 均失败后的最终兜底 / 单核流水诊断）——缩分核维度的阶梯采集",
+   "**C-1 四核采集（首选）**：`shrink_spec.json` 分核维度 → 4（如 head 维 24→4），",
+   "**C-2 单核采集（C-1 超时/预算不足的降级档）**：分核维度 → 1，其余同上"
+  ],
+  "implementation": {
+   "snippet": "```python\n0. 全 kernel dispatch执行路径枚举门禁（硬门禁）（dispatch_kernel_enumerate.py）\n1. 环境准备\n2. 真实 case 执行路径探测（dispatch_probe.py → sim_dispatch_matrix.json）\n3. 典型 case 选择（select_sim_case.py：工作量中位数；首轮完整交付固定 --paths all；--case 仅钉死仍触发目标 kernel 的真实 case）\n4. 生成典型 case 驱动脚本（策略 A 窗口采集；必要时策略 B 缩小 + 强制复验；A/B 失败策略 C 缩分核维度阶梯驱动，先 4 核后 1 核）\n5. 逐 kernel 采集（collect.sh 策略 A 窗口采集 --timeout 180 --meta ...）\n6. 组装总清单（build_sim_index.py → sim_index.json）\n7. 产出采集状态表 → 数据包交回调用方\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-skills/ops/triton-simulator-optimizer",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

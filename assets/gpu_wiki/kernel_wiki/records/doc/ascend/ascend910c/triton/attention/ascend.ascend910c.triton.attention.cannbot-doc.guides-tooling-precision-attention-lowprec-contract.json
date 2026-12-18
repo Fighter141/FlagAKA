@@ -1,0 +1,180 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-tooling-precision-attention-lowprec-contract",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-tooling-precision-attention-lowprec-contract|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "guides-tooling-precision-attention-lowprec-contract",
+   "implementation",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Attention 低精度逐位契约 — 参考实现算术路径复刻"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Attention 低精度逐位契约 — 参考实现算术路径复刻",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "FA 类算子在 fp16/bf16 下必须逐位复刻参考实现的算术路径，四条契约与 1-ulp 诊断法。"
+  },
+  "title": "Attention 低精度逐位契约 — 参考实现算术路径复刻",
+  "summary": "FA 类算子在 fp16/bf16 下必须逐位复刻参考实现的算术路径，四条契约与 1-ulp 诊断法。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "FA / MHA / SDPA 类算子在 fp16 / bf16 下的精度闸门。**性能优化前必须先过这一关**—— 精度不过时做的所有性能结论都会在契约变化后作废。 与 `precision_divide_scale_calibration card` 同根因（NPU 设备除法非正确舍入）， 但那篇解决的是\"把 NPU 除法结果取回 host 当查找表\"，本篇解决的是\"整条算术路径的逐位复刻\"。 ---"
+   },
+   {
+    "heading": "1. 现象",
+    "anchor": "1",
+    "gist": "- 失败集合**严格与 dtype 相关**：全部且仅仅是 fp16/bf16 case 越阈，fp32 case 一个不错； - `max_diff` 数值很小，但 `matched_ratio`（1-ulp 匹配率）只有 0.60~0.88，判据要求 ≥0.90； - 最刺眼的一条：**实现\"算得更准\"反而不过**——把中间量都升到 fp32 计算，匹配率反而下降。 **判据推论**：只要失败集合严格按 dtype 划分，基本可直接判为**算术路径不匹配**， 不用去搜 tiling、不用改 BLOCK。这一条"
+   },
+   {
+    "heading": "2. 根因",
+    "anchor": "2",
+    "gist": "判据是**按 ulp 定的**：`rel_threshold` 恰为 1 个 dtype ulp、要求 `matched_ratio ≥ 0.9`， 即\"≥90% 元素与参考相差 1 ulp 以内\"。 - 当参考实现的 attention 写作 `q.float() @ k.float().T`（在 fp32 上算）时，误差预算宽松，实现只要\"算得准\"就行； - 当参考实现在**原生 dtype** 上算时，**\"算得更准\"是错误的**——必须逐位复刻参考的低精度算术路径。 **误差放大链要算清楚**：`score"
+   },
+   {
+    "heading": "3. 解决配方：四条契约（逐条实测钉死）",
+    "anchor": "3",
+    "gist": "| # | 规则 | 怎么发现的 | 不遵守的后果 | | 1 | `matmul(q, kᵀ)` 输出**舍回 `ELEM_TY`** | `aclnnMatmul` = 原生操作数 + fp32 累加 + **输出原生 dtype** | 30/50 越阈 | | 2 | scale 用 **host 侧 fp32 倒数做乘法**，不要在设备上做除法 | `aclnnDivs = round_e(fp32(t)/fp32(round_e(scalar)))`；Ascend 设备 fp32 除法是 Newton"
+   },
+   {
+    "heading": "after（kernel 骨架）",
+    "anchor": "after-kernel",
+    "gist": "host 侧的 `inv_sqrt`："
+   },
+   {
+    "heading": "before（典型错法）",
+    "anchor": "before",
+    "gist": "---"
+   },
+   {
+    "heading": "4. `tl.dot` 的 dtype 契约（与性能强相关，不要凭直觉改）",
+    "anchor": "4-tl-dot-dtype",
+    "gist": "| 量 | 处理 | 理由 | | q / k（从低精度内存加载） | ✅ **保持原生 dtype + fp32 累加器**（`tl.dot` 默认 `out_dtype=fp32`） | 本就只有 11(fp16)/8(bf16) 位有效位，升 fp32 一位不增，反而走异构路径 | | **p（softmax 输出）** | ❌ **不能直接降到输入 dtype**（~11 bit） | 是真 fp32 量，降精度后相对误差 ~5e-4，直接顶穿 fp16 的阈值 9.77e-4。实测 50 个 case 里"
+   },
+   {
+    "heading": "4.0 ★ 哪些 fp32 是\"过度对齐\"（隔离实验结论）",
+    "anchor": "4-0-fp32",
+    "gist": "参考实现常写作 `torch.matmul(q.float(), k.float().T)`，直译成 `tl.cast(q, tl.float32)` 是**源码层面最忠实、数值上最无用**的做法。 第三个算子（MQA）用隔离实验把两处分开测： | 位置 | 判决 | 证据 | | **Q@Kᵀ 升 fp32** | **过度对齐，纯浪费** | 去掉后精度**仍 50/50**，性能 **+22%** | | **P@V 用 fp32** | **真需要** | 换 fp16 二段拆分 → 50/50 掉到 **"
+   },
+   {
+    "heading": "4.0.1 其它数值对齐要点",
+    "anchor": "4-0-1",
+    "gist": "- `scale` 是否保持除法形式，取决于参考实现——见主卡「跨算子结论冲突的统一判据」第 1 条； - `sqrt` 在 **host 侧算好传入**，不要 kernel 内 `tl.sqrt`； - `exp2` 替换 `tl.exp`：与 torch 的 `exp` **不 bit-equivalent**（文档零提示），且在 Ascend 上**连性能都不赚**（1.2527 vs 1.2591，反而略慢）。**双重不成立，用 `tl.exp`。**"
+   },
+   {
+    "heading": "4.1 `p` 二段拆分的余量论证（可用来预估会不会掉精度）",
+    "anchor": "4-1-p",
+    "gist": "| dtype | 判据阈值 | 正确实现本身已占 | p 拆分后 | 余量 | | fp16 | 2⁻¹⁰ | ~2⁻¹² | 2⁻²² | 足够 | | bf16 | 2⁻⁸ | ~2⁻¹² | 2⁻²² | 足够 | | fp32 | 最紧 | — | 2⁻²² vs fp32 的 2⁻²⁴ | **不够，不要开** | ⚠️ **该结论在不同算子上冲突过**（一个算子的记载是\"二段 fp16 拆分也不够\"，另一个实测 50/50 全过）。**必须重测，不能照抄。** ---"
+   },
+   {
+    "heading": "5. 掩码用有限极小值，不用 `-inf`",
+    "anchor": "5-inf",
+    "gist": "`-inf` 会在「整行都被掩掉」时产生 `exp(-inf - (-inf)) = NaN`，并且会逼着 `tl.maximum` 保留 NaN 处理 （与性能项 `propagate_nan=ALL` 直接冲突）。用 `-3.0e38` / `-1e30`：`exp(-3e38 - m_finite)` 直接下溢成 0，语义相同且无 NaN。 **安全性论证模板**（必须写进注释）： - causal + online softmax：KV 循环从 0 开始，第一块必含 `kv ≤ row` 的合法列 ⇒ 每行"
+   },
+   {
+    "heading": "6. 定位手法（比试错快一个数量级）",
+    "anchor": "6",
+    "gist": "1. **用 1-ulp 匹配率，不要用 MERE。** 朴素 MERE 的分母对接近零的 golden 会爆掉，得到 `1e+01` 这种无意义的数；判据本身也是按 1 ulp 定的，直接对齐它： 2. **在 torch 里同时搭「参考路径」和「我的等价路径」，逐阶段替换。** 靠它把范围从\"整个 kernel\"缩到\"softmax 的减法\"和\"scale 的除法\"两处，**全程不用重编 kernel**。 3. **算子级探针**：写 10 行的 Triton probe kernel，把 `tl.dot`"
+   }
+  ],
+  "key_facts": [
+   "失败集合**严格与 dtype 相关**：全部且仅仅是 fp16/bf16 case 越阈，fp32 case 一个不错；",
+   "`max_diff` 数值很小，但 `matched_ratio`（1-ulp 匹配率）只有 0.60~0.88，判据要求 ≥0.90；",
+   "最刺眼的一条：**实现\"算得更准\"反而不过**——把中间量都升到 fp32 计算，匹配率反而下降。",
+   "当参考实现的 attention 写作 `q.float() @ k.float().T`（在 fp32 上算）时，误差预算宽松，实现只要\"算得准\"就行；",
+   "当参考实现在**原生 dtype** 上算时，**\"算得更准\"是错误的**——必须逐位复刻参考的低精度算术路径。",
+   "`scale` 是否保持除法形式，取决于参考实现——见主卡「跨算子结论冲突的统一判据」第 1 条；",
+   "`sqrt` 在 **host 侧算好传入**，不要 kernel 内 `tl.sqrt`；",
+   "`exp2` 替换 `tl.exp`：与 torch 的 `exp` **不 bit-equivalent**（文档零提示），且在 Ascend 上**连性能都不赚**（1.2527 vs 1.2591，反而略慢）。**双重不成立，用 `tl.exp`。**"
+  ],
+  "implementation": {
+   "snippet": "```python\ns_r    = tl.cast(tl.dot(q, tl.trans(k)), ELEM_TY)              # 规则 1\nscores = tl.cast(tl.cast(tl.cast(s_r, tl.float32) * inv_sqrt,  # 规则 2（inv_sqrt 是 host 侧倒数）\n                         ELEM_TY), tl.float32)\nscores = tl.where(valid, scores, -3.0e38)                      # 掩码用有限极小值，见 §5\nm      = <行最大>\nd_e    = tl.cast(tl.cast(scores, ELEM_TY) - tl.cast(m, ELEM_TY)[:, None], ELEM_TY)   # 规则 3\nw      = tl.cast(tl.exp(tl.cast(d_e, tl.float32)) * inv_l[:, None], ELEM_TY)         # 规则 4\no     += tl.dot(w, v)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/tooling/precision_attention_lowprec_contract.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

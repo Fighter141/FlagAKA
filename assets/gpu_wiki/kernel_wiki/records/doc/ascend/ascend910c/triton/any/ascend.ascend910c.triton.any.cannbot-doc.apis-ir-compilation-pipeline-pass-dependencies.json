@@ -1,0 +1,138 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-pass-dependencies",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-pass-dependencies|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-pass-dependencies",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Pass 依赖关系与执行顺序（HFusion / HIVM / TritonGPU 三条链）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Pass 依赖关系与执行顺序（HFusion / HIVM / TritonGPU 三条链）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "buildHFusionPipelines、buildConvertToHIVMPipeline、buildHIVMTensorOptimizations、buildLowerHIVMPipelines 与 Triton 编译链的分阶段执行顺序，必须顺序执行的 Pass 对、可选 Pass 条件启用表，及 last_pass.mlir 的阶段定位。"
+  },
+  "title": "Pass 依赖关系与执行顺序（HFusion / HIVM / TritonGPU 三条链）",
+  "summary": "buildHFusionPipelines、buildConvertToHIVMPipeline、buildHIVMTensorOptimizations、buildLowerHIVMPipelines 与 Triton 编译链的分阶段执行顺序，必须顺序执行的 Pass 对、可选 Pass 条件启用表，及 last_pass.mlir 的阶段定位。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "本卡给出三条编译链的分阶段 Pass 顺序与硬依赖约束。各 Pass 的语义与选项见 hfusion_transforms card、hivm_transforms card、triton_ir_compilation card；选项字段见 pipeline_options card。"
+   },
+   {
+    "heading": "HFusion Pipeline（buildHFusionPipelines）",
+    "anchor": "hfusion-pipeline-buildhfusionpipelines",
+    "gist": "寄存器模式 `buildHFusionRegBasePipeline` 顺序类似，差异：FlattenOps 用 `register-based` 模式、跳过 AutoSchedule 与 AutoVectorize、直接走 ConvertHFusionToVector。"
+   },
+   {
+    "heading": "ConvertToHIVM（buildConvertToHIVMPipeline）",
+    "anchor": "converttohivm-buildconverttohivmpipeline",
+    "gist": "前端→HFusion（同上）→ `ConvertHFusionToHIVM`（`mm-map-mode`）→ `ConvertToHIVMOp`。"
+   },
+   {
+    "heading": "LowerHIVM（buildLowerHIVMPipelines，含上述全部 + 以下）",
+    "anchor": "lowerhivm-buildlowerhivmpipelines",
+    "gist": "`last_pass.mlir`（提取见 ../ir_extraction card）对应阶段 7 之后到阶段 9 LLVM lowering 之前的 IR：dump flag 回退项 `--bishengir-print-ir-after=hivm-inject-sync` 即锚定阶段 7 的 InjectSync；全量 dump 时取最后一个 `IR Dump After` 段，内容含 `hivm.hir.*` 或 `llvm.*`。"
+   },
+   {
+    "heading": "必须顺序执行的 Pass 对",
+    "anchor": "pass",
+    "gist": "| 前置 | 后续 | 原因 | | `InferFuncCoreType` | `InferHIVMMemScope` | 内存作用域推断需要 Core 类型 | | `InferHIVMDataLayout` | `InsertConvertLayout` | 布局转换插入需要布局信息 | | `MarkStrideAlign` | `EnableStrideAlign` | 先标记后启用 | | `MarkMultiBuffer` | `EnableMultiBuffer` | 先标记后启用（见 [multi"
+   },
+   {
+    "heading": "可选 Pass 的条件启用",
+    "anchor": "pass",
+    "gist": "| Pass | 启用条件（来源选项） | | `SplitMixKernel` / `CVPipelining` | `enable-mixed-cv=true`（HIVMPipelineOptions） | | `GraphSyncSolver` | `enable-hivm-graph-sync-solver=true` | | `ConvertHIVMToTritonGPU` | `pure-simt=false` | | `GPUToDPX` | `use-dpx=true` | | `TritonGPU"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n阶段 1 前端转换    ConvertLinalgToHFusion → ConvertArithToHFusion → ConvertMathToHFusion\n                  → ConvertTensorToHFusion → ConvertGPUToHFusion\n阶段 2 规范化      HFusionNormalizeOps → LegalizeBF16 → LegalizeFP8 → LegalizeBool\n                  → LegalizeScalar → ConvertGenericToNamedOp → HFusionFoldUnitDims\n阶段 3 融合调度    HFusionOpFusion → ComposeMultiReduce → DecomposeMulti → HFusionInlineBrc\n                  → InferFuncFusionKind → AutoSchedule\n阶段 4 向量化      AutoVectorizeV2（或 AutoVectorize）→ VectorizeOps\n                  → PreVectorizationFusion → GenericUnroller\n阶段 5 展平优化    FlattenOps → HFusionDecompose → ReorderOpsByBFS → SimplifyOps\n阶段 6 函数管理    OutlineVectorFunction → OutlineSingleOp → PullSliceIntoVectorFunction\n                  → MergeVecScope → SimplifyVFArgs → EliminateDuplicateFuncs → WrapHostFunc\n阶段 7 内存与形状  CacheIO/ReCacheIO → HoistTensorEmpty → TensorResToOutParams\n                  → PackTilingData → ConstantizeTilingData → InferOutShapesPass\n                  → DropSymbols/FoldSymbolicDim/UnfoldSymbolicDim → AddFFTSAddr\n阶段 8 Triton 适配 AdaptTritonKernel\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/pass_dependencies.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

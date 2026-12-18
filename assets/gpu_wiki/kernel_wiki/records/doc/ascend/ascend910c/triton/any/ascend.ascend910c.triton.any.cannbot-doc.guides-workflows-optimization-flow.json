@@ -1,0 +1,135 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-optimization-flow",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-optimization-flow|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "guides-workflows-optimization-flow",
+   "optimization",
+   "performance-analysis",
+   "performance-optimization-optimization_overview"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 端到端性能优化流程"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 端到端性能优化流程",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend kernel 端到端优化决策流程：Pattern 检测→瓶颈路由→经验匹配→实施检查清单→重采集验证。"
+  },
+  "title": "端到端性能优化流程",
+  "summary": "Triton-Ascend kernel 端到端优化决策流程：Pattern 检测→瓶颈路由→经验匹配→实施检查清单→重采集验证。",
+  "sections": [
+   {
+    "heading": "Step 1: Pattern 检测",
+    "anchor": "step-1-pattern",
+    "gist": "| Pattern | 指标 | 主要参考 | | 矩阵乘 | `tl.dot(a, b)` | ops/matmul | | Flash Attention | `softmax(QK^T) @ V` | ops/attention | | 逐元素 | 同 shape 输入输出 | ops/elementwise | | 归一化 | mean/var/rms | ops/normalization | | 归约 | `tl.sum/tl.max` 沿轴 | ops/reduction | | Gather/Sca"
+   },
+   {
+    "heading": "Step 2: 瓶颈路由",
+    "anchor": "step-2",
+    "gist": "| 瓶颈 | 症状 | 方案 | | 内存带宽 | `aiv_mte2_time` > 2× 理论 | tiling (增大块)、bank_conflict (对齐)、persistent_kernels | | Scalar fallback | `aiv_scalar_ratio > 10%` | data_types: int64→fp32 | | L2 bank conflict | M,N≥512 性能退化 | core_mapping: 对角映射 | | Grid overhead | 大量短命 blo"
+   },
+   {
+    "heading": "Step 3: 经验速查",
+    "anchor": "step-3",
+    "gist": "| 任务 | 经验 | 预期提升 | 关键技术 | | 大矩阵 GEMM (M,N,K≥256) | exp_matmul_001 | +40% | L0 128³ tiling | | Flash Attention (seq≥1024) | [exp_fused_attention_002](../../optimizations/experiences/attenti"
+   },
+   {
+    "heading": "Step 4: 实施检查清单",
+    "anchor": "step-4",
+    "gist": "- [ ] BLOCK_M, BLOCK_N ∈ {128, 256} (matmul) - [ ] BLOCK_K = 256 (matmul) - [ ] Tile 不超 192KB UB - [ ] 行宽 512B 对齐 - [ ] M,N≥512 → diagonal core mapping - [ ] AutoTune ≥3 GROUP_SIZE (8,16,32) - [ ] 无 int64 CMP/ADD - [ ] fp32 accumulation for fp16/bf16 - [ ] `ca"
+   },
+   {
+    "heading": "Step 5: 重采集验证",
+    "anchor": "step-5",
+    "gist": "对比优化前后：`total_time`, `aiv_scalar_ratio` (<10%), `aiv_mte2_time` (接近理论), `aiv_vec_ratio` (>60%)。"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\nProfile → Identify Bottleneck → Route to Experiences → Implement → Re-profile → Validate\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/optimization_flow.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

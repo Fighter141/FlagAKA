@@ -1,0 +1,172 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-triton-dialects-triton-types-attrs",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-triton-dialects-triton-types-attrs|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-triton-dialects-triton-types-attrs",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "implementation-atomic",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton 类型与属性详解（!tt.ptr / !tt.tensordesc 与枚举属性）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton 类型与属性详解（!tt.ptr / !tt.tensordesc 与枚举属性）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton 方言类型体系：PointerType（!tt.ptr，标量/张量指针双重角色）、TensorDescType（!tt.tensordesc，TMA 抽象）、TT_Float/TT_Int/TT_PtrLike 等类型约束别名，以及 CacheModifier、EvictionPolicy、RMWOp、MemSemantic、InputPrecision 等 12 组枚举属性。"
+  },
+  "title": "Triton 类型与属性详解（!tt.ptr / !tt.tensordesc 与枚举属性）",
+  "summary": "Triton 方言类型体系：PointerType（!tt.ptr，标量/张量指针双重角色）、TensorDescType（!tt.tensordesc，TMA 抽象）、TT_Float/TT_Int/TT_PtrLike 等类型约束别名，以及 CacheModifier、EvictionPolicy、RMWOp、MemSemantic、InputPrecision 等 12 组枚举属性。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Triton 方言（`::mlir::triton`）的类型与枚举属性定义，配合 triton_ops card 中的操作签名阅读。"
+   },
+   {
+    "heading": "PointerType（`!tt.ptr`）",
+    "anchor": "pointertype-tt-ptr",
+    "gist": "参数 `$pointeeType`（指向类型）与 `$addressSpace`（地址空间编号，int）。两种使用模式： 1. **标量指针** `!tt.ptr<f32>`：指向单个值或一维连续内存。 2. **张量指针** `!tt.ptr<tensor<8x8xf16>>`：指向多维张量，附带形状与步长信息。"
+   },
+   {
+    "heading": "TensorDescType（`!tt.tensordesc`）",
+    "anchor": "tensordesctype-tt-tensordesc",
+    "gist": "张量描述符类型，NVIDIA TMA 描述符的可移植抽象，参数 `$blockType: RankedTensorType`（如 `!tt.tensordesc<tensor<8x8xf16>>`）。构建器支持有符号/无符号语义；辅助方法 `getSignlessBlockType()`、`getTensorShape()`。"
+   },
+   {
+    "heading": "张量指针 vs 张量描述符",
+    "anchor": "vs",
+    "gist": "| 特性 | `!tt.ptr<tensor<...>>` | `!tt.tensordesc<tensor<...>>` | | 创建 | `tt.make_tensor_ptr` | `tt.make_tensor_descriptor` | | 偏移推进 | `tt.advance` | 索引参数 | | 读 / 写 | `tt.load` / `tt.store` | `tt.descriptor_load` / `tt.descriptor_store` | | 硬件映射 | 通用 | TMA 硬件加速"
+   },
+   {
+    "heading": "类型约束别名",
+    "anchor": "item",
+    "gist": "| 约束 | 定义 | 含义 | | `TT_Float` | F8E4M3FN / F8E4M3FNUZ / F8E5M2 / F8E5M2FNUZ / F16 / BF16 / F32 / F64 | 全部浮点类型 | | `TT_Int` | I1 / I4 / I8 / I16 / I32 / I64 | 全部整数类型 | | `TT_Ptr` | `ptr<AnyType>` | 标量指针 | | `TT_PtrTensor` | `RankedTensorOf<[TT_Ptr]>` | 指针张量 | |"
+   },
+   {
+    "heading": "CacheModifier（`$cache`，默认 NONE）",
+    "anchor": "cachemodifier-cache-none",
+    "gist": "`none` / `ca`（Cache All）/ `cg`（Cache Global）/ `wb`（写回）/ `cs`（流式）/ `wt`（写穿透）/ `cv`（易失）。使用者：`tt.load`、`tt.store`、`tt.descriptor_load`、`ttg.async_copy_global_to_local`。"
+   },
+   {
+    "heading": "EvictionPolicy（`$evict`，默认 NORMAL）",
+    "anchor": "evictionpolicy-evict-normal",
+    "gist": "`evict_normal` / `evict_first` / `evict_last`。使用者同 CacheModifier。"
+   },
+   {
+    "heading": "PaddingOption",
+    "anchor": "paddingoption",
+    "gist": "`zero`（PAD_ZERO）/ `nan`（PAD_NAN）。用于 `tt.load`（可选）与 `tt.make_tensor_descriptor`（默认 PAD_ZERO）。"
+   },
+   {
+    "heading": "RMWOp（`tt.atomic_rmw` 的 `atomic_rmw_op`）",
+    "anchor": "rmwop-tt-atomic-rmw-atomic-rmw-op",
+    "gist": "`and` / `or` / `xor` / `add` / `fadd` / `max` / `min` / `umax` / `umin` / `exch`（XCHG）。"
+   },
+   {
+    "heading": "DescriptorReduceKind（`tt.descriptor_reduce` 的 kind）",
+    "anchor": "descriptorreducekind-tt-descriptor-reduc",
+    "gist": "`add` / `min` / `max` / `inc` / `dec` / `and` / `or` / `xor`。"
+   },
+   {
+    "heading": "MemSemantic 与 MemSyncScope（原子操作）",
+    "anchor": "memsemantic-memsyncscope",
+    "gist": "- MemSemantic：`relaxed` / `acquire` / `release` / `acq_rel`。 - MemSyncScope：`gpu` / `cta` / `sys`。"
+   },
+   {
+    "heading": "其他枚举",
+    "anchor": "item",
+    "gist": "| 属性 | 枚举值 | 用途 | | ProgramIDDim | `x` / `y` / `z` | 程序 ID 维度 | | RoundingMode | `rtz` / `rtne` | 浮点转换舍入 | | PropagateNan | `none` / `all` | `tt.clampf` 的 NaN 传播 | | InputPrecision | `tf32` / `tf32x3` / `ieee` | `tt.dot` 输入精度（仅 f32 输入有效） | | ScaleDotElemType |"
+   }
+  ],
+  "key_facts": [
+   "MemSemantic：`relaxed` / `acquire` / `release` / `acq_rel`。",
+   "MemSyncScope：`gpu` / `cta` / `sys`。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/triton_dialects/triton_types_attrs.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

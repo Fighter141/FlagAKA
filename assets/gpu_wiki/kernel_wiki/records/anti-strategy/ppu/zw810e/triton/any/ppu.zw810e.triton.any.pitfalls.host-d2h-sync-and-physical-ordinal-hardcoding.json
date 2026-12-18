@@ -10,7 +10,8 @@
    "vendor": "ppu",
    "arch": "zw810e",
    "architectures": [
-    "zw810e"
+    "zw810e",
+    "zwm890p"
    ],
    "product": "zw810e",
    "dsl": "triton",
@@ -39,6 +40,7 @@
   },
   "technique_tags": [
    "device-ordinal",
+   "host-d2h-sync-and-physical-ordinal-hardcoding",
    "host-overhead",
    "ppu",
    "thead",
@@ -52,21 +54,21 @@
   "goal": "Avoid a verified hardware/compiler trap on T-Head Zhenwu PPU ZW810E / ZWM890P (SAIL stack): D2H synchronization on hot forward path and hardcoded physical device ordinals on PPU",
   "problem": {
    "target": "T-Head Zhenwu PPU ZW810E / ZWM890P (SAIL stack)",
-   "statement": "Calling `.item()`, `.cpu()`, or `synchronize()` inside an operator wrapper adds a 500+ microsecond floor on PPU, and hardcoding physical device indices fails under isolated `CUDA_VISIBLE_DEVICES` workers."
+   "statement": "Calling `.item()`, `.cpu()`, or `synchronize()` inside an operator wrapper adds a significant latency floor on PPU, and hardcoding physical device indices fails under isolated `CUDA_VISIBLE_DEVICES` workers."
   },
   "attempted": "Reading scalar tensor metadata via `scale.item()` in `forward()` or allocating tensors on hardcoded `cuda:6`.",
-  "verdict": "suboptimal",
+  "verdict": "not-worth-it-here",
   "lesson": "Pass device-resident pointers directly into the Triton kernel instead of calling `.item()` on Host, derive device context exclusively from `x.device` with `with torch_device_fn.device(x.device):`, and avoid NVIDIA Ada-specific PTX inline asm despite SAIL reporting capability 8.9.",
   "established_fact": {
    "condition": {
     "toolchain": "ppu-sail-triton"
    },
-   "mechanism": "Because PPU SAIL driver D2H synchronization flushes the host-device command queue with high PCIe/ICN latency overhead and `CUDA_VISIBLE_DEVICES` remaps physical cards to logical ordinal 0 inside worker subprocesses."
+   "mechanism": "Because PPU SAIL driver D2H synchronization flushes the host-device command queue across PCIe/ICN and `CUDA_VISIBLE_DEVICES` remaps physical cards to logical ordinal 0 inside isolated worker subprocesses."
   },
   "observed": "Host overhead dominates short kernels (`host_overhead_us > 500`) or worker throws `RuntimeError: CUDA error: invalid device ordinal`.",
-  "root_cause": "Because PPU SAIL driver D2H synchronization flushes the host-device command queue with high PCIe/ICN latency overhead and `CUDA_VISIBLE_DEVICES` remaps physical cards to logical ordinal 0 inside worker subprocesses.",
+  "root_cause": "Because PPU SAIL driver D2H synchronization flushes the host-device command queue across PCIe/ICN and `CUDA_VISIBLE_DEVICES` remaps physical cards to logical ordinal 0 inside isolated worker subprocesses.",
   "implementation": {
-   "snippet": "```python\nfrom flag_gems.runtime import torch_device_fn\n\ndef ppu_safe_wrapper(x, scale_tensor):\n    # Pass scale_tensor pointer directly; NEVER call scale_tensor.item() on hot path\n    out = torch.empty_like(x)\n    with torch_device_fn.device(x.device):\n        scaled_kernel[(triton.cdiv(x.numel(), 1024),)](x, scale_tensor, out, x.numel(), BLOCK=1024)\n    return out\n```",
+   "snippet": "```python\nfrom flag_gems.runtime import torch_device_fn\n\ndef ppu_safe_wrapper(x, scale_tensor):\n# Pass scale_tensor pointer directly; NEVER call scale_tensor.item() on hot path\n    out = torch.empty_like(x)\n    with torch_device_fn.device(x.device):\n        scaled_kernel[(triton.cdiv(x.numel(), 1024),)](x, scale_tensor, out, x.numel(), BLOCK=1024)\n    return out\n```",
    "format": "source (verbatim)"
   }
  },
@@ -81,11 +83,11 @@
  },
  "worth": {
   "rank": {
-   "score": 0.5,
+   "score": 0.52,
    "tier": "cautionary",
    "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
    "components": {
-    "prior": 0.5,
+    "prior": 0.52,
     "base_rate": -1.0,
     "feedback_signed": 0.0,
     "feedback_confidence": 0.0,
@@ -93,8 +95,8 @@
     "usage_bonus": 0.0,
     "recency": 1.0
    },
-   "computed_at": "2026-12-16T00:00:00",
-   "builder_version": "1.1"
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
   },
   "gain": {
    "basis": "qualitative",

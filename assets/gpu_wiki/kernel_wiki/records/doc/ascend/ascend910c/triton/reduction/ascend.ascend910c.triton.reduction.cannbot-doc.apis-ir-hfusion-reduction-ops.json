@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.apis-ir-hfusion-reduction-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|apis-ir-hfusion-reduction-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hfusion-reduction-ops",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 归约操作（reduce_with_index / cumsum / cumprod）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 归约操作（reduce_with_index / cumsum / cumprod）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hfusion.reduce_with_index 带索引 max/min 归约（tie_break_left、dimensions、unsigned_src）与 hfusion.cumsum/cumprod 累积操作的签名、类型约束与语义。"
+  },
+  "title": "HFusion 归约操作（reduce_with_index / cumsum / cumprod）",
+  "summary": "hfusion.reduce_with_index 带索引 max/min 归约（tie_break_left、dimensions、unsigned_src）与 hfusion.cumsum/cumprod 累积操作的签名、类型约束与语义。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "三个归约类操作：带索引归约 `reduce_with_index`（结构化操作）与累积操作 `cumsum` / `cumprod`。普通值归约由 Linalg 命名操作承载，本方言补充\"值+索引\"与累积语义。"
+   },
+   {
+    "heading": "reduce_with_index",
+    "anchor": "reduce-with-index",
+    "gist": "对 AnyShaped 执行 max/min 归约，同时产出归约值与对应索引。 | 操作数/结果 | 类型 | 说明 | | `inputs` | `Variadic<AnyShaped>` | 输入张量（两种模式：输入+索引，或仅输入） | | `inits` | `Variadic<AnyShaped>` | 初始值（DPS init） | | `reduce_kind` | `HFusion_ReduceWithIndexOpAttr` | `min` / `max` | | `unsigned_src` |"
+   },
+   {
+    "heading": "cumsum / cumprod",
+    "anchor": "cumsum-cumprod",
+    "gist": "沿指定维度做累积和/累积积。属性 `cum_dims`（DenseI64ArrayAttr，严格递增，当前仅支持单维度）、`reverse`（BoolAttr，是否反向累积）。 | 操作 | 输入/输出元素类型 | | `cumsum` | BF16, F16, F32, I8, I16, I32, I64, F8E4M3FN, F8E5M2 | | `cumprod` | BF16, F16, F32, I8, I16, I32, I64（不含 FP8） | 语义：正向 `output[i] = sum/prod"
+   },
+   {
+    "heading": "与 HIVM 的对应关系",
+    "anchor": "hivm",
+    "gist": "- 值归约 lowering 到 `hir.vreduce` 等，见 vector_reduction_ops - 累积与排序类操作在 HIVM 侧的承载见 vector_cumulative_sort 相关：overview card、attributes_enums card"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HFusionStructuredOps.td#L60-L142](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HFusion/IR/HFusionStructuredOps.td#L60-L142) -"
+   }
+  ],
+  "key_facts": [
+   "值归约 lowering 到 `hir.vreduce` 等，见 vector_reduction_ops",
+   "累积与排序类操作在 HIVM 侧的承载见 vector_cumulative_sort"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%val, %idx = hfusion.reduce_with_index\n  ins(%input, %val_init, %idx_init : tensor<128x256xf32>, tensor<128xf32>, tensor<128xi64>)\n  outs(%val_out, %idx_out : tensor<128xf32>, tensor<128xi64>)\n  reduce_with_index_kind = <max> unsigned_src = false dimensions = [1]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hfusion/reduction_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

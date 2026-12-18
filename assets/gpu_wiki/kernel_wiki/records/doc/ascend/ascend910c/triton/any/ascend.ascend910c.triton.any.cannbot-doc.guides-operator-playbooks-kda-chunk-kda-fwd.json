@@ -1,0 +1,140 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-operator-playbooks-kda-chunk-kda-fwd",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-operator-playbooks-kda-chunk-kda-fwd|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "guides-operator-playbooks-kda-chunk-kda-fwd",
+   "implementation",
+   "implementation-memory_management",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): ChunkKdaFwd 算子（分块 KDA 前向）实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): ChunkKdaFwd 算子（分块 KDA 前向）实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: q/k/v/g [B,T,H,K] + beta [B,T,H]，C=64 分块，块内 Aqk/L 两个 gram + (I+L)⁻¹ + w/u 求解，块间 [K,V] 状态 scan；实测 MFU 1.995% -> 5.152%"
+  },
+  "title": "ChunkKdaFwd 算子（分块 KDA 前向）实现手册",
+  "summary": "典型特征: q/k/v/g [B,T,H,K] + beta [B,T,H]，C=64 分块，块内 Aqk/L 两个 gram + (I+L)⁻¹ + w/u 求解，块间 [K,V] 状态 scan；实测 MFU 1.995% -> 5.152%",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../constraints-kda_constraints card（L1.1~L1.9）， 全局约束见 ../constraints-global_constraints card。 **算子类别**: `kda`（chunked delta-rule 线性注意力） **典型特征**: `q/k/v/g [B,T,H,K]`（bf16/fp32）、`bet"
+   },
+   {
+    "heading": "关键实现要点（实现优先序）",
+    "anchor": "item",
+    "gist": "按\"先消除链式/冗余 dot，再优化搬运与流水\"的顺序落地；各项的实测收益、配置档位与对照数据见 ../../runbooks-performance-chunk_kda_fwd_mfu card。 1. **求逆 r=1**：`rb = I − L`（先按约束卡 L1.2 测 `max‖L‖₂` 再定 r）。 2. **merged solve**：`[w|u] = (I−L) @ [βkq|βv]`，一次 `[C,"
+   },
+   {
+    "heading": "精度与验证",
+    "anchor": "item",
+    "gist": "- 数值安全规则见约束卡 L1.5/L1.8：`ei = exp2(-gk)`、有界 kgt。 - 本算子校验集：官方 `verify.py` 原 40 case + mfu case（mfu 单 case 输出仅 ~1e-4，**不能单独作为判据**， 必须先过 40 case 并与精确实现逐位对拍）。 - 快速路径回退验证：`g≈-5e-4`（慢衰减）下守卫失败、精确 scan 运行，相对误差 ~2e-3（bf16 精度）。"
+   },
+   {
+    "heading": "已实测否决",
+    "anchor": "item",
+    "gist": "失败路线与原因见 runbook 的「失败路线」一节；实现时不要重复尝试。"
+   },
+   {
+    "heading": "相关",
+    "anchor": "item",
+    "gist": "- ../constraints-kda_constraints card - ../../optimizations-patterns-guarded_zero_carry_fast_path card - [../../optimizations/patterns/multi_rhs_shared_left_merge."
+   }
+  ],
+  "key_facts": [
+   "数值安全规则见约束卡 L1.5/L1.8：`ei = exp2(-gk)`、有界 kgt。",
+   "本算子校验集：官方 `verify.py` 原 40 case + mfu case（mfu 单 case 输出仅 ~1e-4，**不能单独作为判据**，",
+   "快速路径回退验证：`g≈-5e-4`（慢衰减）下守卫失败、精确 scan 运行，相对误差 ~2e-3（bf16 精度）。"
+  ],
+  "implementation": {
+   "snippet": "```text\n# K1 beta 预转置  grid=(B*M,)   [B,T,H] -> [B,H,Tp]，后续 kernel 连续取列\n# K2 gate        grid=(B*H*M,) 0 dot\ngk = cumsum(g)/ln2 ; e = exp2(gk) ; ei = exp2(-gk) ; gl = exp2(sum(g)/ln2)\nqg  = (q*e*scale).bf16        # scale 预乘，scan 侧不再乘\nkq  = (k*e*β).bf16            # βkq：L 与 w 的公共右端\nkgq = (k*ei).bf16 ; kqt = trans(kgq)\nkgt = (kqt*gl).bf16           # 有界（≤|k|），scan 用；不要存未缩放 kqt 给 scan\nstore qg, kq, βv（与 βkq 拼成连续 [C,K+V]）, kqt, kgt, gl(fp32)\n# K3 gram        grid=(B*H*M,) 2 个独立 dot\nAqk = tril(dot(qg, kqt)) ; L = tril(dot(kq, kqt), -1) ; rb = (I − L).bf16\n# K4 solve       grid=(B*H*M,) 1 个 merged dot\nres = dot(rb, [βkq | βv])     # [w | u]\n# K5 状态 scan   grid=(B*H,)：精确路径（块间串行）\nv_new = u − w@S ; o = qg@S + Aqk@v_new ; S = gl⊙S + kgt@v_new\n# 可选：零 carry 快速路径（守卫通过时） o = Aqk@u，见 pattern 卡\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/kda__chunk_kda_fwd.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

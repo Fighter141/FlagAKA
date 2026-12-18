@@ -1,0 +1,44 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-dma-nz2nd",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.nz2nd",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.hir.nz2nd ins(%src : memref<256x128xf16, #hivm.address_space<cbuf>>)\n               outs(%dst : memref<256x128xf16, #hivm.address_space<gm>>)\n%res = hivm.hir.nz2nd ins(%src : tensor<256x128xf16>)\n                      outs(%dst : tensor<256x128xf16>)\n                      -> tensor<256x128xf16>",
+   "nz2nd_{src_rank}d_to_{dst_rank}d_{datatype}"
+  ],
+  "semantics": "hivm.hir.nz2nd 操作语义：L1→GM 的 MTE3 搬运并随路做 NZ→ND 布局转换，是 nd2nz 的逆操作；rank≤2 约束、验证规则与库函数命名。",
+  "constraints": [
+   "**与 fixpipe NZ2ND 模式的区别**：`hir.nz2nd` 数据源是 L1，仅做布局转换；hir.fixpipe `dma_mode = nz2nd` 数据源是 L0C，且可叠加随路量化/激活。数据源是 L0C 优先 fixpipe，已是 L1 中 NZ 数据才用 nz2nd。",
+   "典型场景：Cube 中间结果写回 GM；多轮矩阵乘之间把 NZ 部分和暂存 GM。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM DMA NZ2ND（hivm.hir.nz2nd）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_nz2nd"
+   }
+  ]
+ }
+}

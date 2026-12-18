@@ -1,0 +1,174 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-block-pointer-migration",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-block-pointer-migration|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "data_movement-layout_transform",
+   "data_movement-memory_access",
+   "guides-workflows-block-pointer-migration",
+   "migration",
+   "quality-compatibility-version_migration"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Block Pointer 迁移注意事项"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): Block Pointer 迁移注意事项",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "tl.make_block_ptr/tl.advance 从 GPU 迁移到 Ascend NPU 的行为差异：stride 必须反映真实布局、转置只能用 order、advance 与复杂控制流的编译限制、循环内禁 return/continue，及 FlashAttention 实际迁移改写点与检查清单。"
+  },
+  "title": "Block Pointer 迁移注意事项",
+  "summary": "tl.make_block_ptr/tl.advance 从 GPU 迁移到 Ascend NPU 的行为差异：stride 必须反映真实布局、转置只能用 order、advance 与复杂控制流的编译限制、循环内禁 return/continue，及 FlashAttention 实际迁移改写点与检查清单。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "触发条件：迁移使用 `tl.make_block_ptr` / `tl.advance` / `tl.load(block_ptr, boundary_check=..., padding_option=...)` / `load_if`/`store_if` 封装的 GPU kernel。"
+   },
+   {
+    "heading": "1. 行为差异速查",
+    "anchor": "1",
+    "gist": "| 特性 | GPU | NPU | 说明 | | 数据类型 | 全部支持 | 不支持 uint8/uint16/uint32/uint64/fp64 | 换对应 int 类型或 fp32 | | stride 参数 | 可交换顺序实现转置 | 只能反映真实内存布局 | NPU 硬件限制 | | order 参数 | 控制遍历顺序 | 遍历顺序 + 表达转置语义 | 靠前维度是内层（变化最快） | | advance | 无特殊限制 | 与复杂循环/分支搭配可能编译失败 | 泛化性问题，迭代修复中 | | boun"
+   },
+   {
+    "heading": "2. stride/order 规则与转置写法",
+    "anchor": "2-stride-order",
+    "gist": "Cube/Vector Unit 对内存布局有严格要求，stride 交换转置无法软件绕过。`order=(1, 0)` 表示先遍历维度 1（列优先）。"
+   },
+   {
+    "heading": "3. tl.advance 限制与替代",
+    "anchor": "3-tl-advance",
+    "gist": "限制：与复杂循环/分支搭配可能编译失败；`len(offsets)` 必须与 `len(base.offsets)` 相等；advance 后仍需重新 load。**替代：循环内重新创建 block_ptr**："
+   },
+   {
+    "heading": "4. 循环内禁止 return / continue",
+    "anchor": "4-return-continue",
+    "gist": "Triton JIT 不支持 `for`/`while` 内 `return`，也不支持 `continue`。改写为 if 条件包裹："
+   },
+   {
+    "heading": "5. 离散访存 → 连续访存",
+    "anchor": "5",
+    "gist": "非对齐访存还可能撑爆 UB（padding 开销）：`(64,32)` stride `(12832,128)` 非对齐时，可在最内轴补大小为 1 的轴 → `(64,32,4)` stride `(12832,128,1)`（Vector 场景 UB 访存需 32B 对齐）。"
+   },
+   {
+    "heading": "6. 手动指针算术替代",
+    "anchor": "6",
+    "gist": "Block Pointer 受限时可用 `tl.arange` + mask 手动寻址（灵活、适配任意控制流，但代码冗长且失去部分编译器优化）： Block Pointer 能正确编译时通常性能更好（编译器优化更多）；导致离散访存时手动连续寻存更优。"
+   },
+   {
+    "heading": "7. FlashAttention 实际迁移改写点",
+    "anchor": "7-flashattention",
+    "gist": "- **Grid**：3D `(cdiv(q_len,BLOCK_M), q_head, batch)` + `program_id(0/1/2)` → 1D `(AICORE_NUM,)` + 核内 `for block_idx in range(pid, NUM_BLOCKS, AICORE_NUM)`，用整除/取余还原 (m, head, batch)。 - **block_ptr 位置**：GPU 循环外创建 + 循环内 advance → NPU 外层循环内重建。 - **softmax**：GPU `t"
+   },
+   {
+    "heading": "8. 910_95 特别注意",
+    "anchor": "8-910-95",
+    "gist": "| 项 | 910B (A2/A3) | 910_95 | | UB 容量 | 192KB / 双缓冲 96KB | 256KB / 双缓冲 128KB | | L0C 容量 | 128KB | 256KB | | MultiBuffer 默认 | 开启 | 关闭（需显式 `multibuffer=True`） | | L0C→UB 直通（FixPipe） | 不支持（需 L0C→GM→UB） | 支持（CV 融合免 GM 往返） | | FFTS / FP8 / SIMT | 支持 FFTS；无 FP8/SIMT"
+   },
+   {
+    "heading": "9. 迁移检查清单",
+    "anchor": "9",
+    "gist": "- [ ] 数据类型非 uint8/uint16/uint32/uint64/fp64 - [ ] stride 反映真实布局，转置只改 order - [ ] 多维 Grid 改 1D + 核内循环 - [ ] 循环内 return/continue 改 if 条件包裹 - [ ] block_ptr 创建移入外层循环内 - [ ] advance 与复杂控制流搭配时改重建 block_ptr - [ ] 离散访存改连续访存 - [ ] softmax：exp2/log2e → exp；maximum/max 加"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - tl.make_block_ptr card - [tl.advance card](https://gitcode"
+   }
+  ],
+  "key_facts": [
+   "**Grid**：3D `(cdiv(q_len,BLOCK_M), q_head, batch)` + `program_id(0/1/2)` → 1D `(AICORE_NUM,)` + 核内 `for block_idx in range(pid, NUM_BLOCKS, AICORE_NUM)`，用整除/取余还原 (m, head, batch)。",
+   "**block_ptr 位置**：GPU 循环外创建 + 循环内 advance → NPU 外层循环内重建。",
+   "**softmax**：GPU `tl.math.exp2` + `log2e` 常数 → NPU fwd_kernel 直接用 `tl.math.exp`（`qk_scale` 不乘 log2e）；`tl.max`/`tl.maximum` 加 `propagate_nan=True` / `tl.PropagateNan.ALL` 防 NaN 被忽略。",
+   "**mask 融合**：先 `tl.dot` 再 `tl.where` → `s = s * qk_scale + tl.where(mask, 0.0, -2.0**30)` 融合进加法，省一次 UB 操作；mask 从 kernel 内 mask_fn 计算改为预计算 tensor + block_ptr 加载。",
+   "**compile_hint**：`extension.compile_hint(ds, \"break_vf\")` 打断 Vector Function 融合，防 UB 溢出。",
+   "**新增 constexpr 参数**：`AICORE_NUM`、`MAX_Q_LEN`、`MAX_K_LEN`、`BATCH_SIZE`。",
+   "**launch 参数**：删 `num_warps`/`num_stages`；NPU 特有编译选项 `multibuffer=True, enable_mixed_cv=True, enable_auto_bind_sub_block=True, sync_solver=True, limit_auto_multi_buffer_of_local_buffer=\"no-limit\", enable_flatten=False, set_workspace_multibuffer=2`。"
+  ],
+  "implementation": {
+   "snippet": "```python\n# GPU 写法：stride 交换实现转置（NPU 不支持）\ntl.make_block_ptr(base=x_ptr, shape=(M, N), strides=(1, M),\n                  offsets=(0, 0), block_shape=(BLOCK_M, BLOCK_N), order=(0, 1))\n# NPU 写法：stride 反映真实布局，转置由 order 表达\ntl.make_block_ptr(base=x_ptr, shape=(M, N), strides=(N, 1),\n                  offsets=(0, 0), block_shape=(BLOCK_M, BLOCK_N), order=(1, 0))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/block_pointer_migration.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

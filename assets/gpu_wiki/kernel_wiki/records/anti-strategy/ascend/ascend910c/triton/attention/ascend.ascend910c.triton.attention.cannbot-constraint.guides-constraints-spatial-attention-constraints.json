@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-constraint.guides-constraints-spatial-attention-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-constraints-spatial-attention-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-constraint",
+   "compute-neighborhood-convolution",
+   "compute-normalization",
+   "data_movement-layout_transform",
+   "design",
+   "guides-constraints-spatial-attention-constraints",
+   "precision"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'spatial_attention 类算子设计约束（CV-Attn-空间自注意力）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): spatial_attention 类算子设计约束（CV-Attn-空间自注意力）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "特征图 token 化（[B,Lq,D]，Lq=H·W）的空间 self-attention 带插段（空间缩减下采样＋LN 产 K/V、跨 head 1×1 transform conv、softmax 后 instance_norm，PVT/SR-Attention 系）的判别特征、形态识别五问、通用经验 S1~S3 与 Layer 1 硬约束 L1.1~L1.8（fp32 全链路 / conv 权重预转置 / tile 档位化）及证伪方向。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (spatial_attention 类算子设计约束（CV-Attn-空间自注意力）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "特征图 token 化（[B,Lq,D]，Lq=H·W）的空间 self-attention 带插段（空间缩减下采样＋LN 产 K/V、跨 head 1×1 transform conv、softmax 后 instance_norm，PVT/SR-Attention 系）的判别特征、形态识别五问、通用经验 S1~S3 与 Layer 1 硬约束 L1.1~L1.8（fp32 全链路 / conv 权重预转置 / tile 档位化）及证伪方向。 **L1.1 ★★★ 必须 fp32 全链路精度契约**：golden `.float()` ⇒ 实现 `input_precision=\"ieee\"` 全程，唯一舍入点在最终输出 store。 **Why:** golden 计算域与输入 dtype 无关；任何中间降精度（输入是 fp16/bf16 也不行）在 rel_thr 1.2e-4 下直接越阈。FA 卡 L1.16（三档 cast / half 路径 hi-lo 双 dot）在本类**不适用**——hi/lo 拆 3 dot 同时违反 mha 卡 M4（dot 链 ≤2）。**\"fp32 cube 慢、必须降精度\"是误传*",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 特征图 token 化（[B,Lq,D]，Lq=H·W）的空间 self-attention 带插段（空间缩减下采样＋LN 产 K/V、跨 head 1×1 transform conv、softmax 后 instance_norm，PVT/SR-Attention 系）的判别特征、形态识别五问、通用经验 S1~S3 与 Layer 1 硬约束 L1.1~L1.8（fp32 全链路 / conv 权重预转置 / tile 档位化）及证伪方向。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（`GC-1`~`GC-15`）； 同属 attention 家族：attention 主链约束继承 flash_attention_constraints card （L1.1/L1.3/L1.13、online softmax、面积预算），投影段约束继承 mha_constraints card （M",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 特征图 token 化（[B,Lq,D]，Lq=H·W）的空间 self-attention 带插段（空间缩减下采样＋LN 产 K/V、跨 head 1×1 transform conv、softmax 后 instance_norm，PVT/SR-Attention 系）的判别特征、形态识别五问、通用经验 S1~S3 与 Layer 1 硬约束 L1.1~L1.8（fp32 全链路 / conv 权重预转置 / tile 档位化）及证伪方向。",
+  "implementation": {
+   "snippet": "```python\nacc = tl.dot(a, b, input_precision=\"ieee\")   # 投影 / QK / PV / transform 全部如此\n# ❌ 任何中间降精度（输入是 fp16/bf16 也不行——golden 在 fp32 上算）\n    acc = tl.dot(a.to(tl.bfloat16), b.to(tl.bfloat16))\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/spatial_attention_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

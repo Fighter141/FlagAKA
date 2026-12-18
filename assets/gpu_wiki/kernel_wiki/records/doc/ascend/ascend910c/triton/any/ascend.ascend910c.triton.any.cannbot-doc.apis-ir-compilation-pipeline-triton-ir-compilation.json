@@ -1,0 +1,176 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-compilation-pipeline-triton-ir-compilation",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-compilation-pipeline-triton-ir-compilation|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-compilation-pipeline-triton-ir-compilation",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton IR 编译路径（TTIR → TTGIR → LLVM 与昇腾适配）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton IR 编译路径（TTIR → TTGIR → LLVM 与昇腾适配）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton 原生编译链各阶段 Pass：TTIR 变换（triton-combine、triton-licm 等）、ConvertTritonToTritonGPU 选项、TTGIR 布局/矩阵乘/流水线/warp 特化 Pass、共享内存分配，及昇腾适配与 bishengir-compile、last_pass.mlir 的关系。"
+  },
+  "title": "Triton IR 编译路径（TTIR → TTGIR → LLVM 与昇腾适配）",
+  "summary": "Triton 原生编译链各阶段 Pass：TTIR 变换（triton-combine、triton-licm 等）、ConvertTritonToTritonGPU 选项、TTGIR 布局/矩阵乘/流水线/warp 特化 Pass、共享内存分配，及昇腾适配与 bishengir-compile、last_pass.mlir 的关系。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Triton 原生编译链为 `TTIR →（Triton 变换）→ ConvertTritonToTritonGPU → TTGIR →（TritonGPU 变换）→ TritonGPUToLLVM → LLVM IR`。昇腾场景下该链与 BiShengIR 路径交汇：既可直接以昇腾适配版 lowering 收尾，也可由 HIVM 经 SIMD 路径转回 TritonGPU 后复用本链后段（见 hivm_to_backend card）。方言操作语义见 [overview]("
+   },
+   {
+    "heading": "TTIR 阶段变换",
+    "anchor": "ttir",
+    "gist": "| Pass | CLI 参数 | 说明 | | TritonCombineOps | `triton-combine` | 五种合并模式：`dot(a,b,0)+c→dot(a,b,c)`、连续 addptr 合并、条件 load 简化、常量广播简化、`sum(expand*expand)→dot` | | TritonReorderBroadcast | `triton-reorder-broadcast` | broadcast/splat 移到逐元素操作之后：`elementwise(broadcast(a"
+   },
+   {
+    "heading": "ConvertTritonToTritonGPU（`convert-triton-to-tritongpu`，ModuleOp）",
+    "anchor": "converttritontotritongpu-convert-triton",
+    "gist": "| 选项 | 默认 | 说明 | | `target` | `\"\"` | GPU 目标，如 `cuda:80`、`hip:gfx942` | | `num-warps` | 4 | warp 数量 | | `threads-per-warp` | 32 | 每 warp 线程数 | | `num-ctas` | 1 | CGA 中 CTA 数 | | `enable-source-remat` | false | 源重物化 | | `shared-memory-size` | 122880 | SIMT 共享内存大"
+   },
+   {
+    "heading": "布局优化",
+    "anchor": "item",
+    "gist": "- **TritonGPUCoalesce**（`tritongpu-coalesce`）：load/store 替换为合并访问布局（cache friendly）。 - **TritonGPURemoveLayoutConversions**（`tritongpu-remove-layout-conversions`）：移除多余布局转换，偏好 `BlockedEncodingAttr`（合并访问）与 `NvidiaMmaEncodingAttr`（张量操作）。 - **TritonGPUOptimizeDotOp"
+   },
+   {
+    "heading": "矩阵乘优化",
+    "anchor": "item",
+    "gist": "- **TritonGPUAccelerateMatmul**（`tritongpu-accelerate-matmul`）：dot 输入/输出布局适配硬件加速器。 - **TritonGPUF32DotTC**：3xTF32 技巧，FP32 dot 分解为 4 个逐元素操作 + 3 个 FP16 dot。 - **TritonGPUOptimizeAccumulatorInit**：累加器零初始化替换为首次使用标志。"
+   },
+   {
+    "heading": "流水线",
+    "anchor": "item",
+    "gist": "- **TritonGPUPipeline**（`tritongpu-pipeline`）：软件流水线化，load 转异步 + 多缓冲；`num-stages`（默认 3）、`dump-intermediate-steps`。 - **TritonGPUAssignLatencies** / **TritonGPUScheduleLoops**：流水线前延迟分配与循环调度。 - **TritonGPUPrefetch**（`tritongpu-prefetch`）：预取 dot 操作数，循环 prologue 预取"
+   },
+   {
+    "heading": "Warp 特化",
+    "anchor": "warp",
+    "gist": "TritonGPUAutomaticWarpSpecialization（`num-stages`）、TritonGPUPartitionScheduling、TritonGPULoadMMASpecialization（异步 load 与异步 MMA 分区分离）、TritonGPURewritePartitionDependencies（分区间经共享内存传数据 + 多缓冲）、TritonGPUPartitionLoops、TritonGPUOptimizePartitionWarps、TritonGPUHoist"
+   },
+   {
+    "heading": "其他",
+    "anchor": "item",
+    "gist": "TritonGPUOptimizeThreadLocality（归约/gather 布局优化减少线程同步开销）、TritonGPUReorderInstructions（降寄存器压力 + ptxas 友好序；昇腾条件编译选项 `enable-simt-reorder-instruction`）、TritonGPUCombineTensorSelectAndIf。"
+   },
+   {
+    "heading": "TritonGPU → LLVM 转换",
+    "anchor": "tritongpu-llvm",
+    "gist": "- **AllocateSharedMemory**（`allocate-shared-memory`）：ModuleAllocation 分析后为模块标注共享/本地内存总量、为操作标注偏移。 - **TritonGPUGlobalScratchAllocationPass**（`tritongpu-global-scratch-memory-allocation`）：全局 scratch 分配。 - **TritonGPUAllocateWarpGroups**（`tritongpu-allocate-warp-"
+   },
+   {
+    "heading": "典型执行序列",
+    "anchor": "item",
+    "gist": "标准链：`triton-combine` → `triton-reorder-broadcast` → `triton-rewrite-tensor-pointer` → （可选 `triton-loop-unroll`）→ `triton-licm` → `triton-loop-aware-cse` → `convert-triton-to-tritongpu` → coalesce / remove-layout-conversions / accelerate-matmul / optimize-dot-o"
+   },
+   {
+    "heading": "昇腾适配与 IR 提取的关系",
+    "anchor": "ir",
+    "gist": "昇腾适配编译时本链有两种接法： 1. 直接适配：`convert-triton-to-tritongpu`（`shared-memory-size=122880`）→ coalesce → accelerate-matmul（用 `FractalSharedEncodingAttr`）→ reorder-instructions（`enable-simt-reorder-instruction`）→ `ConvertTritonAscendGPUToLLVM`。 2. HIVM 汇入：前端 → HFusion →"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [Passes.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/triton/include/triton/Dialect/Triton/Transforms/Passes.td) - [Passes.td](https://gitcode.com/Ascend/Ascen"
+   }
+  ],
+  "key_facts": [
+   "**TritonGPUCoalesce**（`tritongpu-coalesce`）：load/store 替换为合并访问布局（cache friendly）。",
+   "**TritonGPURemoveLayoutConversions**（`tritongpu-remove-layout-conversions`）：移除多余布局转换，偏好 `BlockedEncodingAttr`（合并访问）与 `NvidiaMmaEncodingAttr`（张量操作）。",
+   "**TritonGPUOptimizeDotOperands**（`tritongpu-optimize-dot-operands`）：重排 dot 操作数布局促进硬件转置；`hoist-layout-conversion`（默认 true）。",
+   "**TritonGPUReduceDataDuplication**：`convert[distributed→dotOperand]` 分解为 `convert[distributed→shared→dotOperand]`。",
+   "**TritonGPUCoalesceAsyncCopy**：异步拷贝合并访问，按共享编码 vec 裁剪 sizePerThread。",
+   "**TritonGPUAccelerateMatmul**（`tritongpu-accelerate-matmul`）：dot 输入/输出布局适配硬件加速器。",
+   "**TritonGPUF32DotTC**：3xTF32 技巧，FP32 dot 分解为 4 个逐元素操作 + 3 个 FP16 dot。",
+   "**TritonGPUOptimizeAccumulatorInit**：累加器零初始化替换为首次使用标志。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/compilation_pipeline/triton_ir_compilation.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

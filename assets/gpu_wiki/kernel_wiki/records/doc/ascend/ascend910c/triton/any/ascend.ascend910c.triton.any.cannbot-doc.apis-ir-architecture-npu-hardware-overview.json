@@ -1,0 +1,144 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-architecture-npu-hardware-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-architecture-npu-hardware-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-architecture-npu-hardware-overview",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): NPU 硬件架构总览（AI Core 组成、型号规格、核心类型枚举、Reg-based/Mem-based）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): NPU 硬件架构总览（AI Core 组成、型号规格、核心类型枚举、Reg-based/Mem-based）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Ascend NPU 的 AI Core 组成（1 Cube + 2 Vector）、全型号规格表（910B/910_93/310B/910_95/950PR/950DT）、TCoreType/VFMode 等核心类型枚举及 Reg-based 与 Mem-based 架构分类，是理解 HIVM IR 硬件映射的入口。"
+  },
+  "title": "NPU 硬件架构总览（AI Core 组成、型号规格、核心类型枚举、Reg-based/Mem-based）",
+  "summary": "Ascend NPU 的 AI Core 组成（1 Cube + 2 Vector）、全型号规格表（910B/910_93/310B/910_95/950PR/950DT）、TCoreType/VFMode 等核心类型枚举及 Reg-based 与 Mem-based 架构分类，是理解 HIVM IR 硬件映射的入口。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "华为昇腾 NPU 面向 AI 计算，通过多级存储层次 + 专用计算单元实现高吞吐矩阵与向量计算。AscendNPU-IR 用 HACC 和 HIVM 两个方言把硬件特征映射进 MLIR IR：型号规格由 `NPUTargetSpec.td` 的 TableGen 定义描述，编译时经 `hacc.DeviceSpec` 属性传入 IR。"
+   },
+   {
+    "heading": "AI Core 组成",
+    "anchor": "ai-core",
+    "gist": "| 组件 | 功能 | 数量关系 | | AIC（AI Cube） | 含 Cube 单元，做矩阵乘法 | 每 AI Core 1 个 | | AIV（AI Vector） | 含 Vector 单元，做向量计算 | 每 AI Core 2 个 | | Scalar | 标量计算单元，带 DCache/ICache | 每 AIC/AIV 各 1 个 | 核心数量恒等式：`VectorCoreCount = 2 × CubeCoreCount = 2 × AiCoreCount`。"
+   },
+   {
+    "heading": "型号规格速查（按系列 BaseSpec）",
+    "anchor": "basespec",
+    "gist": "| 系列 | Arch 代号 | UB | L1 | L0A/L0B | L0C | 特点 | | Ascend910B（B1-B4） | dav-c220 | 192KB | 512KB | 64KB | 128KB | B1/B2 24 核，B3/B4 20 核 | | Ascend910_93（9362-9392） | dav-c220 | 192KB | 512KB | 64KB | 128KB | 9362/9372 20 核，9381+ 24 核 | | Ascend310B（B1-B4） | dav-"
+   },
+   {
+    "heading": "核心类型枚举（HIVM 属性）",
+    "anchor": "hivm",
+    "gist": "| 枚举 | IR 语法 | 取值 | 用途 | | TCoreType | `#hivm.tcore_type<CUBE>` | CUBE(1) / VECTOR(2) / CUBE_OR_VECTOR(3) / CUBE_AND_VECTOR(4) | 标注单个操作的执行核心 | | TFuncCoreType | `#hivm.func_core_type<AIV>` | AIC(1) / AIV(2) / MIX(3) / AIC_OR_AIV(4) | 标注函数运行的核心 | | TModuleCoreT"
+   },
+   {
+    "heading": "Reg-based 与 Mem-based 架构分类",
+    "anchor": "reg-based-mem-based",
+    "gist": "编译器按**是否支持 SIMT VF 模式**把硬件分两类（`isRegBasedArch` / `isMemBasedArch`，IR 未指定设备时默认按 910B 处理）： | 特性 | Mem-based（A2/A3） | Reg-based（A5） | | 对应芯片 | 910B / 910_93（dav-c220） | 310B / 950（dav-m300 / dav-c310） | | SIMT VF | 不支持，跳过 InferVFMode | 支持，SIMT 走寄存器 + Triton GPU 编"
+   },
+   {
+    "heading": "硬件概念 → IR 映射",
+    "anchor": "ir",
+    "gist": "| 硬件概念 | IR 表示 | | NPU 型号规格 | `hacc.DeviceSpec` 属性（`#hacc.target_device_spec<...>`） | | 内存空间 | `#hivm.address_space<gm/cbuf/ca/cb/cc/ub>`，详见 memory_hierarchy card | | 执行流水线 | `#hivm.pipe<PIPE_V/PIPE_M/...>`，详见 [pipeline_execution_model card]"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [NPUTargetSpec.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HACC/Targets/NPUTargetSpec.td) - [NPUTargetSpec.td#L64-L98](ht"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/architecture/npu_hardware_overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

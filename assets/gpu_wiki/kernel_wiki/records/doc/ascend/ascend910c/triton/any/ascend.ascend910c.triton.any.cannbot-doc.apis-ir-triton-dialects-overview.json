@@ -1,0 +1,148 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-triton-dialects-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-triton-dialects-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-triton-dialects-overview",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton 方言体系总览（tt / ttg / gluon 三层与转换链）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Triton 方言体系总览（tt / ttg / gluon 三层与转换链）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton 编译器三层核心方言：Triton（tt，设备无关张量语义，即 TTIR）、TritonGPU（ttg，并行布局编码与共享内存管理）、Gluon（实验性布局推断），以及 tt→ttg→LLVM 的转换 Pass 链、操作/类型/属性/编码分类速查。"
+  },
+  "title": "Triton 方言体系总览（tt / ttg / gluon 三层与转换链）",
+  "summary": "Triton 编译器三层核心方言：Triton（tt，设备无关张量语义，即 TTIR）、TritonGPU（ttg，并行布局编码与共享内存管理）、Gluon（实验性布局推断），以及 tt→ttg→LLVM 的转换 Pass 链、操作/类型/属性/编码分类速查。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "AscendNPU-IR 中的 Triton 编译器定义三层核心方言，对应编译的不同抽象层级；另有实验性的 Gluon 方言承担布局推断。提取到的 `<kernel>_ttir.mlir` 即 Triton（tt）层 IR，`<kernel>_ttadapter.mlir` 是其向 BiShengIR 适配的 IR，提取流程与文件含义见 ../ir_extraction card。 | 方言 | 命名空间 | 操作前缀 | 类型前缀 | 属性"
+   },
+   {
+    "heading": "tt → ttg 转换（ConvertTritonToTritonGPU）",
+    "anchor": "tt-ttg-converttritontotritongpu",
+    "gist": "核心语义： - **类型增强**：`tensor<...>` → `tensor<..., #encoding>`，为每个张量附加分布式布局编码。 - **指针类型转换**：`tt.ptr<tensor<...>>` → `tt.ptr<tensor<..., #encoding>>`。 - **操作映射**：大部分 `tt.*` 操作映射到带布局约束的 TritonGPU 版本。 - **新增操作**：`ttg.convert_layout`（布局转换）、`ttg.local_alloc/dealloc/load"
+   },
+   {
+    "heading": "ttg → LLVM 转换",
+    "anchor": "ttg-llvm",
+    "gist": "子 Pass：`allocate-shared-memory`（共享内存分配与偏移标注）、`tritongpu-global-scratch-memory-allocation`、`tritongpu-allocate-warp-groups`。昇腾适配额外引入 `ConvertTritonAscendGPUToLLVM`，经 AscendDPX 方言（ascend_dpx_dialect）把 TritonGPU 操作降到 LLV"
+   },
+   {
+    "heading": "Gluon 的角色",
+    "anchor": "gluon",
+    "gist": "`gluon.set_auto_layout` 把张量的 `auto` 布局编码替换为具体编码，是布局推断的基础设施（详见 gluon_dialect card）。"
+   },
+   {
+    "heading": "Triton（tt）操作分类速查",
+    "anchor": "triton-tt",
+    "gist": "| 类别 | 代表操作 | | 类型转换 | `tt.int_to_ptr` / `tt.ptr_to_int` / `tt.bitcast` / `tt.fp_to_fp` | | 特殊算术 | `tt.clampf` / `tt.precise_sqrt` / `tt.precise_divf` / `tt.mulhiui` | | 指针算术 | `tt.addptr` / `tt.advance` | | 内存访问 | `tt.load` / `tt.store` | | 原子 | `tt.atomic_rm"
+   },
+   {
+    "heading": "TritonGPU（ttg）操作分类速查",
+    "anchor": "tritongpu-ttg",
+    "gist": "| 类别 | 代表操作 | | 布局转换 | `ttg.convert_layout` | | 异步拷贝 | `ttg.async_copy_global_to_local` / `ttg.async_wait` / `ttg.async_commit_group` | | 共享内存 | `ttg.local_alloc/dealloc/load/store` | | 内存描述符视图 | `ttg.memdesc_index/subslice/trans/reshape/reinterpret` | | 流水线 |"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [TritonOps.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/triton/include/triton/Dialect/Triton/IR/TritonOps.td) - [TritonGPUOps.td](https://gitcode.com/Ascend/A"
+   }
+  ],
+  "key_facts": [
+   "**类型增强**：`tensor<...>` → `tensor<..., #encoding>`，为每个张量附加分布式布局编码。",
+   "**指针类型转换**：`tt.ptr<tensor<...>>` → `tt.ptr<tensor<..., #encoding>>`。",
+   "**操作映射**：大部分 `tt.*` 操作映射到带布局约束的 TritonGPU 版本。",
+   "**新增操作**：`ttg.convert_layout`（布局转换）、`ttg.local_alloc/dealloc/load/store`（共享内存管理）。"
+  ],
+  "implementation": {
+   "snippet": "```python\nFrontend (Python)\n    → Triton Dialect (tt)      设备无关 IR，表达张量计算语义\n    → TritonGPU Dialect (ttg)  并行布局编码、数据分布与共享内存管理   [ConvertTritonToTritonGPU]\n    → LLVM Dialect             底层代码生成                          [TritonGPUToLLVM]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/triton_dialects/overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

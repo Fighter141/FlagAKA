@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.matmul.cannbot-opt.optimizations-operator-optimization-cv-fusion-pingpong",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|matmul|optimizations-operator-optimization-cv-fusion-pingpong|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-cv-fusion-pingpong",
+   "precision",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Ascend CV 融合算子生成方法论 — Batch 流水线篇",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "CV 融合算子的本质是把计算拆成交替执行的 Vector 阶段 和 Cube 阶段，阶段之间通过 On-Chip buffer 握手。"
+  },
+  "technique": "Ascend CV 融合算子生成方法论 — Batch 流水线篇",
+  "what": "CV 融合算子的本质是把计算拆成交替执行的 Vector 阶段 和 Cube 阶段，阶段之间通过 On-Chip buffer 握手。 — ⛔ **平台适用性警示（实测，2026-08）**：910B2 + CANN 8.5.1 上本文所述的 `al.scope(core_mode=\"cube\"/\"vector\")` **双 scope 写法会崩编译器**——最简两段式 kernel（cube scope 一次 `tl.dot` + vector scope 一次乘法与 store） 即触发 `bishengir-compile` LLVM stack dump；单 scope 对照组正常（maxdiff 7.6e-06）。 API 符号齐备（`sco",
+  "when": "Batch 流水线并非万能。当算子的 phase 链是 **V-headed 5-phase**（首尾都是 Vector phase）时，Batch 流水线会在 batch 边界形成硬同步，反而回退。",
+  "caveats": [
+   "**V_i**：Vector 侧阶段，负责 Load、格式转换、后处理、累加、写回 GM 等",
+   "**C_i**：Cube 侧阶段，负责矩阵/向量密集计算",
+   "**箭头**：阶段间握手 buffer",
+   "`V_i -> C_i`：数据由 Vector 产生、Cube 消费，通常放在 Cube 侧内存（如 L1）"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nPIPE_STAGES: tl.constexpr = 2\n\nwith al.scope(core_mode=\"cube\"):\n# 预释放 p_l1，让 vector 可以先写（次数 = PIPE_STAGES）\n    prefree_p_l1()\n\n    for batch_start in range(0, num_steps, PIPE_STAGES):\n        batch_size = min(PIPE_STAGES, num_steps - batch_start)\n\n# Phase 1：把本 batch 的 QK 全部算完\n        for i0 in range(batch_size):\n            wait kv ready + qk free\n            qk = tl.dot(q, trans(kv))\n            fixpipe -> qk_ub_ping/pong\n            set qk ready\n\n# Phase 2：把本 batch 的 PV 全部算完\n        for i0 in range(batch_size):\n            wait p_l1 ready + pv free\n            pv = tl.dot(p, v)\n            set p_l1 free\n            fixpipe -> pv_ub_ping/pong\n            set pv ready\n\n    postwait qk free / pv free（各 PIPE_STAGES 次）\n\nwith al.scope(core_mode=\"vector\"):\n# 预释放 qk_ub / pv_ub，让 cube 可以先写（次数 = PIPE_STAGES）\n    prefree_qk_pv_ub()\n\n    for batch_start in range(0, num_steps, PIPE_STAGES):\n        batch_size = min(PIPE_STAGES, num_steps - batch_start)\n\n# Phase 1：批量 Load KV\n        for i0 in range(batch_size):\n            load KV_i -> kv_l1_ping/pong\n            set kv ready\n\n# Phase 2：批量 Softmax + 写 P_l1\n        for i0 in range(batch_size):\n            wait qk ready\n            softmax -> p_sub\n            set qk free\n            wait p_l1 free\n            copy p -> p_l1_ping/pong\n            set p_l1 ready\n# alpha 按 parity 落盘，供 Accum batch 取回（loop-carried，最易写错）\n            if i0 % 2 == 0: alpha_ping = alpha\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/cv_fusion_pingpong.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

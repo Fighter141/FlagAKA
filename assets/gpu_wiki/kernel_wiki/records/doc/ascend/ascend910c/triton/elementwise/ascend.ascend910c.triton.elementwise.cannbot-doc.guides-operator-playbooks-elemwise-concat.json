@@ -1,0 +1,140 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.guides-operator-playbooks-elemwise-concat",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-operator-playbooks-elemwise-concat|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-elementwise-arithmetic",
+   "guides-operator-playbooks-elemwise-concat",
+   "implementation",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Elemwise Concat 设计走查"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Elemwise Concat 设计走查",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Slice+Concat融合算子优化：通过精确切片加载（只load需要部分）和索引计算拼接（避免cat指令）避免中间结果存储和多次内存访问，适用于多输入需要切片后拼接的融合算子场景"
+  },
+  "title": "Elemwise Concat 设计走查",
+  "summary": "Slice+Concat融合算子优化：通过精确切片加载（只load需要部分）和索引计算拼接（避免cat指令）避免中间结果存储和多次内存访问，适用于多输入需要切片后拼接的融合算子场景",
+  "sections": [
+   {
+    "heading": "任务特征",
+    "anchor": "item",
+    "gist": "- **操作类型**：融合算子，6个slice + 1个concat融合在一个kernel中 - **数据尺寸**：7个大小为(128, 50, 128)的输入，切片[128, 32, 48, 48, 48, 48, 48]后在W维度拼接，输出(128, 50, 400) - **任务特点**：算子融合，避免中间结果的存储和多次内存访问"
+   },
+   {
+    "heading": "优化内容",
+    "anchor": "item",
+    "gist": "- 在kernel内部只load每个输入需要的切片部分（如128、32、48） - 通过 `w_offs = tl.arange(0, SLICE_SIZE)` 精确控制load的元素数量 - 减少不必要的内存访问，提高内存带宽利用率"
+   },
+   {
+    "heading": "优化内容",
+    "anchor": "item",
+    "gist": "- 通过维护输出偏移量（w_out_offset）并动态调整输出地址索引，将不同输入的数据写入到输出的不同位置 - 避免使用triton的cat指令，直接通过地址计算完成拼接 - 减少中间步骤和额外的数据搬运开销"
+   },
+   {
+    "heading": "总结",
+    "anchor": "item",
+    "gist": "1. 对于concat操作，应在kernel内精确load需要的切片部分，避免load完整数据后再切片 2. 可通过索引计算直接将数据store到目标位置实现拼接，无需使用额外的cat指令 3. 算子融合可以避免中间结果的存储和多次内存访问，提升整体性能"
+   }
+  ],
+  "key_facts": [
+   "**操作类型**：融合算子，6个slice + 1个concat融合在一个kernel中",
+   "**数据尺寸**：7个大小为(128, 50, 128)的输入，切片[128, 32, 48, 48, 48, 48, 48]后在W维度拼接，输出(128, 50, 400)",
+   "**任务特点**：算子融合，避免中间结果的存储和多次内存访问",
+   "在kernel内部只load每个输入需要的切片部分（如128、32、48）",
+   "通过 `w_offs = tl.arange(0, SLICE_SIZE)` 精确控制load的元素数量",
+   "减少不必要的内存访问，提高内存带宽利用率",
+   "通过维护输出偏移量（w_out_offset）并动态调整输出地址索引，将不同输入的数据写入到输出的不同位置",
+   "避免使用triton的cat指令，直接通过地址计算完成拼接"
+  ],
+  "implementation": {
+   "snippet": "```python\n## 只load需要的切片部分，而不是整个输入\n## Input 1: 只load前128个元素\nw_offs_1 = tl.arange(0, SLICE_1)  # SLICE_1=128\ninput_offs = base_in_offs + w_offs_1[None, None, :] * stride_in_w\ndata = tl.load(x1_ptr + input_offs, mask=mask_1, other=0.0)\n\n## Input 2: 只load前32个元素\nw_offs_2 = tl.arange(0, SLICE_2)  # SLICE_2=32\ninput_offs = base_in_offs + w_offs_2[None, None, :] * stride_in_w\ndata = tl.load(x2_ptr + input_offs, mask=mask_2, other=0.0)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/elemwise_concat.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

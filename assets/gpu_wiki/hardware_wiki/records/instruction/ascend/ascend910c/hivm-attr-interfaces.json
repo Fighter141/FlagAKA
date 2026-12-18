@@ -1,0 +1,40 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-attr-interfaces",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.attr-interfaces",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.attr-interfaces"
+  ],
+  "semantics": "HIVM OpInterface 清单：HIVMStructuredOpInterface（迭代器/广播/转置/indexing maps/形状查询方法族）、HIVMCoreTypeInterface、HIVMInferCoreTypeInterface、HIVMUnitFlagEnabledInterface、OpLayoutInterface 的方法与用途。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 接口清单（HIVMStructuredOpInterface 等五大接口）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_interfaces"
+   }
+  ]
+ }
+}

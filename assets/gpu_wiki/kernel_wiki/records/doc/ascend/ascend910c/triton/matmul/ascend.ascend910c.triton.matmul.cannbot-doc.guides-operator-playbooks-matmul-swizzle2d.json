@@ -1,0 +1,144 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.guides-operator-playbooks-matmul-swizzle2d",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|guides-operator-playbooks-matmul-swizzle2d|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "guides-operator-playbooks-matmul-swizzle2d",
+   "implementation",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Matmul Swizzle2D 设计走查"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Matmul Swizzle2D 设计走查",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "大矩阵乘法Swizzle2D优化：固定核心数启动（grid=20而非所有块）+Swizzle2D块重排（GROUP_SIZE=4）提升缓存局部性，根据M/N比例自适应选择分组方向，适用于大规模矩阵乘法（千万级元素）的Ascend NPU场景"
+  },
+  "title": "Matmul Swizzle2D 设计走查",
+  "summary": "大矩阵乘法Swizzle2D优化：固定核心数启动（grid=20而非所有块）+Swizzle2D块重排（GROUP_SIZE=4）提升缓存局部性，根据M/N比例自适应选择分组方向，适用于大规模矩阵乘法（千万级元素）的Ascend NPU场景",
+  "sections": [
+   {
+    "heading": "任务特征",
+    "anchor": "item",
+    "gist": "- **操作类型**：矩阵乘法 A[M, K] @ B[K, N] = C[M, N] - **数据尺寸**：A[2048, 7168] @ B[7168, 16384] = C[2048, 16384] - **特点**：计算密集型，核心分配策略对缓存命中率和负载均衡影响显著"
+   },
+   {
+    "heading": "正确：正确：固定核心数启动",
+    "anchor": "item",
+    "gist": "**核心要点**：Ascend NPU必须使用固定核心数启动，每个核心循环处理多个块。"
+   },
+   {
+    "heading": "优化内容",
+    "anchor": "item",
+    "gist": "- Swizzle2D通过GROUP_SIZE将块按组重排，组内块共享数据 - GROUP_SIZE推荐值为4，可通过autotune搜索[1,2,3,4,5,8]"
+   },
+   {
+    "heading": "优化 3：矩阵形状自适应",
+    "anchor": "3",
+    "gist": "- **M≥N时**：行优先分组，减少mat_a重复加载 - **M<N时**：列优先分组，减少mat_b重复加载"
+   },
+   {
+    "heading": "总结",
+    "anchor": "item",
+    "gist": "1. **固定核心数启动**：`grid=(20,)`，每个核心循环处理多个块 2. **Swizzle2D 重排**：通过块分组提升缓存局部性 3. **自适应分组方向**：根据M/N比例选择行优先或列优先 4. **合适的分块大小**：根据数据类型和缓存容量选择"
+   }
+  ],
+  "key_facts": [
+   "**操作类型**：矩阵乘法 A[M, K] @ B[K, N] = C[M, N]",
+   "**数据尺寸**：A[2048, 7168] @ B[7168, 16384] = C[2048, 16384]",
+   "**特点**：计算密集型，核心分配策略对缓存命中率和负载均衡影响显著",
+   "Swizzle2D通过GROUP_SIZE将块按组重排，组内块共享数据",
+   "GROUP_SIZE推荐值为4，可通过autotune搜索[1,2,3,4,5,8]",
+   "**M≥N时**：行优先分组，减少mat_a重复加载",
+   "**M<N时**：列优先分组，减少mat_b重复加载"
+  ],
+  "implementation": {
+   "snippet": "```python\ngrid = (NUM_BLOCKS_M * NUM_BLOCKS_N,)  # 启动1024个程序\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/matmul_swizzle2d.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.indexing.cannbot-constraint.guides-constraints-paged-memory-copy-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|indexing|guides-constraints-paged-memory-copy-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compute-indexing",
+   "data_movement-data_copy",
+   "data_movement-memory_access",
+   "design",
+   "guides-constraints-paged-memory-copy-constraints"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 950 (Atlas A5) (triton-ascend) risks the 'paged_memory_copy 类算子设计约束（Paged Memory Copy）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 950 (Atlas A5) (triton-ascend): paged_memory_copy 类算子设计约束（Paged Memory Copy）",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "按预计算元数据 scatter-copy K/V token 到 paged cache 的 memory-bound 算子：禁止 constexpr-unrolling 标量 scatter 循环、禁止 compiler hints、2D tile [CHUNK_SIZE, head_dim] CS32 向量化。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (paged_memory_copy 类算子设计约束（Paged Memory Copy）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "按预计算元数据 scatter-copy K/V token 到 paged cache 的 memory-bound 算子：禁止 constexpr-unrolling 标量 scatter 循环、禁止 compiler hints、2D tile [CHUNK_SIZE, head_dim] CS32 向量化。 memory-bound scatter 类算子，与连续搬运（Pad/Split）不同：使用**预计算索引**做离散写入。 优化方向：减少 launch 开销 + 改善访存模式，**不是**简单循环展开。 **scatter 循环永不 unroll**：带 per-token 地址计算的 scatter-copy 循环保持标量循环，禁止 `tl.static_range` 展开（L1.1）。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 按预计算元数据 scatter-copy K/V token 到 paged cache 的 memory-bound 算子：禁止 constexpr-unrolling 标量 scatter 循环、禁止 compiler hints、2D tile [CHUNK_SIZE, head_dim] CS32 向量化。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（`GC-1`~`GC-15`）。 适用范围：**按预计算元数据 scatter-copy K/V token 到 paged cache** 的 memory-bound 算子（锚定 `_store_paged_kv_cache_chunk_kernel`，op19）。 核心优化哲学：与连续搬运（Pad/Split）不同，scatter 使用**预计算索引做离散写入**——优化方向是**减少 launch",
+  "root_cause": "On Huawei Ascend 950 (Atlas A5) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 按预计算元数据 scatter-copy K/V token 到 paged cache 的 memory-bound 算子：禁止 constexpr-unrolling 标量 scatter 循环、禁止 compiler hints、2D tile [CHUNK_SIZE, head_dim] CS32 向量化。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/paged_memory_copy_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

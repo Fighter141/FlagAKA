@@ -1,0 +1,140 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.guides-operator-design-gather-scatter",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-operator-design-gather-scatter|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-indexing",
+   "design",
+   "guides-operator-design-gather-scatter",
+   "implementation-atomic",
+   "parallelism"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Gather/Scatter 算子"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Gather/Scatter 算子",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend Gather/Scatter 与 MoE 路由的不规则内存访问优化：Binned Dispatch、原子冲突规避与负载均衡。"
+  },
+  "title": "Gather/Scatter 算子",
+  "summary": "Triton Ascend Gather/Scatter 与 MoE 路由的不规则内存访问优化：Binned Dispatch、原子冲突规避与负载均衡。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Gather（`output[i] = input[index[i]]`）和 Scatter（`output[index[i]] = input[i]`）通过索引进行不规则内存访问，是 MoE 路由、Token 排列、嵌入查找的核心原语。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- Triton: `tl.gather`/`tl.scatter`/手动 `ptr + index[i]` - PyTorch: `torch.gather`/`torch.scatter`/`torch.index_select`/`Tensor[index]` - MoE top-k 专家选择+token 分发/收集 - Token 排列/反排列 - 嵌入表查找 `nn.Embedding`"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 提升 | 核心技术 | | 分散 scatter 原子冲突 | exp_gs_mem_001 | 25% | 寄存器局部聚合，单次 atomic write | | 小粒度 scatter | [exp_gs_mem_002](../../optimizations/experiences/gather_scatter_expe"
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **Binned Dispatch**：按 expert ID 排序后连续写入，减少随机 scatter - **原子冲突规避**：寄存器局部聚合后单次 atomic write - **预计算偏移**：host 侧预计算 slot，kernel 只做写入 - **负载均衡**：MoE 中不同 expert 的 token 数量不均时用 work-stealing"
+   }
+  ],
+  "key_facts": [
+   "Triton: `tl.gather`/`tl.scatter`/手动 `ptr + index[i]`",
+   "PyTorch: `torch.gather`/`torch.scatter`/`torch.index_select`/`Tensor[index]`",
+   "MoE top-k 专家选择+token 分发/收集",
+   "Token 排列/反排列",
+   "嵌入表查找 `nn.Embedding`",
+   "**Binned Dispatch**：按 expert ID 排序后连续写入，减少随机 scatter",
+   "**原子冲突规避**：寄存器局部聚合后单次 atomic write",
+   "**预计算偏移**：host 侧预计算 slot，kernel 只做写入"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/gather_scatter.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

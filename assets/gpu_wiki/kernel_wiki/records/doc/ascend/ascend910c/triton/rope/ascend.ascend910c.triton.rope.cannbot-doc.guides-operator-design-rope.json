@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.rope.cannbot-doc.guides-operator-design-rope",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|rope|guides-operator-design-rope|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "rope",
+   "operators": [
+    "rotary_embedding"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "rope"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-elementwise-arithmetic",
+   "design",
+   "guides-operator-design-rope",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton rope reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): RoPE 位置编码"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): RoPE 位置编码",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend RoPE 位置编码的多模态变体（标准/Partial/Multi-RoPE）、向量化旋转与融合策略。"
+  },
+  "title": "RoPE 位置编码",
+  "summary": "Triton Ascend RoPE 位置编码的多模态变体（标准/Partial/Multi-RoPE）、向量化旋转与融合策略。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "RoPE 通过复数旋转实现位置编码，将 query/key 的每对相邻维度进行 `cos`/`sin` 旋转变换。包含多种变体：标准 RoPE、Partial RoPE（Llama-3）、Multi-RoPE（Qwen2-VL）、Neox 风格、SISO 布局等。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- 含 cos/sin 旋转位置编码计算 - 算子描述含 \"rotary\" / \"RoPE\" / \"position encoding\" - 特征：将输入切分为 pairs，应用 2D 旋转矩阵"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 提升 | 核心技术 | | 标准 RoPE (hd≥64) | exp_rope_001 | 15% | cos/sin 复用+persistent grid-stride | | NPU 优化 (hd≥64) | [exp_rope_npu_001](../../optimizations/experiences/rope_experiences.m"
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **cos/sin 复用**：预计算频率表，循环内复用 - **constexpr 特化**：`IS_NEOX_STYLE`/`IS_VARLEN`/`HAS_KV_LENS` 编译期分支消除 - **Partial RoPE**：ROPE_DIM < head_dim 时只旋转前半部分，跳过 NOPE_DIM - **Multi-RoPE**：t/h/w 三维独立频率，head blocking 分组复用"
+   }
+  ],
+  "key_facts": [
+   "含 cos/sin 旋转位置编码计算",
+   "算子描述含 \"rotary\" / \"RoPE\" / \"position encoding\"",
+   "特征：将输入切分为 pairs，应用 2D 旋转矩阵",
+   "**cos/sin 复用**：预计算频率表，循环内复用",
+   "**constexpr 特化**：`IS_NEOX_STYLE`/`IS_VARLEN`/`HAS_KV_LENS` 编译期分支消除",
+   "**Partial RoPE**：ROPE_DIM < head_dim 时只旋转前半部分，跳过 NOPE_DIM",
+   "**Multi-RoPE**：t/h/w 三维独立频率，head blocking 分组复用"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/rope.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

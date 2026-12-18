@@ -1,0 +1,172 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.attention.cannbot-doc.guides-operator-playbooks-paged-attention-paged-kv-cac",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|attention|guides-operator-playbooks-paged-attention-paged-kv-cac|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "paged_kv_cache_attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-normalization",
+   "guides-operator-playbooks-paged-attention-paged-kv-cac",
+   "implementation",
+   "implementation-masking",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Paged KV Cache Attention 算子（decode / prefill） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Paged KV Cache Attention 算子（decode / prefill） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "典型特征: KV 经 block_table 间接寻址的分页注意力，批量小页 decode / 大页 decode / split-q prefill 三子形态，跨页不跳块（整段 KV 都参与 softmax）。"
+  },
+  "title": "Paged KV Cache Attention 算子（decode / prefill） 实现手册",
+  "summary": "典型特征: KV 经 block_table 间接寻址的分页注意力，批量小页 decode / 大页 decode / split-q prefill 三子形态，跨页不跳块（整段 KV 都参与 softmax）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 paged_attention_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§3 Paged KV Cache Attention 算子（decode / prefill）",
+    "anchor": "3-paged-kv-cache-attention-decode-prefil",
+    "gist": "**算子类别**: `paged_attention` **典型特征**: KV 经 `block_table` 间接寻址、页与页显存不连续但**跨页不跳块**——整段 KV 都参与 softmax；三子形态：批量小页 decode（M=G≤8，每页固定开销受限）、大页 decode（SWA/GQA 单序列， 内存受限）、split-q prefill（计算受限）。 **性能基准**: decode 去 offset-load 向量 gather 后 geomean **251.8→17.6µs**、prefill"
+   },
+   {
+    "heading": "Layer 1 设计约束（算子专属）",
+    "anchor": "layer-1",
+    "gist": "L1.1-L1.12 全部硬约束及 Why/How 见 paged_attention_constraints card， 与类别卡同等生效。本手册按子形态给落地要点： - **L1.1 加载红线**: 批量小页 decode 页基址是标量（BLOCK_BS ≤ BS 不跨页），affine 2D offset load 与 block_ptr 均合规；大页 decode / prefill 必须 block_ptr +"
+   },
+   {
+    "heading": "子形态 A：批量小页 decode（两轮 KV 循环 + 双通路分派，golden 含 cast 链时）",
+    "anchor": "a-decode-kv-golden-cast",
+    "gist": "**UB 预算（192KB；原生 PV 无 v.to(f32) 大缓冲）**: 最坏 D=256, BS=64 时 k 32KB + trans(k) 32KB + v 32KB + q 8KB + scores/p 8KB + acc 16KB ≈ **130KB** ✓； D=128,BS=64 ≈ 70KB。`tl.trans(k)` 按一份等大空间记账（`gqa card` G3）。"
+   },
+   {
+    "heading": "子形态 B：大页 decode（单轮 online GQA-grouped FlashDecoding，golden 无 cast 链时）",
+    "anchor": "b-decode-online-gqa-grouped-flashdecodin",
+    "gist": "1. `grid=(num_kv_heads, batch)`；`pid_kv=program_id(0)`, `pid_b=program_id(1)` 2. `kv_seq_len = load(seqlens[pid_b])`；按 L1.3 算 `head_idx[r]`；`qg = load(Q[b, head_idx, :BLOCK_D])`（pad BLOCK_M≥16） 3. `m=-inf, l=0, acc[BLOCK_M,BLOCK_D]=0` 4. **页循环** `for nb in ran"
+   },
+   {
+    "heading": "子形态 C：prefill（split-q persistent FlashPrefill）",
+    "anchor": "c-prefill-split-q-persistent-flashprefil",
+    "gist": "1. `grid=(cube_num,)`；`pid=program_id(0)`, `n_progs=num_programs(0)` 2. 遍历 batch：`q_start/end = load(cu_q_lens[b]/[b+1])`；`kv_seq_len = load(seqlens_kv[b])`；`cur_q_tasks = cdiv(q_seq_len,BLOCK_M)*NUM_Q_HEADS` 3. **轮询领取任务** `for q_task_id in range((prev_q_tasks"
+   },
+   {
+    "heading": "骨架选择判据",
+    "anchor": "item",
+    "gist": "| 判据 | 选择 | | query_len==1 且 NS 大、页小（BS≤64）、golden 带 cast 链 | 子形态 A（两轮 + persistent 任务循环） | | 序列少、页大、golden 无 cast 链 | 子形态 B（单轮 online + 2D grid） | | query_len>1（prefill） | 子形态 C（split-q persistent） | | G==1（任意 decode） | 向量通路 kernel 替换 dot 通路 | | 任务数 < 核数（如 NS"
+   },
+   {
+    "heading": "Layer 3 关键技巧（可参考不可照抄）",
+    "anchor": "layer-3",
+    "gist": "- **block_ptr 加载 + dot（L1.1 杠杆）**: - **SWA keep mask（大页 decode；批量小页用 L1.6 区间收缩替代）**: `keep = (j < kv_seq_len) & ((j >= local_thr) | (j < global_window))`；`qk = tl.where(keep[None,:], qk, -float(\"inf\"))`。 - **helper 早 V-load + 分离 scale/sub 触发 auto-multi-buffer（"
+   },
+   {
+    "heading": "性能基准 / 优化记录表",
+    "anchor": "item",
+    "gist": "| # | 方向 | 收益 | 适用 | | 1 | ★★★ K/V 加载改 block_ptr（去 offset-load 向量 gather） | decode：mac 1.7%→17-27%，geomean **251.8µs→17.6µs**；prefill：重叠 1.12×→**1.72×**（90.7→54.5µs） | 所有形态（L1.1） | | 2 | ★★★ G==1 向量通路分派 | **+24.3%**（geomean，批量 decode） | G==1 的 decode | | 3 | ★"
+   },
+   {
+    "heading": "陷阱 / 证伪方向",
+    "anchor": "item",
+    "gist": "**证伪方向全表要点**（§5.2，不要重跑）：prefill GQA KV 复用不可行；kernel 内多页合并 / 行基址向量拼页 / in-kernel split-KV → MLIR `PlanMemory Failed`；两阶段 skip-mask 实测 62.2µs > 单循环 always-load 54.5µs； 单循环内运行时 `if` → BLOCK_N=128 编译失败；num_stages 被忽略；grid≥8 的 grid-split 有害； p hi+lo 二段拆分（golden 带 c"
+   }
+  ],
+  "key_facts": [
+   "**L1.1 加载红线**: 批量小页 decode 页基址是标量（BLOCK_BS ≤ BS 不跨页），affine 2D offset load 与",
+   "**L1.2 页界（精度红线）**: 批量小页直接取 `BLOCK_BS = BS`（BS 全 2 幂恒整除）；大页/prefill 取",
+   "**L1.3 GQA 映射**: decode 按 kv_head **反推**（ABAB `kv + r*nkv` / AABB `kv*ratio + r`）；prefill 按",
+   "**L1.4 任务划分**: decode `grid=(kv_heads, batch)` 或 persistent（min(核数, tasks) + 核内步长）；",
+   "**L1.9 舍入链**: golden 带 cast 链（`softmax(...).to(v.dtype)` / `einsum(...).float()`）时**必须两轮",
+   "**L1.11 标量舍入**: host 侧 `_scale_for_dtype(scale, Q.dtype)`（fp16 RNE 预舍入，bf16/fp32 直传）。",
+   "**页内 tile 循环** `for tn in range(0,PAGE_SIZE,BLOCK_N)`:",
+   "`k = load_block_ptr(K[phys, kv, tn:tn+BN, :BD])`（L1.1）"
+  ],
+  "implementation": {
+   "snippet": "```python\n# host（forward，AST 白名单内）:\n#   G = H // KH；sc = _scale_for_dtype(scale, Q.dtype)            # L1.11\n#   out = torch.empty((NS, H, D), dtype=Q.dtype)                  # 唯一 host 分配\n#   if G == 1:    # MHA 向量通路（无 tl.dot，调度全部 vector 核）\n#       task = (seq, q_head)；grid = min(num_vec_cores, NS*H)\n#   else:         # GQA Cube dot 通路\n#       BLOCK_G = 16（tl.dot M 下界；G 个 q head 并成 q tile，行掩码 g<G）\n#       task = (seq, kh, gb)；grid = min(num_cube_cores, NS*KH*GB)\n#   NUM_CORES = grid[0]（核内步长循环 for task in range(pid, total, NUM_CORES)）\n\n# kernel（每 task，两轮 KV 循环）:\n#   kv_len   = min(load(SL + seq), MB*BS)                         # 标量 load + cap\n#   kv_start = max(kv_len - sw, 0) if HAS_SW else 0               # L1.6 区间收缩\n#   q_tile   = load Q[seq, kh*G + g, :]（行掩码 g<G）\n#   q_tile   = (q_tile * sc).to(native)                           # L1.10 同序舍入\n#   m = -1.0e30（有限极小值）; l = 0\n#   轮 1 for kb in [kv_start//BS, cdiv(kv_len,BS)):\n#       phys = load(BT + seq*MB + kb)                             # 标量（L1.1/L1.2）\n#       k = load [BS, D]（标量页基址 affine / block_ptr）\n#       s = dot(q, kᵀ).to(native).to(f32)                         # L1.10 round-trip\n#       s = where(valid[None,:], s, -3.0e38)                      # L1.12 掩在 scores 上\n#       m_new = max(m, rowmax(s)); l = l*exp(m-m_new) + rowsum(exp(s-m_new)); m = m_new\n#   inv_l = 1.0 / where(l>0, l, 1.0)                              # 倒数预计算（外提）\n#   轮 2 for kb in [kb0, kb1):\n#       k = load; v = load（v 提前到 dot 前）                      # 早 V-load\n#       s = dot(q, kᵀ).to(native).to(f32)                         # 与轮 1 逐位一致\n#       p = exp(s - m) * inv_l                                    # ★ 先归一化再舍入\n#       acc += dot(p.to(native), v)                               # m 固定 ⇒ 无 rescale\n#   store out[seq, head, :] = acc.to(native)，行掩码 g<G          # 出口不除 l\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/paged_attention__paged_kv_cache_attention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

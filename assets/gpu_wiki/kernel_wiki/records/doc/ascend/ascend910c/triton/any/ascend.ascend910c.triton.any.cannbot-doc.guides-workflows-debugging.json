@@ -1,0 +1,140 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-workflows-debugging",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-workflows-debugging|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "debugging",
+   "guides-workflows-debugging",
+   "implementation-debugging",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 调试、稳定性与 API 规范"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 调试、稳定性与 API 规范",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend kernel 调试排查、数值稳定性与 API 语法规范总览。涵盖内存访问检查、精度对比、编译错误定位、exp 溢出防护与禁用语法表。"
+  },
+  "title": "调试、稳定性与 API 规范",
+  "summary": "Triton Ascend kernel 调试排查、数值稳定性与 API 语法规范总览。涵盖内存访问检查、精度对比、编译错误定位、exp 溢出防护与禁用语法表。",
+  "sections": [
+   {
+    "heading": "1. 内存访问三项检查",
+    "anchor": "1",
+    "gist": "每次 `tl.load`/`tl.store` 必须检查： | 检查项 | 说明 | 修复 | | **mask** | 所有 load/store 必须带 mask 或 boundary_check | `mask = offsets < n` | | **stride** | stride 参数必须与内存布局匹配 | 使用 `tensor.stride(dim)` | | **索引越界** | 数组索引需条件判断 | 加 mask 后再 load |"
+   },
+   {
+    "heading": "3. 编译错误快速定位",
+    "anchor": "3",
+    "gist": "| 错误类型 | 常见原因 | 方案 | | `tl.constexpr` 错误 | host 侧使用 tl.constexpr | 改普通 Python 变量 | | Grid 乘积超限 | x*y*z > 65535 | 减小 grid，用 grid-stride loop | | UB 超限 | tile × dtype_size > 192KB | 减小 BLOCK_M/N/K | | NaN/Inf 输出 | 数值溢出或 mask 错误 | 见下方数值稳定性 |"
+   },
+   {
+    "heading": "exp 溢出防护（最重要）",
+    "anchor": "exp",
+    "gist": "fp16 下 `exp(x)` 在 `x > 11` 时溢出。必须做稳定化：升 fp32 → 减最大值 → exp。"
+   },
+   {
+    "heading": "fp16/bf16 累加器",
+    "anchor": "fp16-bf16",
+    "gist": "归约（sum/mean/var）必须用 fp32 累加器，最终转回目标 dtype。"
+   },
+   {
+    "heading": "rsqrt 优先",
+    "anchor": "rsqrt",
+    "gist": "RMSNorm 中 `1/sqrt(x)` 优先用 `tl.rsqrt`，比 `1/tl.sqrt(x)` 精度更好且更快。"
+   },
+   {
+    "heading": "5. 禁用语法速查",
+    "anchor": "5",
+    "gist": "| 禁止 | 替代 | | `return`/`break`/`continue` | mask 控制执行区域 | | `lambda` 表达式 | `tl.where` / 普通函数 | | `a and b and c` | `mask1 & mask2 & mask3` | | `tensor[i]` | `tl.load(ptr + i)` | | `tl.swizzle2d` | `grouped_launch_diagonal` | | int64 CMP/ADD | 转 fp32 或 int32 |"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n# 1. fp32 参考实现验证数学正确性\nref = reference_impl(x.float())\n# 2. 运行 Triton kernel\nout = triton_kernel(x)\n# 3. 检查相对误差（fp16 < 1e-3，fp32 < 1e-5）\nmax_err = (out - ref).abs().max() / ref.abs().max()\n# 4. 误差大时升精度：kernel 内关键计算升 fp32\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/workflows/debugging.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

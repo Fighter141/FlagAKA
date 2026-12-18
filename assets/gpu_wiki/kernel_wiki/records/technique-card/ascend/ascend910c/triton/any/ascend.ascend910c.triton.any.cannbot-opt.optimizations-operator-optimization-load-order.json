@@ -1,0 +1,115 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-operator-optimization-load-order",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-operator-optimization-load-order|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compilation",
+   "optimization",
+   "optimizations-operator-optimization-load-order",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Load 指令重排序",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "该文件旨在说明，编译器不会修改用户load指令的顺序，在前面的load指令被其他指令阻塞时，可以将没有数据依赖的load语句放在前面以提前发射，提升并行度。"
+  },
+  "technique": "Load 指令重排序",
+  "what": "该文件旨在说明，编译器不会修改用户load指令的顺序，在前面的load指令被其他指令阻塞时，可以将没有数据依赖的load语句放在前面以提前发射，提升并行度。 — - **适用条件**：循环内多个 `tl.load`/`tl.store` 因数据依赖阻塞 - **命中条件**：存在可提前发射的 load 指令",
+  "when": "- **适用条件**：循环内多个 `tl.load`/`tl.store` 因数据依赖阻塞 - **命中条件**：存在可提前发射的 load 指令",
+  "caveats": [
+   "**适用条件**：循环内多个 `tl.load`/`tl.store` 因数据依赖阻塞",
+   "**命中条件**：存在可提前发射的 load 指令",
+   "**不触发**：不满足 存在可提前发射的 load 指令 时本优化点不适用，强行套用通常无收益甚至劣化。",
+   "**不触发**：该改写与算子已有的其他优化手段冲突时（如已由 autotune 覆盖同一参数空间），不重复施加。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef AB_load_kernel(\n    A,\n    B,\n    B_index,\n    O,\n    B_DIM: tl.constexpr,\n    HEAD_NUM: tl.constexpr,\n    HEAD_DIM: tl.constexpr,\n):\n    i_n = tl.program_id(0)\n    i_range = tl.arange(0, B_DIM)\n\n    for i in range(HEAD_NUM):\n# calc index\n        p_A = A + i * HEAD_DIM + i_n * B_DIM + i_range\n        p_O = O + i * HEAD_DIM + i_n * B_DIM + i_range\n        p_B_index = B_index + i\n\n# load B (在前，会阻塞 load A)\n        idx_B = tl.load(p_B_index)\n        p_B = B + idx_B\n        b_B = tl.load(p_B)\n\n# load A (在后，必须等 load B 完成)\n        b_A = tl.load(p_A)\n\n# calculation\n        b_B += tl.sum(b_A)\n        b_O = b_A * b_B\n\n# store O\n        tl.store(p_O, b_O)\n\n# store B\n        idx_B = tl.load(p_B_index)\n        p_B = B + idx_B\n        tl.store(p_B, b_B)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/load_order.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

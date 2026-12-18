@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-patterns-dot-operand-precision-ablation",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-patterns-dot-operand-precision-ablation|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-quantization",
+   "optimization",
+   "optimizations-patterns-dot-operand-precision-ablation",
+   "precision"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): dot 操作数精度消融",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "在合约门控下独立消融 tl.dot 操作数的低精度形态，与累加器、递推、epilogue 和输出精度解耦评估。"
+  },
+  "technique": "dot 操作数精度消融",
+  "what": "在合约门控下独立消融 tl.dot 操作数的低精度形态，与累加器、递推、epilogue 和输出精度解耦评估。 — Ablate matched lower-precision `tl.dot` operands independently from accumulator, recurrence or epilogue, and output precision. Treat the lower-precision path as a measured, contract-gated candidate with a validated fallback, never as a default rewrite.",
+  "when": "Your kernel feeds a `tl.dot` (or equivalent Cube operation) with matched FP32 operands, either because the operands are stored as FP32 or because lower-precision source tiles are upcast only to feed the dot: The target supports a higher-throughput matched lowe",
+  "caveats": [
+   "The public contract, reference algorithm, or required tolerance mandates the original operand precision.",
+   "Inputs contain values whose range or small nonzero magnitude cannot survive the proposed format and no guarded fallback can be retained.",
+   "The candidate also changes reduction order, tile coverage, algorithm, recurrence state, output placement, or another major variable that cannot be isolated.",
+   "The target/compiler does not support the proposed operand pair or lowers both candidates to the same effective path."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nleft_dot = left.to(tl.float32)   # source tile is fp16/bf16\nright_dot = right.to(tl.float32)\nacc = tl.dot(left_dot, right_dot, acc=acc_fp32)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/dot_operand_precision_ablation.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

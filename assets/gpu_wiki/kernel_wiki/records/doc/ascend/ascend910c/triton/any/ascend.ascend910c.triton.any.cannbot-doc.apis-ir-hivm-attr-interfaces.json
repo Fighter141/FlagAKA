@@ -1,0 +1,167 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-attr-interfaces",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-attr-interfaces|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-attr-interfaces",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 接口清单（HIVMStructuredOpInterface 等五大接口）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 接口清单（HIVMStructuredOpInterface 等五大接口）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM OpInterface 清单：HIVMStructuredOpInterface（迭代器/广播/转置/indexing maps/形状查询方法族）、HIVMCoreTypeInterface、HIVMInferCoreTypeInterface、HIVMUnitFlagEnabledInterface、OpLayoutInterface 的方法与用途。"
+  },
+  "title": "HIVM 接口清单（HIVMStructuredOpInterface 等五大接口）",
+  "summary": "HIVM OpInterface 清单：HIVMStructuredOpInterface（迭代器/广播/转置/indexing maps/形状查询方法族）、HIVMCoreTypeInterface、HIVMInferCoreTypeInterface、HIVMUnitFlagEnabledInterface、OpLayoutInterface 的方法与用途。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "接口是编译器 Pass（同步注入、Lowering、Bufferization 等）与具体操作之间的契约。"
+   },
+   {
+    "heading": "HIVMStructuredOpInterface（核心接口）",
+    "anchor": "hivmstructuredopinterface",
+    "gist": "继承自 DestinationStyleOpInterface、OpPipeInterface、HIVMCoreTypeInterface、FlattenInterface、LibraryFunctionOpInterface。设计上借鉴 LinalgOp，增加 Pipe/CoreType/Flatten 等 NPU 特有维度。"
+   },
+   {
+    "heading": "操作属性查询",
+    "anchor": "item",
+    "gist": "`isElemwiseNaryOp()` / `isInlineBroadcastable()` / `isInlineTransposable()` / `existInlineBroadcastLoopDims()` / `existInlineTransposeLoopDims()`（均 bool）。"
+   },
+   {
+    "heading": "循环类型处理",
+    "anchor": "item",
+    "gist": "| 方法 | 说明 | | `getIteratorTypesArray()` / `setIteratorTypesArray(...)` | 迭代器类型数组（IteratorType 枚举见 attr_enumerations card） | | `getNumLoops()` / `getNumParallelLoops()` | 循环总数 / 并行循环数 | | `getParallelLoopDims` / `getReductionLoopDims` / `g"
+   },
+   {
+    "heading": "Indexing Maps",
+    "anchor": "indexing-maps",
+    "gist": "`getIndexingMaps()`（ArrayAttr）/ `getIndexingMapsArray()`（AffineMap 数组）/ `getLoopsToShapesMap()` / `getShapesToLoopsMap()` / `getMatchingIndexingMap(op)` / `getIndexingMapMatchingResult(res)` / `getIndexingMapIndex(op)`。"
+   },
+   {
+    "heading": "形状与 Rank",
+    "anchor": "rank",
+    "gist": "`getRank(op)` / `getShape(op)` / `getStaticShape()` / `hasDynamicShape()` / `hasIndexSemantics()`。"
+   },
+   {
+    "heading": "内存效果与操作数",
+    "anchor": "item",
+    "gist": "`getEffects(...)` / `getTargetSpaceOperands(AddressSpace, bool)` / `getHIVMOperands(bool)` / `getHIVMInputOperands(bool)` / `getHIVMOperandTypes(bool)` / `isVectorOnlyOperand(idx)` / `getContiguousAxes()` / `getUnitAxesMask()` / `getPermutedAxesMask()`。"
+   },
+   {
+    "heading": "形状具体化",
+    "anchor": "item",
+    "gist": "`createFlatListOfOperandDims` / `createFlatListOfOperandStaticDims()` / `createLoopRanges` / `computeStaticLoopSizes()` / `reifyResultShapes(...)`。"
+   },
+   {
+    "heading": "HIVMCoreTypeInterface",
+    "anchor": "hivmcoretypeinterface",
+    "gist": "| 方法 | 说明 | | `getCoreType()` | `optional<TCoreType>`，操作在哪种 Core 执行 | Core 类型两种确定方式：静态（`CoreTypeTrait` 附加）或动态（InferCoreTypeInterface 推断）。"
+   },
+   {
+    "heading": "HIVMInferCoreTypeInterface",
+    "anchor": "hivminfercoretypeinterface",
+    "gist": "| 方法 | 默认 | 说明 | | `inferCoreType()` | 返回 `std::nullopt` | 动态推断 Core 类型 | 用于 Core 类型无法静态确定的操作（如同步操作可能在 Cube 或 Vector 上执行）。"
+   },
+   {
+    "heading": "HIVMUnitFlagEnabledInterface",
+    "anchor": "hivmunitflagenabledinterface",
+    "gist": "支持 UnitFlag 同步的操作接口（机制见 sync_unit_flag card）： | 方法 | 说明 | | `getUnitFlagModes()` / `setUnitFlagModes(...)` | UnitFlag 模式数组读写 | | `getUnitFlagConditions()` / `setUnitFlagConditions(...)` | 条件值读写 | | `getUnitFlagModeLibValue(PatternRewriter&)`"
+   },
+   {
+    "heading": "OpLayoutInterface",
+    "anchor": "oplayoutinterface",
+    "gist": "确定操作数目标 Fractal 布局： | 方法 | 说明 | | `getOperandsTargetFractalLayout()` | 操作自行实现 | mmadL1 实现此接口并提供 `getOperandALayout()` / `getOperandBLayout()` / `getOperandCLayout()` / `getOperandBiasLayout()`（均 `FailureOr<DataLayoutAttr>`，见 [macro_mmad_l1 card](macro_mmad_l1 card"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_interfaces.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

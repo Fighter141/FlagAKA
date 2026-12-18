@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-doc.guides-operator-playbooks-math-compute-sum",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|guides-operator-playbooks-math-compute-sum|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "sum"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-normalization",
+   "compute-reduction",
+   "guides-operator-playbooks-math-compute-sum",
+   "implementation",
+   "implementation-atomic",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton norm reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Sum 算子（sum） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Sum 算子（sum） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: sum（多维 reducesum，支持 dim / keepdim / dim=None 全归约）。"
+  },
+  "title": "Sum 算子（sum） 实现手册",
+  "summary": "算子类别: sum（多维 reducesum，支持 dim / keepdim / dim=None 全归约）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 math_compute_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 Sum 算子（sum）",
+    "anchor": "2-sum-sum",
+    "gist": "**算子类别**: `sum`（多维 reduce-sum，支持 dim / keepdim / dim=None 全归约） **典型特征**: 按 (ndim, 归一化 dim) 分派到专用归约 kernel；累加在 fp32 完成，输出 cast 回原 dtype **性能基准**: 几何平均 **0.9459x**（44/44 通过，repeats=20）；1D 与 reduce_first(dim=0) 方向普遍 1.4-4x，reduce 末维大 shape 为主要短板"
+   },
+   {
+    "heading": "L1.1 归约累加必须在 float32 进行",
+    "anchor": "l1-1-float32",
+    "gist": "（见 GC-10） - **必须**在 kernel 内将 load 的数据 `.to(tl.float32)` 后再 `tl.sum` / 累加。 - **Why:** fp16/bf16 直接累加大 tensor 会精度溢出 / 丢精度，verify 比对会失败。 - **How to apply:** `acc = tl.zeros(..., dtype=tl.float32)`；最终 `tl.store(..., acc.to(output_ptr.dtype.element_ty))`。"
+   },
+   {
+    "heading": "L1.2 归约计算禁止落到 PyTorch",
+    "anchor": "l1-2-pytorch",
+    "gist": "（见 GC-4） - **禁止**在 `forward()` 中用 `torch.sum` / `x.sum()` / 任何 `torch.*` reduction。 - **Why:** 触发 A-PyTorchFallback，AST 预检查直接失败。 - **How to apply:** 所有归约在 `@triton.jit` kernel 内用 `tl.sum` + 循环累加完成。"
+   },
+   {
+    "heading": "L1.3 dim=None（全归约）必须用 atomic 累加到标量输出",
+    "anchor": "l1-3-dim-none-atomic",
+    "gist": "- **必须**预分配 `output = torch.zeros((), dtype=torch.float32, ...)`，kernel 内 `tl.atomic_add(output_ptr, block_sum)`，返回前 `.to(x.dtype)`。 - **Why:** 全归约无独立输出元素，多 block 部分和需归约到同一地址。 - **How to apply:** grid 按元素分块，每 block 求部分和后 atomic_add。"
+   },
+   {
+    "heading": "L1.4 keepdim 仅影响 host 侧输出形状",
+    "anchor": "l1-4-keepdim-host",
+    "gist": "- **禁止**把 keepdim 语义传入 kernel。 - **Why:** keepdim 只改变输出张量形状（是否保留长度为 1 的归约维），与归约计算无关。 - **How to apply:** host 侧 `out_shape[dim]=1`，`keepdim=False` 时再 squeeze 掉该维；kernel 只看归约后的扁平输出索引。"
+   },
+   {
+    "heading": "L1.5 负 dim 必须在 host 侧归一化",
+    "anchor": "l1-5-dim-host",
+    "gist": "- **必须**在 host 侧 `if dim < 0: dim += ndim`。 - **Why:** kernel 内不处理负 dim 语义；与 M1 的末维归一化配合使用。"
+   },
+   {
+    "heading": "L2.2 多核并行骨架模式",
+    "anchor": "l2-2",
+    "gist": "**模式 A — 按输出元素分配（3D/4D 归约）**: **模式 B — 按行/列分块（2D 归约）**: **模式 C — 全归约分块（dim=None）**:"
+   },
+   {
+    "heading": "L2.3 通用 N-D strided 索引构造",
+    "anchor": "l2-3-n-d-strided",
+    "gist": "所有 kernel 用 broadcasting offset 构造多维索引，支持任意非连续 stride："
+   },
+   {
+    "heading": "L3.1 2D reduce_first（沿 dim0 归约）用列分块 — 实测高效",
+    "anchor": "l3-1-2d-reduce-first-dim0",
+    "gist": "按列分块，每个 program 负责 `BLOCK_SIZE_N` 列、沿 M 维全累加。访存沿 M 连续、并行度高。 **实测**: case5 [128,128]fp16 4.08x、case9 [64,64]bf16 3.65x、case8 [256,256]fp16 1.52x。BLOCK 取 BM=128, BN=64。 **可替代方向**: 对超大 M 可引入 split-K 两阶段归约，进一步降低单 program 串行长循环。"
+   },
+   {
+    "heading": "L3.2 通用 N-D strided load — 支持任意 stride 与维度",
+    "anchor": "l3-2-n-d-strided-load-stride",
+    "gist": "用 broadcasting offset 一次性 load 一个多维 tile，归约指定 axis，是 3D/4D 归约的核心通用模式。 **可替代方向**: stride 已知连续时可省略 stride 参数改用线性 offset，减少指令。"
+   },
+   {
+    "heading": "L3.3 末维归约（reduce_last）当前为短板，勿照搬",
+    "anchor": "l3-3-reduce-last",
+    "gist": "当前实现 `BLOCK_SIZE_M=16, BLOCK_SIZE_N=1024` 沿 N 步进，大 N 时串行迭代多、性能差。 **实测**: case31 [8192,16384]fp16 dim=-1 仅 0.22x、case30 [4096,18432]fp32 dim=1 仅 0.285x。 **可替代方向**（待验证，非本版实现）: - 沿 N 做 split-K：多 program 分段求部分和，再 atomic 或第二阶段归约 - 增大 BLOCK_SIZE_N 减少循环次数 / 提高 M 向并行"
+   }
+  ],
+  "key_facts": [
+   "**必须**在 kernel 内将 load 的数据 `.to(tl.float32)` 后再 `tl.sum` / 累加。",
+   "**Why:** fp16/bf16 直接累加大 tensor 会精度溢出 / 丢精度，verify 比对会失败。",
+   "**How to apply:** `acc = tl.zeros(..., dtype=tl.float32)`；最终 `tl.store(..., acc.to(output_ptr.dtype.element_ty))`。",
+   "**禁止**在 `forward()` 中用 `torch.sum` / `x.sum()` / 任何 `torch.*` reduction。",
+   "**Why:** 触发 A-PyTorchFallback，AST 预检查直接失败。",
+   "**How to apply:** 所有归约在 `@triton.jit` kernel 内用 `tl.sum` + 循环累加完成。",
+   "**必须**预分配 `output = torch.zeros((), dtype=torch.float32, ...)`，kernel 内 `tl.atomic_add(output_ptr, block_sum)`，返回前 `.to(x.dtype)`。",
+   "**Why:** 全归约无独立输出元素，多 block 部分和需归约到同一地址。"
+  ],
+  "implementation": {
+   "snippet": "```python\ndef launch(x, dim, keepdim):\n    ndim = x.ndim\n    if dim is None:                      # 全归约\n        -> sum_kernel_1d + atomic_add (标量输出)\n    if dim < 0: dim += ndim              # 负 dim 归一化（L1.5）\n\n    if ndim == 2:\n        if dim == last:  -> reduce_last  (grid = cdiv(M, BM), 沿 N 循环)\n        else:            -> reduce_first (grid = cdiv(N, BN), 沿 M 循环)\n    elif ndim in (3, 4):\n        -> kernel_reduce_dim{dim}        (grid = 输出元素数, 沿 reduce 维 BLOCK_R 步进)\n    else:\n        -> sum_kernel_1d + atomic_add    (高维兜底，展平全归约)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/math_compute__sum.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

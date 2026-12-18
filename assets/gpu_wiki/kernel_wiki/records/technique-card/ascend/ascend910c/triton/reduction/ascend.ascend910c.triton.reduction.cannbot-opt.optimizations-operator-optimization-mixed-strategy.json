@@ -1,0 +1,119 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-opt.optimizations-operator-optimization-mixed-strategy",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|optimizations-operator-optimization-mixed-strategy|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-reduction",
+   "implementation-atomic",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-mixed-strategy",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 混合策略自动选择",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "同一算子在不同 shape 或数据类型下可能需要不同的优化策略。"
+  },
+  "technique": "混合策略自动选择",
+  "what": "同一算子在不同 shape 或数据类型下可能需要不同的优化策略。 — 同一算子在不同 shape 或数据类型下可能需要不同的优化策略。通过在 Host 侧根据运行时特征自动选择最优策略，可以确保算子在各种场景下都达到最佳性能。",
+  "when": "**当代码中存在以下特征时，应考虑混合策略自动选择：** 1. **Shape 相关的条件分支**：代码中已存在根据 shape 选择不同 kernel 的逻辑 2. **数据类型相关的条件分支**：不同数据类型需要不同的计算策略 3. **性能瓶颈差异**：不同 shape 下的主要性能瓶颈不同（如 small grid vs large grid）",
+  "caveats": [
+   "**Shape 阈值**：根据 batch_size、group_size、total_elements 等选择",
+   "**数据类型**：fp32 需要精度保护，fp16/bf16 可启用更多优化",
+   "**硬件特征**：根据 NPU 核数、带宽等选择",
+   "Host 侧条件判断开销极小（微秒级）"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 适合小 batch 场景：使用 atomic_add 并行规约\n@triton.jit\ndef reduce_small_batch(\n    input_ptr, output_ptr,\n    batch_size, group_size,\n    BLOCK_SIZE: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n    mask = offsets < batch_size * group_size\n\n    data = tl.load(input_ptr + offsets, mask=mask, other=0.0)\n# 使用 atomic_add 并行写入结果\n    tl.atomic_add(output_ptr + (offsets // group_size), data, mask=mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/mixed_strategy.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

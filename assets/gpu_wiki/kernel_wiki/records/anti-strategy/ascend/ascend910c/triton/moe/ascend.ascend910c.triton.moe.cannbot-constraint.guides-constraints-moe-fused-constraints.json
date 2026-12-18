@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-constraint.guides-constraints-moe-fused-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|guides-constraints-moe-fused-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "guides-constraints-moe-fused-constraints",
+   "implementation",
+   "implementation-synchronization",
+   "mixture_of_experts",
+   "parallelism"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'MoE 融合单 kernel 约束（M2）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoE 融合单 kernel 约束（M2）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "前向融合单 kernel 形态的强制约束：每方向一次 launch、核内显式同步、lane 0 发布、fence+signal+token 可见性链、phase 串行、L0C tile 预算、launch options 与编译稳定性。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (MoE 融合单 kernel 约束（M2）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "前向融合单 kernel 形态的强制约束：每方向一次 launch、核内显式同步、lane 0 发布、fence+signal+token 可见性链、phase 串行、L0C tile 预算、launch options 与编译稳定性。 前向只允许 **1 次 device launch**；host 侧只做拓扑/容量/缓冲规划、签名装配和一次 launch。 反向整步同样按方向计一次；**不得按 expert、按 wave 或按 phase 再起 kernel**。 规划阶段可以多次 host 调用（计数交换、偏移构造），但一旦进入 kernel，路由后的 dispatch、GEMM、激活、combine 全部在本次 launch 内完成。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 前向融合单 kernel 形态的强制约束：每方向一次 launch、核内显式同步、lane 0 发布、fence+signal+token 可见性链、phase 串行、L0C tile 预算、launch options 与编译稳定性。"
+  },
+  "observed": "适用：`category: moe_fused`，或 `_dist.json.delivery.mode = fused`。 同时必须满足 moe_routing_metadata_constraints card 与 moe_grouped_gemm_constraints card；整步任务再加 [moe_gradient_constraints card](moe_gradi",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 前向融合单 kernel 形态的强制约束：每方向一次 launch、核内显式同步、lane 0 发布、fence+signal+token 可见性链、phase 串行、L0C tile 预算、launch options 与编译稳定性。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/moe_fused_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

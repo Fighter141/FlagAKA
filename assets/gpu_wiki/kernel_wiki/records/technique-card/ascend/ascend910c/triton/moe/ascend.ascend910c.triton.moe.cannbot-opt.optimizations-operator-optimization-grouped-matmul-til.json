@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-opt.optimizations-operator-optimization-grouped-matmul-til",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|optimizations-operator-optimization-grouped-matmul-til|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "compute-quantization",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-grouped-matmul-til",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton moe kernels on Huawei Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910C (Atlas A3) (triton-ascend): Grouped MatMul（MoE 专家分组矩阵乘）Tile 合并优化经验",
+  "problem": {
+   "target": "Huawei Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "grouped matmul + activation + quant 融合算子在 Triton-Ascend 上的 expert 对齐 tile、dot M 维合并、UB 上限锁死与二阶段归约约束。"
+  },
+  "technique": "Grouped MatMul（MoE 专家分组矩阵乘）Tile 合并优化经验",
+  "what": "grouped matmul + activation + quant 融合算子在 Triton-Ascend 上的 expert 对齐 tile、dot M 维合并、UB 上限锁死与二阶段归约约束。 — **以 GroupedMatmulSwigluQuantV2 为典型案例，提炼可复用于同类 grouped matmul / MoE expert GEMM 算子的设计约束与优化技巧。** **算子类别**: grouped matmul + activation + quant 融合（`npu_grouped_matmul_swiglu_quant_v2` 同类；MoE expert GEMM、grouped GEMM + SwiGLU/GELU + per-token quant 等） **典型特征**: `x",
+  "when": "Optimizing Triton moe kernels on Huawei Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "**必须**把 M 维按 group_list 切分为 per-expert 行区间 `[start_e, end_e)`，BLOCK_M tile 只在区间内切分，`mask_m = offs_m < end_e`。",
+   "**禁止**按全局 M 均匀切 tile——跨边界的 tile 内不同行属于不同 expert，权重选择错误且引入写竞争。",
+   "**Why**: grouped matmul 每行按边界映射唯一 expert；tile 越界行若不被 mask，会用错误 expert 的 weight 计算并以 row_max/workspace 污染下一 expert 的行。",
+   "**How to apply**: kernel 内标量 E 循环累计边界与 tile 数，`tl.where(hit, ...)` 选出当前 m_tile 的 expert_id / row_base / end_sel / m_local（E ≤ 8，开销可忽略；E 为运行时值时循环不展开，不受 checklist 规范 7 约束）。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# host: grid = (min((cdiv(M, BM) + E) * num_n_tiles, num_aicore),)\n# kernel:\n# 第一遍标量 E 循环：累计 per-expert tile 总数 -> total_m_tiles（作 stride 循环上界）\nfor flat in range(pid, total_m_tiles * NUM_N_TILES, NUM_CORES):\n    m_tile = flat // NUM_N_TILES\n    n_tile = flat - m_tile * NUM_N_TILES      # 禁用 %（checklist 规范 4）\n# 第二遍标量 E 循环：tl.where(hit,...) 定位 expert_id / row_base / end_sel / m_local\n    offs_m = row_base + m_local * BLOCK_M + tl.arange(0, BLOCK_M)\n    mask_m = offs_m < end_sel                 # 同时保证 < M\n    x_s = tl.load(x_scale_ptr + offs_m, mask=mask_m, other=1.0)\n    w_base = w_ptr + expert_id * stride_we\n    acc_left = tl.zeros((BLOCK_M, BLOCK_N), tl.float32); acc_right = ...\n    for k0 in range(0, K, BLOCK_K):           # 左右半各一次 dot（SwiGLU 双分支）\n        ...tl.dot(x_tile, w_half)...\n    gate = acc_left / (1.0 + tl.exp(-acc_left))   # 手写 sigmoid（禁 tl.sigmoid）\n    swiglu = gate * acc_right\n    tl.store(workspace_ptr + offs_m[:, None] * HALF_N + offs_n_out[None, :], swiglu, mask=...)\n    tl.store(part_max_ptr + n_tile * M + offs_m, tl.max(tl.abs(swiglu), axis=1), mask=mask_m)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/grouped_matmul_tile_merge.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

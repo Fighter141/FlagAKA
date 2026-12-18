@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.guides-operator-playbooks-matrix-compute-quantmatmul",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|guides-operator-playbooks-matrix-compute-quantmatmul|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "quantmatmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-quantization",
+   "guides-operator-playbooks-matrix-compute-quantmatmul",
+   "implementation",
+   "implementation-masking",
+   "implementation-memory_management",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): QuantMatmul 算子（quantization-matmul） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): QuantMatmul 算子（quantization-matmul） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: quantizationmatmul。"
+  },
+  "title": "QuantMatmul 算子（quantization-matmul） 实现手册",
+  "summary": "算子类别: quantizationmatmul。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 matrix_compute_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 QuantMatmul 算子（quantization-matmul）",
+    "anchor": "2-quantmatmul-quantization-matmul",
+    "gist": "**算子类别**: `quantization-matmul` **典型特征**: int8×int8 矩阵乘，后接反量化（scale/pertoken_scale）、bias、offset、cast 到 fp16/bf16/int8/int32 **性能基准**: 57 cases 精度全过；Triton 实现几何平均 **0.9282x** vs `torch_npu.npu_quant_matmul`（ascend910_9362） **评判口径**: framework 参考实现为 `torch_npu.n"
+   },
+   {
+    "heading": "§2.1 算子语义",
+    "anchor": "2-1",
+    "gist": "**输入**: - `x1`: int8, shape 2-6D, 最后两维 `[M, K]` - `x2`: int8, shape 2-6D, 最后两维 `[K, N]` - `scale`: fp32/bf16, shape `[N]`, 列方向反量化 scale - `pertoken_scale`: fp32, shape `[B, M]` or `[M]`, 行方向 per-token scale（可选） - `bias`: fp32/bf16/fp16/int32, shape `[N]` or `["
+   },
+   {
+    "heading": "L1.1 必须使用 int32 accumulator 做 int8 matmul",
+    "anchor": "l1-1-int32-accumulator-int8-matmul",
+    "gist": "- **必须**使用 `tl.dot(x1_tile, x2_tile, acc)`，accumulator dtype 为 `tl.int32`。 - **禁止**使用 fp32/fp16 accumulator 或直接转浮点后做 matmul。 - **Why:** - `torch_npu.npu_quant_matmul` 在 int8 量化语义下，matmul 阶段使用 int32 累加，后处理阶段再转 fp32 反量化。 - 使用浮点累加器会改变舍入行为，导致 fp16 输出 case 精度不过。 -"
+   },
+   {
+    "heading": "L1.2 必须根据 shape 动态选择 tile size",
+    "anchor": "l1-2-shape-tile-size",
+    "gist": "- **禁止**对所有 shape 使用单一固定大 tile。 - **必须**根据 `(B, M, N, K)` 在运行时分派 tile，至少区分小 shape（64×64 / 64×128）与中大 shape（128×128）。 - `BLOCK_K` 根据 K 选 256 或 512； ascend910_9362 上实测 `BLOCK_K=256` 更稳（`BLOCK_K=512` 时 multi-buffer 下 a+b 缓冲达 256KB 超出 UB 192KB）。"
+   },
+   {
+    "heading": "L1.3 小 shape 必须限制 grid 大小",
+    "anchor": "l1-3-shape-grid",
+    "gist": "- 当 `TOTAL_TILES = B*ceil(M/BLOCK_M)*ceil(N/BLOCK_N)` 小于 cube core 数时，必须使用 `grid = min(num_cores, TOTAL_TILES)`。 - **禁止**对所有 shape 固定满核 grid。 - **Why:** 小 shape 下固定满核 grid 会造成大量空 program，调度 overhead 远大于计算收益。"
+   },
+   {
+    "heading": "L1.4 fp16 输出的 scale 截断方式",
+    "anchor": "l1-4-fp16-scale",
+    "gist": "- 当 `output_dtype==float16` 且 `scale.dtype==fp32` 且 `pertoken_scale is None` 时，host 端对 scale **向零截断到 fp16 再扩回 fp32** 传入；禁止四舍五入截断。 - 当存在 `pertoken_scale` 时**禁止**对 scale 做 fp16 截断，保持 fp32。 - **注意**: 若任务 `get_input_groups` 已统一对 fp16 输出 / fp32 scale / 无 pertoken 的"
+   },
+   {
+    "heading": "L1.5 后处理顺序必须为 acc * scale * pertoken (+ bias + offset)",
+    "anchor": "l1-5-acc-scale-pertoken-bias-offset",
+    "gist": "- 必须先乘 scale，再乘 pertoken_scale，最后加 bias/offset。 - **禁止**改变顺序（int32 bias 且无 pertoken 除外，见 L1.6）。"
+   },
+   {
+    "heading": "L1.6 int32 bias 且无 pertoken_scale 时，顺序为 (acc + bias) * scale",
+    "anchor": "l1-6-int32-bias-pertoken-scale-acc-bias",
+    "gist": "- bias dtype 为 int32 且 `pertoken_scale` 为 None 时，必须在 int32 accumulator 上先加 bias，再转 fp32 乘 scale。 - **Why:** 与 `torch_npu.npu_quant_matmul` 的 int32 bias 路径语义一致。"
+   },
+   {
+    "heading": "L1.7 禁止在 forward() 中引入大量 host 端辅助算子",
+    "anchor": "l1-7-forward-host",
+    "gist": "- scale 截断、pertoken_scale expand、bias broadcast 等逻辑必须尽量下沉到 Triton kernel 内部。 - **禁止**在 forward() 保留 `nonzero` / `index_put` / `nextafter` 等 host 辅助算子链。 - **Why:** host 辅助算子会引入同步点和额外 kernel，抵消矩阵乘本身的收益。"
+   },
+   {
+    "heading": "L1.8 必须 flatten batch 维度到 3D 后再启动 kernel",
+    "anchor": "l1-8-flatten-batch-3d-kernel",
+    "gist": "- 必须将 x1/x2 的 leading dims 展平为 B，reshape 为 `[B,M,K]` / `[B,K,N]`。 - **禁止**在 kernel 内处理 4D/5D/6D 索引。"
+   },
+   {
+    "heading": "L2.2 动态 tile 选择策略",
+    "anchor": "l2-2-tile",
+    "gist": "- `simple = (not has_pertoken) and (not has_bias) and (not has_offset)`：无后处理时 UB 占用小，可用 128×128 大 tile。 - `do_clamp` 为 True 时（fp16/int8 输出），clamp 会物化 2 个全尺寸临时缓冲，128×128 易超出 UB（实测 258KB > 192KB），应回退 64×128 / 64×64。"
+   }
+  ],
+  "key_facts": [
+   "`x1`: int8, shape 2-6D, 最后两维 `[M, K]`",
+   "`x2`: int8, shape 2-6D, 最后两维 `[K, N]`",
+   "`scale`: fp32/bf16, shape `[N]`, 列方向反量化 scale",
+   "`pertoken_scale`: fp32, shape `[B, M]` or `[M]`, 行方向 per-token scale（可选）",
+   "`bias`: fp32/bf16/fp16/int32, shape `[N]` or `[B, 1, N]`（可选）",
+   "`offset`: fp32/bf16, shape `[N]`（可选）",
+   "`output_dtype`: 输出 dtype（fp16/bf16/int8/int32）",
+   "`output`: 按 `output_dtype`, shape `[B, M, N]`（B 为展平后的 batch）"
+  ],
+  "implementation": {
+   "snippet": "```python\n# 1. 解析输出 dtype\n# 2. flatten batch -> 3D (B, M, K) / (B, K, N)\n# 3. scale -> fp32 1D；pertoken_scale -> [M] fp32；bias/offset -> 1D 或按 batch 处理\n# 4. 选择 tile size (BLOCK_M, BLOCK_N, BLOCK_K)\n# 5. grid = (min(CUBE_CORE_NUM, TOTAL_TILES),)\n# 6. launch single quant_matmul_kernel\n# 7. reshape 输出回原始 leading dims + (M, N)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/matrix_compute__quantmatmul.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

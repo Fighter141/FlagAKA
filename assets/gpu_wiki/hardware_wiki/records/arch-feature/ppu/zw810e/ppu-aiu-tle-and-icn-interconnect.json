@@ -1,0 +1,43 @@
+{
+ "schema": "hw-1.0",
+ "id": "ppu.zw810e.arch-feature.ppu-aiu-tle-and-icn-interconnect",
+ "type": "arch-feature",
+ "status": "current",
+ "identity": {
+  "vendor": "ppu",
+  "arch": "zw810e",
+  "product": null,
+  "feature": "ppu-aiu-tle-and-icn-interconnect",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "zw810e",
+    "zwm890p"
+   ],
+   "products": [
+    "zw810e",
+    "zwm890p"
+   ]
+  }
+ },
+ "facts": {
+  "what": "T-Head Zhenwu PPU combines an AIU Tensor Core execution engine supporting Triton Language Extension (tle_enabled=True, FP8/FP16/BF16/FP32/FP64) with a CUDA-compatible SAIL runtime and a 16-card high-speed ICN interconnect domain.",
+  "why_it_matters": "Allows native Triton and TLE kernels to run under CUDA dispatch keys while requiring zero D2H host synchronization on hot forward paths and strict logical device ordinal addressing under CUDA_VISIBLE_DEVICES.",
+  "parameters": {
+   "tle_enabled": true,
+   "icn_domain_cards": 16,
+   "sail_reported_capability": "8.9"
+  },
+  "related_instructions": []
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "ppu-aiu-tle-and-icn-interconnect",
+    "kind": "third-party-analysis",
+    "ref": "FlagOS-OP/configs/devices/thead-ppu.yaml"
+   }
+  ]
+ }
+}

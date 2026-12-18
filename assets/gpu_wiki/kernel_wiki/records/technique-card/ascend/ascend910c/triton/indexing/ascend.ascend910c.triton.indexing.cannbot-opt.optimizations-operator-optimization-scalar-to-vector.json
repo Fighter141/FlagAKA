@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-opt.optimizations-operator-optimization-scalar-to-vector",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|optimizations-operator-optimization-scalar-to-vector|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-indexing",
+   "compute-quantization",
+   "implementation-atomic",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-scalar-to-vector",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton indexing kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Scalar 转 Vector 优化模式",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "在昇腾 NPU Triton kernel 开发中，scalar 操作会占用 Scalar 计算单元，无法充分利用 NPU 的 Vector 计算单元（支持 256 字节 SIMD 并行）。"
+  },
+  "technique": "Scalar 转 Vector 优化模式",
+  "what": "在昇腾 NPU Triton kernel 开发中，scalar 操作会占用 Scalar 计算单元，无法充分利用 NPU 的 Vector 计算单元（支持 256 字节 SIMD 并行）。 — - **适用条件**：存在可转换为向量操作的标量操作 - **命中条件**：存在标量广播、标量规约、标量控制流、`int` 比较/除法/取余、`atomic_*` 标量操作",
+  "when": "- **适用条件**：存在可转换为向量操作的标量操作 - **命中条件**：存在标量广播、标量规约、标量控制流、`int` 比较/除法/取余、`atomic_*` 标量操作",
+  "caveats": [
+   "**适用条件**：存在可转换为向量操作的标量操作",
+   "**命中条件**：存在标量广播、标量规约、标量控制流、`int` 比较/除法/取余、`atomic_*` 标量操作",
+   "`curr_expert` 从标量 → 向量（`tl.arange(0, EXPERT_BLOCK)`）",
+   "`acc` 从 `(BLOCK_SIZE,)` 1D → `(EXPERT_BLOCK, BLOCK_SIZE)` 2D"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nscalar_val = 0.5  # Python 标量\nx = tl.load(x_ptr + offsets, mask=mask)\nresult = x * scalar_val  # scalar 广播，无法启用 vector 加速\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/scalar_to_vector.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

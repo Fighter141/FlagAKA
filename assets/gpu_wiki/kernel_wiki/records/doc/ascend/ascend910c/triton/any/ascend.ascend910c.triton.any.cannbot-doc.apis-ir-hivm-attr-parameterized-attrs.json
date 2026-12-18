@@ -1,0 +1,160 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-attr-parameterized-attrs",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-attr-parameterized-attrs|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-attr-parameterized-attrs",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "implementation-memory_management",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 参数化属性（DataLayoutAttr / AddressSpaceAttr / BlockMappingAttr 等）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 参数化属性（DataLayoutAttr / AddressSpaceAttr / BlockMappingAttr 等）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM 参数化属性定义：DataLayoutAttr（transpose/fractalSizes 约束）、AddressSpaceAttr、PipeAttr、Core 类型三属性、Event/UnitFlag/SyncBlock 属性、BlockMapping/SubBlockMapping/TightlyCoupledBuffer 的参数、IR 格式与推断规则。"
+  },
+  "title": "HIVM 参数化属性（DataLayoutAttr / AddressSpaceAttr / BlockMappingAttr 等）",
+  "summary": "HIVM 参数化属性定义：DataLayoutAttr（transpose/fractalSizes 约束）、AddressSpaceAttr、PipeAttr、Core 类型三属性、Event/UnitFlag/SyncBlock 属性、BlockMapping/SubBlockMapping/TightlyCoupledBuffer 的参数、IR 格式与推断规则。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "参数化属性是携带参数的复合属性（对比纯枚举，枚举取值见 attr_enumerations card）。"
+   },
+   {
+    "heading": "DataLayoutAttr（`#hivm.data_layout`）",
+    "anchor": "datalayoutattr-hivm-data-layout",
+    "gist": "| 参数 | 类型 | 必选 | 说明 | | `$data_layout` | EnumParameter\\<DataLayoutEnum\\> | 是 | 布局枚举值 | | `$transpose` | OptionalParameter\\<BoolAttr\\> | 否 | 是否转置；**DOTA_ND/DOTB_ND 时必须提供** | | `$fractalSizes` | OptionalParameter\\<DenseI64ArrayAttr\\> | 否 | Fractal 块大小 | 辅助方法：`ge"
+   },
+   {
+    "heading": "AddressSpaceAttr（`#hivm.address_space`）",
+    "anchor": "addressspaceattr-hivm-address-space",
+    "gist": "单参数 `$address_space`（AddressSpaceEnum），实现 `DeviceMappingAttrInterface`。"
+   },
+   {
+    "heading": "Pipe / Core 类型属性",
+    "anchor": "pipe-core",
+    "gist": "| 属性 | IR 格式 | 参数 | | PipeAttr | `#hivm.pipe<PIPE_M>` / `<PIPE_MTE2>` / `<PIPE_FIX>` / `<PIPE_UNASSIGNED>` | `$pipe`（PipeEnum） | | TCoreTypeAttr | `#hivm.tcore_type<CUBE>` / `<VECTOR>` / `<CUBE_OR_VECTOR>` / `<CUBE_AND_VECTOR>` | `$tcoretype` | | TFuncCoreType"
+   },
+   {
+    "heading": "同步属性",
+    "anchor": "item",
+    "gist": "| 属性 | 参数 | 说明 | | EventAttr（`#hivm.event<EVENT_ID0>`~`<EVENT_ID7>`） | `$event` | 静态 Event ID | | UnitFlagAttr | `$unit_flag` | 单输出 UnitFlag 模式 | | UnitFlagArrayAttr | UnitFlagAttr 数组 | 宏操作多输出的模式数组（用法见 sync_unit_flag card） | | SyncBlockModeA"
+   },
+   {
+    "heading": "BlockMappingAttr（`#hivm.block`）",
+    "anchor": "blockmappingattr-hivm-block",
+    "gist": "| 参数 | 类型 | 说明 | | `$order` | OptionalParameter\\<optional\\<int32_t\\>\\> | 线性维度序号 | 实现 `DeviceMappingAttrInterface`。"
+   },
+   {
+    "heading": "SubBlockMappingAttr（`#hivm.sub_block`）",
+    "anchor": "subblockmappingattr-hivm-sub-block",
+    "gist": "`$sub_block`（MappingIdEnum，必选）：Mix Kernel 中 Cube/Vector Block 维度比例的映射。"
+   },
+   {
+    "heading": "TightlyCoupledBufferAttr（`#hivm.tightly_coupled_buffer`）",
+    "anchor": "tightlycoupledbufferattr-hivm-tightly-co",
+    "gist": "`$id`（可选 int32）：Cube-Vector 紧耦合缓冲区 ID，允许 Cube 与 Vector Core 共享数据。内存规划语义见 tightly_coupled_buffer。"
+   },
+   {
+    "heading": "MemoryEffectAttr",
+    "anchor": "memoryeffectattr",
+    "gist": "`$effect`（MemoryEffectEnum）：SIMT VF 模式下的内存效果标记。 相关：attr_overview card、attr_enumerations card、attr_type_system card"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMAttrs.td#L103-L165](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMAttrs.td#L103-L165) - [HIVMAttrs.td#L190-L19"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n#hivm.data_layout<ND>\n#hivm.data_layout<dotA_ND, transpose = true>\n#hivm.data_layout<dotB_ND, transpose = false>\n#hivm.data_layout<nZ>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_parameterized_attrs.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-constraint.guides-constraints-moe-gradient-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|guides-constraints-moe-gradient-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "guides-constraints-moe-gradient-constraints",
+   "implementation",
+   "mixture_of_experts",
+   "parallelism",
+   "precision"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'MoE 反向梯度约束（精度链、确定性归约、routing 梯度）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoE 反向梯度约束（精度链、确定性归约、routing 梯度）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MoE 整步反向的强制约束：每个梯度的 producer→transport→accumulator→output dtype 链、partial 与最终累加用 FP32、routing 梯度 FP32 无损输出与 BF16 位拆分、按 descriptor 序的确定性归约、dropless 与单次飞行缓冲前提。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (MoE 反向梯度约束（精度链、确定性归约、routing 梯度）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "MoE 整步反向的强制约束：每个梯度的 producer→transport→accumulator→output dtype 链、partial 与最终累加用 FP32、routing 梯度 FP32 无损输出与 BF16 位拆分、按 descriptor 序的确定性归约、dropless 与单次飞行缓冲前提。 四段缺一段就视为未定义；代码里用注释或表把链固定下来。 不同梯度的链可以不同，但必须在 sketch 中逐项列出，不能按“都用 bf16”一刀切。 最终 cast 只发生在最后一次 store；中间阶段不要来回 cast。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: MoE 整步反向的强制约束：每个梯度的 producer→transport→accumulator→output dtype 链、partial 与最终累加用 FP32、routing 梯度 FP32 无损输出与 BF16 位拆分、按 descriptor 序的确定性归约、dropless 与单次飞行缓冲前提。"
+  },
+  "observed": "适用：M3 整步任务，或任何输出权重/路由/hidden 梯度的 MoE 实现。 同时必须满足 moe_fused_constraints card 与 moe_launch_contract card。",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: MoE 整步反向的强制约束：每个梯度的 producer→transport→accumulator→output dtype 链、partial 与最终累加用 FP32、routing 梯度 FP32 无损输出与 BF16 位拆分、按 descriptor 序的确定性归约、dropless 与单次飞行缓冲前提。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/moe_gradient_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

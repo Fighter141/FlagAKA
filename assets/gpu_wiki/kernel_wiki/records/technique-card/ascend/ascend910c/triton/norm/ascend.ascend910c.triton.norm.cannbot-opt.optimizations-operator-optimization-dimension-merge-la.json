@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-opt.optimizations-operator-optimization-dimension-merge-la",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|optimizations-operator-optimization-dimension-merge-la|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-normalization",
+   "compute-quantization",
+   "compute-reduction",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-dimension-merge-la",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 维度合并与大 BLOCK 累加（归一化算子专用）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "for c in range(c_start, c_end):。"
+  },
+  "technique": "维度合并与大 BLOCK 累加（归一化算子专用）",
+  "what": "for c in range(c_start, c_end):。 — 适用于 BatchNorm / LayerNorm / GroupNorm / InstanceNorm / RMSNorm / Softmax 等归一化算子。",
+  "when": "- **适用条件**：归一化算子中存在嵌套循环/低 mask 覆盖率/标量累加过多 - **命中条件**：stats kernel 中连续维度处理低效",
+  "caveats": [
+   "**适用条件**：归一化算子中存在嵌套循环/低 mask 覆盖率/标量累加过多",
+   "**命中条件**：stats kernel 中连续维度处理低效",
+   "算子类型为 BatchNorm / LayerNorm / GroupNorm / InstanceNorm / RMSNorm / Softmax。",
+   "代码中存在对 stats unit（group / row / channel）内元素的归约操作。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 特征 1：嵌套循环处理连续维度\nfor c in range(c_start, c_end):\n    for hw_block in range(0, L, BLOCK_HW):\n        vals = tl.load(x_ptr + idx, mask=mask, other=0.0)\n        sum_val += tl.sum(vals)  # 小量多次标量累加\n\n# 特征 2：mask 覆盖率过低\nBLOCK_HW = 256\nL = H * W  # 若 L=16，mask 覆盖率仅 6.25%\n\n# 特征 3：标量累加次数远大于向量化加载次数\n# 如：3584 次标量累加 vs 14 次向量化加载\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/dimension_merge_large_block.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

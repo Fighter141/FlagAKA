@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.indexing.cannbot-opt.optimizations-techniques-grid-and-program-id",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|indexing|optimizations-techniques-grid-and-program-id|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-indexing",
+   "optimization",
+   "optimizations-techniques-grid-and-program-id",
+   "parallelism",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton indexing kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 950 (Atlas A5) (triton-ascend): Grid/Program ID 与 AI Core 对应关系",
+  "problem": {
+   "target": "Huawei Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "tl.program_id/tl.num_programs 在 NPU 上的语义、Grid 合并为 1D 的机制、Grid 大小与物理核数对齐及 Grid 合并优化。"
+  },
+  "technique": "Grid/Program ID 与 AI Core 对应关系",
+  "what": "tl.program_id/tl.num_programs 在 NPU 上的语义、Grid 合并为 1D 的机制、Grid 大小与物理核数对齐及 Grid 合并优化。 — | API | NPU 语义 | 说明 | | `tl.program_id(axis)` | 当前 program（AI Core）在指定轴的索引 | axis ∈ {0,1,2} 对应 x/y/z；返回 `[0, num_programs(axis))` | | `tl.num_programs(axis)` | 指定轴启动的 program 总数 | kernel 内取 Grid 大小，应与物理核数对齐 | | `kernel[grid](...)` | AI Core 分配方案 | 推荐 1D Grid |",
+  "when": "Optimizing Triton indexing kernels on Huawei Ascend 950 (Atlas A5) (triton-ascend).",
+  "caveats": [
+   "Grid 合并要求合并前后数据访问模式不变且核间无依赖；kernel 内用 `program_id(1/2)` 做条件分支时合并可能导致逻辑错误",
+   "coreDim 超限时检查 `grid_x * grid_y * grid_z <= 65535`",
+   "`TRITON_DEBUG=1` 可查看编译中间产物排查 Grid 问题"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 2D Grid (4, 5) 等效于 1D Grid (20,)\n# flat_pid = pid_x + pid_y * 4\n# 3D Grid (2, 3, 4) 等效于 1D Grid (24,)\n# flat_pid = pid_x + pid_y * 2 + pid_z * 6\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/grid_and_program_id.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

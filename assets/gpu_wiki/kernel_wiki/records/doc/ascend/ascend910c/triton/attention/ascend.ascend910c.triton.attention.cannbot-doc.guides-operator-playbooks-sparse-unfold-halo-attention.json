@@ -1,0 +1,162 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-sparse-unfold-halo-attention",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-sparse-unfold-halo-attention|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "halo_attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "guides-operator-playbooks-sparse-unfold-halo-attention",
+   "implementation",
+   "implementation-masking",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HaloAttention 算子（邻域展开） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HaloAttention 算子（邻域展开） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: F.unfold/im2col 构造 halo 邻域 KV + 块局部 softmax(QKᵀ/√d)V，常带 nn.Linear 投影段"
+  },
+  "title": "HaloAttention 算子（邻域展开） 实现手册",
+  "summary": "典型特征: F.unfold/im2col 构造 halo 邻域 KV + 块局部 softmax(QKᵀ/√d)V，常带 nn.Linear 投影段",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../sparse_unfold_constraints card（L1.1~L1.5 硬约束在此）， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§1 HaloAttention 算子（sparse_unfold）",
+    "anchor": "1-haloattention-sparse-unfold",
+    "gist": "**算子类别**: `sparse_unfold`　**典型特征**: F.unfold/im2col 构造 halo 邻域 KV + 块局部 softmax(QKᵀ/√d)V，常带 nn.Linear 投影段。 **性能基准**: 50/50 pass，几何平均加速比 **2.0973 / 2.1243**（双跑，910B2C / 24 AI 核）；分 dtype fp16 2.0240 / bf16 2.3424 / fp32 1.9353（target 2.0 达标，fp32 为本类薄弱档）。 **证据基础*"
+   },
+   {
+    "heading": "§1.1 Layer 1 设计约束（算子专属，逐条遵守）",
+    "anchor": "1-1-layer-1",
+    "gist": "类别卡 L1.1~L1.5 全部适用，本算子命中情形： - **L1.1 ★★★ 舍入契约首项**：q/kv 投影用**自研 Triton GEMM**（K 循环顺序累加，M 行布局不敏感） 按像素主序每像素投影一次；**attention 输出 → out 投影边界按参考块主序落盘** （`bh*SQ + ms` 行序）——像素主序落盘 + 下游 aclnn 语义会 **98.7% 元素 1 ulp 不等**。 - **L1.2 ★**：softmax 按分 dtype 配方——sim 物化在输入 dtype；*"
+   },
+   {
+    "heading": "§1.2 Layer 2 算法骨架（前向五阶段，kernel 划分是参考不是教条）",
+    "anchor": "1-2-layer-2-kernel",
+    "gist": "数据流按\"**连续化 → 投影 → 窗口取数 → attention → 回写**\"五阶段组织；每个阶段一个独立 kernel。 **照抄阶段职责与任务分解才有意义，最优 kernel 数量在 4~7 之间随 shape 浮动**。 **阶段合并/省略判据**（Phase 2 草图期逐条回答）： - **A 阶段**：C 维大步离散且 C 不对齐 → 做（投影是算力大头，A 连续 + K 免尾块值一次全量搬移）；C 已对齐/极小 → 省。 - **B/C 合并**：窗口 gather 直接进 B 的 A 操作数会*"
+   },
+   {
+    "heading": "§1.3 ★★★ 投影侧 vs attention 侧——收益判据（先算账再动手）",
+    "anchor": "1-3-vs-attention",
+    "gist": "设读放大 `R = (1+2·halo/blk)²`，投影 FLOPs 占比 `φ = F_proj / (F_proj + F_attn)`： - **判据 A（本类常态）**：`φ > 80%`（c 大、head_dim=64 固定时几乎恒成立；op50 的 c=2048 case： 投影 ~866 GFLOP vs attention ~68 GFLOP，φ≈93%）⇒ **主攻投影侧**（每像素单次 dense 投影消读放大 R、 权重预转置、tile 档位），attention 侧只在 SKV 贴 UB"
+   },
+   {
+    "heading": "§1.4 Layer 3 关键技巧（可参考，不可照抄）",
+    "anchor": "1-4-layer-3",
+    "gist": "- **舍入点逐位复刻（精度闸门，先于一切性能优化）**：按六舍入点对 aclnn golden 逐位对齐—— ①q 投影（含 ×scale=2⁻³ 精确可折 epilogue）②kv 投影 ③QK bmm（fp32 acc → cast 输入 dtype → 升回） ④softmax 输出（L1.2 分 dtype 配方）⑤PV bmm ⑥out 投影（**含 bias**）。缺一即 96-99% 元素错 1-2 ulp。 全 fp32 或全 fp16 内部都差 4.88e-4（8 变体穷举），目标是**对齐 a"
+   },
+   {
+    "heading": "§1.5 性能基准 / 优化记录表",
+    "anchor": "1-5",
+    "gist": "| 方案 | 几何平均 | 说明 | | --- | --- | --- | | **终态六 kernel**（K1 连续化 / K2 融合投影 / K3 gather / K4 块局部 attention / K5 out 投影 / K6 fold） | **2.0973 / 2.1243**（双跑） | 50/50 verify；target 2.0 达标，余量 ~5% < 跨会话噪声地板（~4.6%），**必须双跑判定** | | 分 dtype | fp16 2.0240 / bf16 2.3424 / *"
+   },
+   {
+    "heading": "§1.6 陷阱 / 证伪方向（不要重跑）",
+    "anchor": "1-6",
+    "gist": "| 现象 | 根因 | 处理 | | NaN ~10% + 后续 case 级联 `aicore exception` | 运行时除数解码越界行号，级联是设备污染 | 先单跑第一个失败 case → L1.3 | | ~96-99% 元素差 1-2 ulp、maxd ~0.045 | 舍入契约错位三连：边界布局 / softmax 域 / 漏 bias | 六舍入点逐处核对 → L1.1/L1.2/Q3 | | fp32 case `should be static` 编译崩溃 | 非 2 幂 dot tile |"
+   }
+  ],
+  "key_facts": [
+   "**L1.1 ★★★ 舍入契约首项**：q/kv 投影用**自研 Triton GEMM**（K 循环顺序累加，M 行布局不敏感）",
+   "**L1.2 ★**：softmax 按分 dtype 配方——sim 物化在输入 dtype；**仅 fp16** 把 `(sim−m)` 舍回 fp16 再 exp；bf16/fp32 减法直接 fp32；exp/sum/div 恒 fp32；p 落输入 dtype。",
+   "**L1.3 ★**：全部行号解码用 **constexpr 除数**（`NH / nhbnwb / nwb / BLK`）＋纯乘法",
+   "**L1.4 ★**：`tl.dot` 操作数 next_pow2 封顶（`_pow2(SKV, lo=16, hi=128)`）；ceil16 只用在向量 tile。",
+   "**L1.5 ★**：16 位融合投影取 `(BM, BN=64, BK=64)`；BN>64 的 weight-tile 转置静默错值，扫参结果先过精度再采信。",
+   "**A 阶段**：C 维大步离散且 C 不对齐 → 做（投影是算力大头，A 连续 + K 免尾块值一次全量搬移）；C 已对齐/极小 → 省。",
+   "**B/C 合并**：窗口 gather 直接进 B 的 A 操作数会**重复投影 R 倍**（省 P 物化）；先每像素投影一次再 gather（本类默认）消 R，代价是一份 P 中间量 + 一次 launch。",
+   "**D 单块/分块**：S_kv ≤ 256 恒成立域单趟精确 softmax；超上限分块 online 或两趟法。"
+  ],
+  "implementation": {
+   "snippet": "```python\n阶段 A（可选） 布局连续化    X[b,C,HW] --纯搬运--> XT[b,HW,C']\n    · NCHW channel 大步离散，token 化后 A 操作数行才连续（FA 卡 L1.6：禁 host permute）\n    · C' = C 向上对齐（与权重同步 pad）→ 下游 GEMM K 循环免 masked 尾块\n    · 纯 Vector kernel：grid = min(VEC 核数, tiles) + 核内步长循环\n\n阶段 B          融合投影      P = XT @ [Wq | Wkv]ᵀ\n    · q|kv 拼一张权重（预转置 [in,out]，FA 卡 L1.12），**每个像素只投影一次**\n    · 行序任意（自研 Triton GEMM 顺序 K 累加对 M 布局不敏感，L1.1）\n    · scale 为 2 的幂时可折进 epilogue；BN 档位受 L1.5 约束\n\n阶段 C          窗口取数      KV[nblk, (blk+2h)², 2*inner]  <- 从 P 按固定几何窗口读\n    · unfold 物化在此消除：窗口行号由 (b, hb, wb, ki, kj) 纯乘加推导\n    · halo 越界行取 0 → k=v=0 → score=0 保留在 softmax 分母（Q2，勿当 padding 排除）\n    · 纯 Vector kernel：grid = min(VEC 核数, NBLK_total)\n\n阶段 D          块局部 attention   O = softmax(Q Kᵀ · scale) V\n    · S_kv ≤ 256 → **单趟精确 softmax**（m/l 全列归一，免 online rescale）\n    · softmax 按 L1.2 分 dtype 配方；QK/PV 两处 dot 输出均落输入 dtype（FA 卡 L1.16）\n\n阶段 E          out 投影 + 回写    y = O @ Woutᵀ (+ bias) --> NCHW\n    · A = O 按**参考 to_out 输入的行序**落盘（块主序，L1.1 边界约束）\n    · bias 加在 fp32 累加器再 cast（Q3：nn.Linear 默认 bias=True）\n    · 块主序 → NCHW 的 fold 是独立 Vector kernel：2D grid (NBLK_total, c_tiles) 零解码\n\nhost\n    · 权重复刻按 S1（含 bias 核对）；空输入直接 return（S2）\n    · 核数 __init__ 时读 npu_config：Vector 类阶段 grid 上限 40 / Cube 类阶段 20（910B2C）\n    · 全部 dot 操作数 2 幂（L1.4）；16 位融合投影 BN 档受 L1.5 限制\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/sparse_unfold__halo_attention.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

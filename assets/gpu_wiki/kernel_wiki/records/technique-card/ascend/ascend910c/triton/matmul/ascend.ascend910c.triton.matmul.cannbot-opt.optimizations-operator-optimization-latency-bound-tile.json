@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-operator-optimization-latency-bound-tile",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-operator-optimization-latency-bound-tile|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "implementation-atomic",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-latency-bound-tile",
+   "performance-analysis",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Latency-Bound 循环维度 Tile 合并优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "for hc in range(NUM_HC):                 # 8 次外层迭代。"
+  },
+  "technique": "Latency-Bound 循环维度 Tile 合并优化",
+  "what": "for hc in range(NUM_HC):                 # 8 次外层迭代。 — - **适用条件**：kernel 处于 latency-bound（算力利用率极低，dot 固定 issue/同步开销主导），存在外层循环每迭代发起一组 dot，且 dot 某维（常 M）小于 cube 微块可放大 - **命中条件**：profiling 算力利用率 <5% 且带宽未饱和但 dot 调用频繁，外层循环放大 dot 维度可减迭代数，放大后连续单 tile 在 UB/CC 内",
+  "when": "- **适用条件**：kernel 处于 latency-bound（算力利用率极低，dot 固定 issue/同步开销主导），存在外层循环每迭代发起一组 dot，且 dot 某维（常 M）小于 cube 微块可放大 - **命中条件**：profiling 算力利用率 <5% 且带宽未饱和但 dot 调用频繁，外层循环放大 dot 维度可减迭代数，放大后连续单 tile 在 UB/CC 内",
+  "caveats": [
+   "**适用条件**：kernel 处于 latency-bound（算力利用率极低，dot 固定 issue/同步开销主导），存在外层循环每迭代发起一组 dot，且 dot 某维（常 M）小于 cube 微块可放大",
+   "**命中条件**：profiling 算力利用率 <5% 且带宽未饱和但 dot 调用频繁，外层循环放大 dot 维度可减迭代数，放大后连续单 tile 在 UB/CC 内",
+   "`tl.dot` 调用：每 (hc, blk) 3 次 × 8 hc × 64 blk = **1536 次/program**",
+   "每个 dot 的 M=8，cube 微块(16×16)半填 → cube 利用率极低"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 问题代码：head-chunk 外层循环，每迭代 dot 的 M=BLOCK_G=8\n# Ascend cube 微块为 16×16，M=8 半填；dot 的 issue/同步开销主导时延\nfor hc in range(NUM_HC):                 # 8 次外层迭代\n    g_offs = hc * BLOCK_G + tl.arange(0, BLOCK_G)\n    q_cat = tl.load(qcat_ptr + g_offs[:, None] * D_TOT + ...)   # [8, 576]\n    do_pad = tl.load(do_ptr + g_offs[:, None] * D + ...)        # [8, 576]\n    acc_dqcat = tl.zeros([BLOCK_G, D_TOT], dtype=tl.float32)    # [8, 576]\n    for blk_start in range(0, topK, BLOCK_K_A):                 # 64 次内层\n        k_cat = tl.load(kcat_ptr + tok_clamped[:, None] * D_TOT + ...)\n        scores = tl.dot(q_cat, tl.trans(k_cat)).to(tl.float32) * scale   # M=8\n        dPv = tl.dot(do_pad, tl.trans(k_cat)).to(tl.float32)             # M=8\n        P = tl.exp(scores - sm_max[:, None]) * inv_sm_sum[:, None]\n        dS = P * (dPv - delta[:, None]) * scale\n        acc_dqcat = tl.dot(dS.to(k_cat.dtype), k_cat, acc=acc_dqcat)     # M=8\n        ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/latency_bound_tile_merge.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

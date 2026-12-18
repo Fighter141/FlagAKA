@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-opt.runbooks-performance-grouped-matmul-swiglu-quant",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|runbooks-performance-grouped-matmul-swiglu-quant|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "mixture_of_experts",
+   "optimization",
+   "runbooks-performance-grouped-matmul-swiglu-quant",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton moe kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): GroupedMatmulSwigluQuant 实测优化经验（910B2C）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "GroupedMatmulSwigluQuant 在 910B2C 上的实测优化轨迹：两 kernel 分解 + 三条 dispatch 路径为最优结构，K1 tile 面的 rate 定律与 (BM,BN) 不变量、BK=256 内点、num_stages 死旋钮、融合编译级不可行等已封死轴，含逐 case 实测数字与复刻口径。"
+  },
+  "technique": "GroupedMatmulSwigluQuant 实测优化经验（910B2C）",
+  "what": "GroupedMatmulSwigluQuant 在 910B2C 上的实测优化轨迹：两 kernel 分解 + 三条 dispatch 路径为最优结构，K1 tile 面的 rate 定律与 (BM,BN) 不变量、BK=256 内点、num_stages 死旋钮、融合编译级不可行等已封死轴，含逐 case 实测数字与复刻口径。 — 实现手册（设计约束/算法骨架）见 matrix_compute__groupedmatmulswigluquant；该手册的 1.3202x 基准与「上限 1.3995」结论已被本卡 1.9744x 实测取代。 适用范围：60 个 case，`x=[M,K]` int8、`weight=[E,K,N]` int8、`H=N/2 ∈ [128,2048]`，全部",
+  "when": "Optimizing Triton moe kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "现行最优结构：两 kernel 分解（K1 `_gmm_dequant_kernel` persistent grouped GEMM + K2 `_swiglu_dquant`（1-D，H>768）/`_swiglu_dquant2d`（2-D，H≤768）量化）+ 三条 dispatch 路径（WIDE BM=64/BN=512、STD BM=128/BN=256、H∈{128,256} 单 kernel 全融合）。所有被测替代组合都持平或更差（mcts-1105b r1）。",
+   "成本结构（各窗口一致）：K1 占 80.9%~84.9%（`aic_mte2` 0.70-0.82，装载管道受限），K2 占 15%~19%（`aiv_vec` 0.74-0.84，向量链受限），fused 仅 case49/c60 命中（mcts-1105b r1 / mcts-1105tail r8 / 1106mzy-best r2）。",
+   "最终实测：**独立审计交付值 1.9744x**（1106 批 r37，60/60，窗口 C；impl 5.6533ms）。臂内自锚读数（gen-21 1.98988 → gen-32 2.0322）按验收口径不作准——该批次三次独立审计均未复现自锚的 2.0+，自锚口径系统性高估约 3~4%。注意与早期臂的上界结论冲突：gene-fusion-1105 论证「两段式分解 geomean 上限约 1.9x」、mcts-1105 论证「≈1.94x 仍是上界、2.0x 物理不可达」；1106 系臂靠新增 split-K（G115）等机制越过旧上界，**以 1106mzy-d3 为准**，但跨窗口绝对值不可直接比（见 §4）。",
+   "早期里程碑（同源重建链，逐位一致）：起点 1.5622x → K2 栈重建 1.6714x（K2 −15.6%，mcts-1105 r11）→ K1 4 块在飞源码级流水 1.8596x（e2e +8.74%，mcts-1105fused r5）→ device 侧波次安全选点 1.7712x（+2.68%，mcts-1105tail r14）→ mt-invariant 下移 1.7655x（+1.00%，1105tail r15）。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/runbooks/performance/grouped_matmul_swiglu_quant.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

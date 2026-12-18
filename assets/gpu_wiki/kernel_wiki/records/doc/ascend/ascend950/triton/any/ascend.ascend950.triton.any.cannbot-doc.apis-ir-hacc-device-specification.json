@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-doc.apis-ir-hacc-device-specification",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|apis-ir-hacc-device-specification|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hacc-device-specification",
+   "architecture",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): HACC 设备规格（DeviceSpecEnum 与 hacc.target_device_spec）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): HACC 设备规格（DeviceSpecEnum 与 hacc.target_device_spec）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "DeviceSpecEnum 14 个硬件规格字段、TargetDeviceSpecAttr 基于 DLTI 的存储形式、TargetAttr、hacc-append-device-spec 支持的 NPU 型号清单与内存层级背景。"
+  },
+  "title": "HACC 设备规格（DeviceSpecEnum 与 hacc.target_device_spec）",
+  "summary": "DeviceSpecEnum 14 个硬件规格字段、TargetDeviceSpecAttr 基于 DLTI 的存储形式、TargetAttr、hacc-append-device-spec 支持的 NPU 型号清单与内存层级背景。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HACC 通过 `DeviceSpecEnum` 枚举和 `TargetDeviceSpecAttr` 属性描述 NPU 硬件规格，编译器据此做 Tiling、内存分配等决策。规格基于 DLTI（Data Layout Target Information）机制存储在 module 上。"
+   },
+   {
+    "heading": "DeviceSpecEnum 字段",
+    "anchor": "devicespecenum",
+    "gist": "| 枚举值 | 整数 | 说明 | | `AI_CORE_COUNT` | 0 | AI Core 数量 | | `CUBE_CORE_COUNT` | 1 | Cube Core 数量（矩阵乘单元） | | `VECTOR_CORE_COUNT` | 2 | Vector Core 数量（向量计算单元） | | `UB_SIZE` | 3 | Unified Buffer 大小 | | `L1_SIZE` | 4 | L1 缓存大小 | | `L0A_SIZE` / `L0B_SIZE` | 5 / 6 | L0"
+   },
+   {
+    "heading": "TargetDeviceSpecAttr",
+    "anchor": "targetdevicespecattr",
+    "gist": "`#hacc.target_device_spec` 携带 `DataLayoutEntryInterface` 条目数组，带 `TargetDeviceSpecTrait` 与 `HACCTargetDeviceSpecTrait`： 注意 DLTI 条目中的容量字段单位是**字节**（如 UB_SIZE 196608 字节 = 192KB）；hardware_specs_ir 的规格表以 bits 计（同值 1572864 bits），两"
+   },
+   {
+    "heading": "支持的 NPU 型号（hacc-append-device-spec --target）",
+    "anchor": "npu-hacc-append-device-spec-target",
+    "gist": "| 系列 | 型号标识 | | 910B | `Ascend910B1` ~ `Ascend910B4` | | 910_93 | `Ascend910_9362` / `9372` / `9381` / `9382` / `9391` / `9392` | | 310B | `Ascend310B1` ~ `Ascend310B4` | | 950（910_95） | `Ascend910_950z` / `9579` / `957b` / `957d` / `9581` / `9589` / `958a` /"
+   },
+   {
+    "heading": "内存层级背景",
+    "anchor": "item",
+    "gist": "规格字段对应如下层级（架构解读见 memory_hierarchy）： 相关：overview card、transforms card、npu_hardware_overview"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HACCAttrs.td#L241-L289](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HACC/IR/HACCAttrs.td#L241-L289) - [Passes.td#L51-L110](h"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\n#hacc.target_device_spec<\n#dlti.dl_entry<\"AI_CORE_COUNT\", 30 : i32>,\n#dlti.dl_entry<\"UB_SIZE\", 196608 : i32>>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hacc/device_specification.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

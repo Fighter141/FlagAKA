@@ -1,0 +1,45 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-attr-type-system",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.attr-type-system",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "memref<16x16xf16, #hivm.address_space<gm>>     // 全局内存\nmemref<16x16xf16, #hivm.address_space<cbuf>>   // L1\nmemref<16x16xf16, #hivm.address_space<ca>>     // L0A\nmemref<16x16xf16, #hivm.address_space<cb>>     // L0B\nmemref<16x16xf16, #hivm.address_space<cc>>     // L0C\nmemref<16x16xf16, #hivm.address_space<ub>>     // UB",
+   "memref<256x128xf16, strided<[2048, 1], offset: 0>>\nmemref<256x128xf16, strided<[2048, 1]>, #hivm.address_space<ub>>"
+  ],
+  "semantics": "HIVM 在标准 MLIR 类型上的约束：MemRef 的 AddressSpace 标注与各存储层次可用操作、strided memref 子视图、Tensor/MemRef 双语义选择、元素类型清单与矩阵乘类型组合、类型转换路径与 rank Trait。",
+  "constraints": [
+   "**bitcast**：位模式不变（总位宽相同）。",
+   "**cast_signed / cast_unsigned**：有/无符号转换（vcast，见 vector_cast_ops card）。",
+   "**FixpipePreQuantMode**：fixpipe 随路在线转换（F322F16/S322I8 等，见 dma_fixpipe card）。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 类型系统约束（MemRef / Tensor / Vector）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/attr_type_system"
+   }
+  ]
+ }
+}

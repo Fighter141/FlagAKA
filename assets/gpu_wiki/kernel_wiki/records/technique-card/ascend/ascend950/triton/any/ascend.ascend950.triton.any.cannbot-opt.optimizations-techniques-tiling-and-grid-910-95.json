@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.any.cannbot-opt.optimizations-techniques-tiling-and-grid-910-95",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|any|optimizations-techniques-tiling-and-grid-910-95|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-techniques-tiling-and-grid-910-95",
+   "parallelism",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): Tiling 与 Grid 分核策略（910_95 平台）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "910_95/910B 平台 Tiling 大小与 Grid 分核数确定方法：UB 预算公式、Grid 收缩、单行改多行、NPU Autotune 规则；含 bf16 GEMM 的 BM/BN/BK 扫描顺序与实测 TFLOPS 对照表（选 tile 先扫哪个轴）。"
+  },
+  "technique": "Tiling 与 Grid 分核策略（910_95 平台）",
+  "what": "910_95/910B 平台 Tiling 大小与 Grid 分核数确定方法：UB 预算公式、Grid 收缩、单行改多行、NPU Autotune 规则；含 bf16 GEMM 的 BM/BN/BK 扫描顺序与实测 TFLOPS 对照表（选 tile 先扫哪个轴）。 — - 编写新 kernel 需设定 BLOCK_SIZE / BLOCK_M / BLOCK_N - 固定 Tiling 改 Autotune - Grid 分核数超物理核数需收缩 - 每 program 只处理一行，SIMD 利用率低 - UB overflow 编译错误需重算 Tiling",
+  "when": "- 编写新 kernel 需设定 BLOCK_SIZE / BLOCK_M / BLOCK_N - 固定 Tiling 改 Autotune - Grid 分核数超物理核数需收缩 - 每 program 只处理一行，SIMD 利用率低 - UB overflow 编译错误需重算 Tiling",
+  "caveats": [
+   "编写新 kernel 需设定 BLOCK_SIZE / BLOCK_M / BLOCK_N",
+   "固定 Tiling 改 Autotune",
+   "Grid 分核数超物理核数需收缩",
+   "每 program 只处理一行，SIMD 利用率低"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 优化前（GPU 风格）：grid 随数据量增长\ngrid = triton.cdiv(X.shape[0], BLOCK_SIZE)\nkernel[(grid,)](X, Y, BLOCK_SIZE)\n\n# 优化后：grid 固定物理核数，核内跨步循环\n@triton.jit\ndef kernel(X, Y, BLOCK_SIZE: tl.constexpr, NUM_TASKS: tl.constexpr, NUM_CORES: tl.constexpr):\n    pid = tl.program_id(0)\n    for task_id in range(pid, NUM_TASKS, NUM_CORES):\n        off = task_id * BLOCK_SIZE\n        x = tl.load(X + off)\n        ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/techniques/tiling_and_grid_910_95.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

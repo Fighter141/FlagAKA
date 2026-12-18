@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-opt.optimizations-patterns-scattered-transfer-batching",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|optimizations-patterns-scattered-transfer-batching|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-indexing",
+   "data_movement-data_copy",
+   "optimization",
+   "optimizations-patterns-scattered-transfer-batching"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton indexing kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 零散传输批量化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "把索引驱动的零散传输改为连续片段批量搬运，并验证合并、聚合与必要同步的边界。"
+  },
+  "technique": "零散传输批量化",
+  "what": "把索引驱动的零散传输改为连续片段批量搬运，并验证合并、聚合与必要同步的边界。 — Batch the contiguous side of indexed movement in UB to reduce small global transfers. When source and output locality follow different logical axes, a small local tile can batch reads along one axis and reassemble writes along the other. For a complete permuta",
+  "when": "A kernel rearranges rows through an index array, and each index drives its own small scattered global load or store. These small scattered transfers are a large share of the kernel's global-memory cost. One or more of these situations apply: - **One side can b",
+  "caveats": [
+   "**One side can become contiguous**: the reads, or the writes, could be made",
+   "**Source and output axes differ**: adjacent source rows lie along one logical",
+   "**The destination map is complete**: a producer already builds a complete",
+   "Source-owned programs load a row once and scatter its transformed data and"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nrow0 = tl.program_id(0) * BLOCK\nrows = row0 + tl.arange(0, BLOCK)[:, None]\ncols = tl.arange(0, D)[None, :]\ndata = tl.load(x_ptr + rows * D + cols)  # one contiguous tile load\nfor i in range(BLOCK):\n    token = tl.extract_slice(data, [i, 0], [1, D], [1, 1])\n    idx = tl.load(indices + row0 + i)\n    tl.store(out_ptr + idx * D + cols, token)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/scattered_transfer_batching.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.cannbot-opt.optimizations-experiences-softmax-experiences",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|optimizations-experiences-softmax-experiences|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-normalization",
+   "optimization",
+   "optimizations-experiences-softmax-experiences",
+   "precision"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Softmax 优化经验聚合",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "从 7 条 Softmax YAML 经验中蒸馏的核心优化模式：Online Softmax 单趟算法、数值稳定化与前反向融合。"
+  },
+  "technique": "Softmax 优化经验聚合",
+  "what": "从 7 条 Softmax YAML 经验中蒸馏的核心优化模式：Online Softmax 单趟算法、数值稳定化与前反向融合。 — 从 7 条 Softmax YAML 经验中蒸馏。核心：Online Softmax 将两趟降为单趟，数值稳定化防止 exp 溢出。",
+  "when": "Optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "**经验类型**：Compute Optimization",
+   "**适用条件**：Reduction Operations；LogSoftmax；data_type: fp16, bf16, fp32；hardware: 910b2, 910b3, 91093, 91095；tensor_shape: nd；core_param: M=>=1; N=>=1; K=>=1；level: advanced",
+   "**two_pass_algorithm**：The kernel implements a two-pass strategy to handle the reduction over dimension N. The first pass iterates over N in tiles to compute the running maximum (m) and the sum of exponentials (z). The second pass iterates again to apply the log_softmax formula using the reduced values. This decouples the reduction phase from the element-wise computation phase, allowing the kernel to handle sequences (N) much larger than the SRAM/Cache capacity.",
+   "**numerical_stability**：It employs the \"max trick\" (Online Softmax algorithm) to prevent numerical overflow/underflow. By tracking the running maximum `m` and adjusting the exponential calculation as `tl.exp(inp - m_new)`, it ensures that values passed to the exponential function remain within a stable range, even before the final global maximum is known."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/experiences/softmax_experiences.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -41,6 +41,7 @@
    "device-context",
    "flaggems",
    "kunlunxin",
+   "missing-torch-device-fn-context-silent-noop",
    "sentinel",
    "silent-noop"
   ],
@@ -55,7 +56,7 @@
    "statement": "Launching a bare `@triton.jit` kernel without `with flag_gems.runtime.torch_device_fn.device(x.device):` succeeds on initial JIT compilation but silently skips execution on every subsequent call."
   },
   "attempted": "Calling `my_kernel[grid](x, out, N, BLOCK_SIZE=1024)` directly inside the Python operator wrapper on non-default device ordinals.",
-  "verdict": "wrong-result",
+  "verdict": "accuracy-gate/ceiling",
   "lesson": "Wrap every Triton kernel launch in `with torch_device_fn.device(x.device):`, and test repeat invocations against a sentinel-prefilled output tensor (`torch.full_like(..., -12345.0)`).",
   "established_fact": {
    "condition": {
@@ -81,11 +82,11 @@
  },
  "worth": {
   "rank": {
-   "score": 0.5,
+   "score": 0.52,
    "tier": "cautionary",
    "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
    "components": {
-    "prior": 0.5,
+    "prior": 0.52,
     "base_rate": -1.0,
     "feedback_signed": 0.0,
     "feedback_confidence": 0.0,
@@ -93,8 +94,8 @@
     "usage_bonus": 0.0,
     "recency": 1.0
    },
-   "computed_at": "2026-12-16T00:00:00",
-   "builder_version": "1.1"
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
   },
   "gain": {
    "basis": "qualitative",

@@ -1,0 +1,182 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-doc.guides-operator-playbooks-elementwise-add",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|guides-operator-playbooks-elementwise-add|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "add"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-elementwise-arithmetic",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-elementwise-add",
+   "implementation",
+   "memory",
+   "parallelism",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton elementwise reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Add 算子（elementwise 逐元素加法）实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Add 算子（elementwise 逐元素加法）实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: elementwise。out = x + y，逐元素二元加法，输入支持 scalar/row/跨轴广播（1D-4D），dtype fp32/fp16/bf16；单 kernel 统一 persistent no-autotune。"
+  },
+  "title": "Add 算子（elementwise 逐元素加法）实现手册",
+  "summary": "算子类别: elementwise。out = x + y，逐元素二元加法，输入支持 scalar/row/跨轴广播（1D-4D），dtype fp32/fp16/bf16；单 kernel 统一 persistent no-autotune。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 elementwise_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§1 Add 算子（elementwise）",
+    "anchor": "1-add-elementwise",
+    "gist": "**算子类别**: `elementwise`（逐元素二元加法） **典型特征**: `out = x + y`，输入支持 scalar / row / 跨轴广播（shape 1D-4D，最大 `[32,64,128,256]` 67M 元素）；50 case 覆盖 **21 fp32 / 19 fp16 / 10 bf16**，dtype 混合（含全半宽大 case）。torch 侧 5 个广播 case 拆成 Mul+Add 两个 launch。 **性能基准**: 50/50 verify pass。官方 b"
+   },
+   {
+    "heading": "L1.1 ★★★ 广播索引 div/mod 是首要标量瓶颈",
+    "anchor": "l1-1-div-mod",
+    "gist": "- broadcast elementwise 逐元素索引若含 `div`/`mod`（如按 `tl.arange` 平铺后的坐标反解），`aiv_scalar_ratio` 可到 **0.634**，直接主导整 kernel。 - **必须**用 **2D grid（外层行 / 内层连续块）+ scalar-broadcast** 消除逐元素 div/mod（G010/G011，round-2 2.7x）。跨轴 3D broadcast 参照 [case_elemwise_broadcast_3d card](../"
+   },
+   {
+    "heading": "L1.2 ★★★ tiny-inner 必须保留完整并行 2D grid",
+    "anchor": "l1-2-tiny-inner-2d-grid",
+    "gist": "- tiny-inner（最后一维很小，如 `[17,31]`、`[100,200]`）**禁止**无条件 program-count cap——cap 会剥夺完整 2D grid 并行度，聚合回归（G019 aggressive cap 已删除）。 - tiny-inner 用**自适应 lanes 隔离**（autotune-set SHAPING：tiny-inner 集 `{256w1,128w1,256w2}` 与主集隔离，G014），round-4 +11.8%。 - tiny-outer（如 case"
+   },
+   {
+    "heading": "L1.3 ★★★ 半宽输出必须以原生 dtype store",
+    "anchor": "l1-3-dtype-store",
+    "gist": "- fp16/bf16 case 的输出**必须按半宽 store**，禁止 fp32 store-promote（写字节减半）。冠军统一 kernel 已天然满足；若出现 promote 是缺陷（G020，round-10 证伪后确认冠军无此问题）。 - fp32 case 禁止 dtype 降宽（容差不可突破）。精度门：fp16 atol=9e-2 / bf16 atol=1e-1 / fp32 atol=1e-3 rtol=1.22e-4。"
+   },
+   {
+    "heading": "L1.4 large HBM-bound case 的 tiling 杠杆有限",
+    "anchor": "l1-4-large-hbm-bound-case-tiling",
+    "gist": "- 大 broadcast case（如 `[32,64,128,256]` bf16 67M 元素）在 910B2 上钉在 **HBM 带宽下限**（`aiv_mte2` 0.98-0.99），tiling 杠杆耗尽——大 tile hoisting（G018）只在未饱和前有效；饱和后唯一杠杆是 **HBM 调度**（读侧 scalar-load 消除 G021 / 写侧 write-coalescing）。"
+   },
+   {
+    "heading": "§1.2 Layer 2: 算法骨架（round-11 冠军统一形态）",
+    "anchor": "1-2-layer-2-round-11",
+    "gist": "1. **单 kernel、单 launch、no-autotune**（G017）：统一 persistent work-item loop，固定小 grid，kernel 内 work-item 迭代覆盖全部 shape 类；消除 per-case host-launch / autotune 开销（round-7 +28.8% 的最大单杠杆）。 2. **2D grid**：外层 = 行 program，内层 = 连续块；tiny-inner 保留完整并行度（L1.2）。 3. **读路径 vector ti"
+   },
+   {
+    "heading": "§1.3 Layer 3: 关键技巧",
+    "anchor": "1-3-layer-3",
+    "gist": "- **div/mod 消除**：2D grid + scalar-broadcast（G010/G011）——广播 elementwise 的头号标量瓶颈。 - **outer-row batching** RPO=4（G012）：小 launch case（48/49）0.004→0.135。 - **核内 shape 分发**（G013）：kernel 内 constexpr dispatch 替代多 kernel host 分发（G009 的\"做对\"版本）；SC3 flat-periodic dispatc"
+   },
+   {
+    "heading": "§1.4 常见陷阱",
+    "anchor": "1-4",
+    "gist": "| 陷阱 | 原因 | 避免方法 | | 逐元素 div/mod 索引 | broadcast 坐标反解 | 2D grid + scalar-broadcast（G010/G011, L1.1） | | flat grid-stride persistent | case30 形态误判 | strided-row persistent（G015） | | 无条件 program-count cap | tiny-inner 并行度剥夺 | 仅 SC1 条件 cap（G019 窄版, L1.2） | | fp32"
+   },
+   {
+    "heading": "§1.5 融合搜索基因经验（fusion-search，2026-09-01）",
+    "anchor": "1-5-fusion-search-2026-09-01",
+    "gist": "来源：`triton-optimizer-multi-agent` fusion-search 11 轮进化（基因池 G001–G021），round-8 后 MCTS 扩展；最优 kernel `096e7ed8`（round-11，0.6015x official / **0.690x 统一尺度**）。核心叙事：**scalar 瓶颈（div/mod）→ host 开销（autotune/launch）→ HBM 带宽饱和后的调度杠杆**，三层逐级攻破。"
+   },
+   {
+    "heading": "G017 ★★★ VALIDATED（R7，+28.8% → 0.5737x，kernel `887aaeb9`，route-2）",
+    "anchor": "g017-validated-r7-28-8-0-5737x-kernel-88",
+    "gist": "**Unified Persistent Work-Item Loop，no-autotune single-launch**：固定小 grid + kernel 内 work-item 循环覆盖全部 shape 类，消除 per-case host-launch / autotune 开销。elementwise 家族在 0.44 plateau 后唯一能破局的**结构性**杠杆（gen-5/6 plateau 的答案）。前置：G010/G011（scalar）、G012（batching）、G014（tiny-"
+   },
+   {
+    "heading": "G021 ★★★ VALIDATED（R11，+1.07% → 0.6015x，kernel `096e7ed8`，route-3）",
+    "anchor": "g021-validated-r11-1-07-0-6015x-kernel-0",
+    "gist": "**Read-Side Row-Broadcast Scalar-Load Elimination / HBM scheduling**：SC1 读路径上 vector tile-load + register-broadcast 消除逐元素 scalar gather（读侧冗余在 HBM 带宽 floor 前的最后杠杆）。结构路线中尺寸广播 case +20-46%（idx18 +100%、idx46 +46%、idx42 +24%、idx39 +20%）；探索路线 case47 -27%、case49 -0.9"
+   }
+  ],
+  "key_facts": [
+   "broadcast elementwise 逐元素索引若含 `div`/`mod`（如按 `tl.arange` 平铺后的坐标反解），`aiv_scalar_ratio` 可到 **0.634**，直接主导整 kernel。",
+   "**必须**用 **2D grid（外层行 / 内层连续块）+ scalar-broadcast** 消除逐元素 div/mod（G010/G011，round-2 2.7x）。跨轴 3D broadcast 参照 case_elemwise_broadcast_3d card（先 broadcast 展开+reshape 为 2D）。",
+   "tiny-inner（最后一维很小，如 `[17,31]`、`[100,200]`）**禁止**无条件 program-count cap——cap 会剥夺完整 2D grid 并行度，聚合回归（G019 aggressive cap 已删除）。",
+   "tiny-inner 用**自适应 lanes 隔离**（autotune-set SHAPING：tiny-inner 集 `{256w1,128w1,256w2}` 与主集隔离，G014），round-4 +11.8%。",
+   "tiny-outer（如 case30 `o0=14, n_out=50176`）加 **block-floor>=32** 护栏（round-10 portable 结论，188→156us）。",
+   "fp16/bf16 case 的输出**必须按半宽 store**，禁止 fp32 store-promote（写字节减半）。冠军统一 kernel 已天然满足；若出现 promote 是缺陷（G020，round-10 证伪后确认冠军无此问题）。",
+   "fp32 case 禁止 dtype 降宽（容差不可突破）。精度门：fp16 atol=9e-2 / bf16 atol=1e-1 / fp32 atol=1e-3 rtol=1.22e-4。",
+   "大 broadcast case（如 `[32,64,128,256]` bf16 67M 元素）在 910B2 上钉在 **HBM 带宽下限**（`aiv_mte2` 0.98-0.99），tiling 杠杆耗尽——大 tile hoisting（G018）只在未饱和前有效；饱和后唯一杠杆是 **HBM 调度**（读侧 scalar-load 消除 G021 / 写侧 write-coalescing）。"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/elementwise__add.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

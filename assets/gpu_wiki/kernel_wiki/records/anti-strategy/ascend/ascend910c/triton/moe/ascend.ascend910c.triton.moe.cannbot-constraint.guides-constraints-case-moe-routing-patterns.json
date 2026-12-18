@@ -1,0 +1,116 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-constraint.guides-constraints-case-moe-routing-patterns",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|guides-constraints-case-moe-routing-patterns|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "guides-constraints-case-moe-routing-patterns",
+   "mixture_of_experts",
+   "parallelism",
+   "testing"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'MoE 路由 pattern 与用例覆盖（local/cross/hot/duplicate/collapsed/churn）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoE 路由 pattern 与用例覆盖（local/cross/hot/duplicate/collapsed/churn）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "生成 MoE/EP 任务时应覆盖的路由分布与其验证期望：本地命中、跨 rank、均衡、热点、重复、坍缩与逐轮抖动，给出触发条件、构造方式与必须检查的布局/容量/梯度项。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (MoE 路由 pattern 与用例覆盖（local/cross/hot/duplicate/collapsed/churn）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "生成 MoE/EP 任务时应覆盖的路由分布与其验证期望：本地命中、跨 rank、均衡、热点、重复、坍缩与逐轮抖动，给出触发条件、构造方式与必须检查的布局/容量/梯度项。 **容量贴边**：接收行数正好等于 `ceil(tokens*topk*capacity_factor)`；验证不越界、不静默截断。 **容量溢出**：构造超过上界的接收行数；期望 host 侧**报错并打印实际/上限**，而不是产生错误结果。 **空 rank**：某个 rank 本轮没有任何 route；它仍须参与所有集合调用并正常退出。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 生成 MoE/EP 任务时应覆盖的路由分布与其验证期望：本地命中、跨 rank、均衡、热点、重复、坍缩与逐轮抖动，给出触发条件、构造方式与必须检查的布局/容量/梯度项。"
+  },
+  "observed": "适用：为 MoE/EP 任务设计精度用例与 smoke 用例。 约束条款见 moe_dist_constraints card、 moe_routing_metadata_constraints card、 moe_gradient_constraints card。",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 生成 MoE/EP 任务时应覆盖的路由分布与其验证期望：本地命中、跨 rank、均衡、热点、重复、坍缩与逐轮抖动，给出触发条件、构造方式与必须检查的布局/容量/梯度项。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/case_moe_routing_patterns.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

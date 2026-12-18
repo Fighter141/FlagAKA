@@ -1,0 +1,167 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hfusion-transforms",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hfusion-transforms|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hfusion-transforms",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 变换 Pass 总览（融合 / 向量化 / 合法化 / Tiling 打包等 40+ Pass）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HFusion 变换 Pass 总览（融合 / 向量化 / 合法化 / Tiling 打包等 40+ Pass）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HFusion 方言 40+ 变换 Pass 分类清单（融合调度、向量化、类型合法化、Tiling 打包、形状参数变换、操作变换、缓存符号、Host 与 Triton 适配）及 fuse-ops / auto-vectorize / flatten-ops 关键选项。"
+  },
+  "title": "HFusion 变换 Pass 总览（融合 / 向量化 / 合法化 / Tiling 打包等 40+ Pass）",
+  "summary": "HFusion 方言 40+ 变换 Pass 分类清单（融合调度、向量化、类型合法化、Tiling 打包、形状参数变换、操作变换、缓存符号、Host 与 Triton 适配）及 fuse-ops / auto-vectorize / flatten-ops 关键选项。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "40+ 个变换 Pass 覆盖操作融合、自动调度、自动向量化、类型合法化、Tiling 打包等编译阶段。定义于 `Dialect/HFusion/Transforms/Passes.td`。HACC 侧的设备规格附加与函数重命名见 transforms。"
+   },
+   {
+    "heading": "融合与调度",
+    "anchor": "item",
+    "gist": "| Pass | 作用域 | 功能 | | `hfusion-fuse-ops` | ModuleOp | 张量操作融合，可融合操作 outline 为独立函数 | | `hfusion-auto-schedule` | ModuleOp | 自动调度融合 Kernel，生成 Tiling 参数 | | `hfusion-infer-func-fusion-kind` | FuncOp | 推断函数融合类型 | | `hfusion-infer-out-shapes` | ModuleOp | 生成输出形状推断函数"
+   },
+   {
+    "heading": "向量化",
+    "anchor": "item",
+    "gist": "| Pass | 作用域 | 功能 | | `hfusion-auto-vectorize` | ModuleOp | 自动向量化 Linalg 命名操作 | | `hfusion-auto-vectorize-v2` | ModuleOp | 第二版：Tile + Fuse + Vectorize | | `hfusion-generic-unroller` | FuncOp | 非可向量化 Linalg 操作展开 | | `hfusion-pull-slice-into-vector-function` | M"
+   },
+   {
+    "heading": "类型合法化",
+    "anchor": "item",
+    "gist": "| Pass | 作用域 | 功能 | | `hfusion-legalize-scalar` | FuncOp | 标量操作合法化为张量操作 | | `hfusion-legalize-bf16` | FuncOp | BF16 → FP32 | | `hfusion-legalize-fp8` | FuncOp | FP8 → FP32 | | `hfusion-legalize-bool` | ModuleOp | int8/int1 布尔合法化 | | `hfusion-downgrade-fp64` |"
+   },
+   {
+    "heading": "Tiling 与数据打包",
+    "anchor": "tiling",
+    "gist": "| Pass | 作用域 | 功能 | | `hfusion-pack-tiling-data` | ModuleOp | 动态 Tiling 信息打包为结构体（参数语义见 kernel_args） | | `hfusion-constantize-tiling-data` | ModuleOp | Tiling 与 Device 函数间传播常量 | | `hfusion-add-ffts-addr` | ModuleOp | 添加 FFTS 基地址参数 |"
+   },
+   {
+    "heading": "形状与参数变换",
+    "anchor": "item",
+    "gist": "| Pass | 作用域 | 功能 | | `hfusion-tensor-results-to-out-params` | ModuleOp | 张量结果移至输出参数（out-param 约定） | | `hfusion-hoist-tensor-empty` | ModuleOp | tensor.empty 提升为函数参数并合并 | | `hfusion-simplify-vf-arg` / `hfusion-merge-vf` | ModuleOp | 简化 / 合并 VF 函数 | | `hfusion-"
+   },
+   {
+    "heading": "操作变换",
+    "anchor": "item",
+    "gist": "| Pass | 作用域 | 功能 | | `hfusion-convert-generic-to-named` | FuncOp | linalg.generic → 命名操作 | | `hfusion-flatten-ops` | FuncOp | 展平 Linalg / HFusion 操作 | | `hfusion-inline-brc` | FuncOp | 内联广播类操作 | | `hfusion-outline-single-op` | FuncOp | Outline 单 Linalg 操作为 Ke"
+   },
+   {
+    "heading": "缓存与符号",
+    "anchor": "item",
+    "gist": "| Pass | 作用域 | 功能 | | `hfusion-cache-io` / `hfusion-cache-io-for-return-arg` / `hfusion-recache-io` / `hfusion-remove-cache-io` | FuncOp | IO 缓存的添加 / 返回参数缓存 / 重缓存 / 移除 | | `hfusion-fold-symbolic-dim` / `hfusion-unfold-symbolic-dim` | FuncOp | tensor.dim ↔ Symb"
+   },
+   {
+    "heading": "Host 函数与 Triton 适配",
+    "anchor": "host-triton",
+    "gist": "| Pass | 作用域 | 功能 | | `hfusion-wrap-host-func` | ModuleOp | Host 辅助函数包装（绑定机制见 host_device_binding） | | `adapt-triton-kernel` | ModuleOp | 适配 Triton 入口 Kernel |"
+   },
+   {
+    "heading": "hfusion-fuse-ops",
+    "anchor": "hfusion-fuse-ops",
+    "gist": "| 选项 | 类型 | 默认 | 说明 | | `output-mode` | OutputMode | Multiple | Outline 函数输出模式 | | `fusion-mode` | FusionKind | Unknown | 融合类型（取值见 attributes_enums card） | | `always-inline` | bool | false | 始终内联 outline 函数 | | `move-out-to-param` | bool |"
+   },
+   {
+    "heading": "hfusion-auto-vectorize / auto-vectorize-v2",
+    "anchor": "hfusion-auto-vectorize-auto-vectorize-v2",
+    "gist": "| 选项 | 默认 | 说明 | | `vector-length` | 256 | 向量长度（字节） | | `peel-loops` | false | 尝试剥离循环 | | `max-vectorize-axes` | -1 | 最大向量化轴数 | | `tree-reduce` | false | 树形归约 | | `max-fused-ops`（v2） | 15 | 单融合节点最大操作数 | | `enable-multiple-consumer-fusion`（v2） | false | 多消费者融合"
+   },
+   {
+    "heading": "hfusion-flatten-ops",
+    "anchor": "hfusion-flatten-ops",
+    "gist": "| 选项 | 默认 | 说明 | | `flatten-mode` | Greedy | 展平模式（Greedy/Tidy） | | `skip-host` | false | 跳过 Host 函数 | | `multi-dynamic-shape` | true | 折叠多个动态形状 | | `register-based` | false | 基于寄存器的展平 | | `skip-scope` | true | 存在 scope 时跳过 | 相关：overview card、[tran"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hfusion/transforms.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,139 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.spec-sheet.ascend910c",
+ "type": "spec-sheet",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": "ascend910c",
+  "compute_capability": "DAV_2201",
+  "sm_arch": "c220"
+ },
+ "facts": {
+  "summary": "Huawei Ascend 910C (Atlas A3, dual-die DaVinci V220 package, Ascend910_93xx, NpuArch 2201) SIMD-only NPU with 40 to 48 AICores (80 to 96 AIVs), 128 GB HBM, ~1.6 TB/s dual-die bandwidth, 192 KB UB/AIV, and 128 KB L0C/AIC.",
+  "peak_compute": [],
+  "memory": {
+   "capacity_gb": 128,
+   "kind": "HBM2e / HBM3 (dual-die total)",
+   "bandwidth_tb_s": 1.6,
+   "bus_width_bits": null,
+   "l2_cache_mb": 128,
+   "l2_cache_mb_per_die": 64,
+   "ub_kb_per_aiv": 192,
+   "ub_kb_per_aicore": 384,
+   "l1_kb_per_aic": 512,
+   "l0a_kb_per_aic": 64,
+   "l0b_kb_per_aic": 64,
+   "l0c_kb_per_aic": 128,
+   "bt_kb_per_aic": 1,
+   "provenance": "architecture-analysis"
+  },
+  "compute_units": {
+   "dies_per_package": 2,
+   "aicore_count_min": 40,
+   "aicore_count_max": 48,
+   "aiv_per_aicore": 2,
+   "aiv_count_min": 80,
+   "aiv_count_max": 96,
+   "npu_arch": 2201,
+   "programming_model": "SIMD-only",
+   "structured_sparsity_4to2": true,
+   "soc_variants": [
+    "Ascend910_9392",
+    "Ascend910_9391",
+    "Ascend910_9382",
+    "Ascend910_9381",
+    "Ascend910_9372",
+    "Ascend910_9362"
+   ],
+   "pipelines": [
+    "CUBE",
+    "VEC",
+    "MTE1",
+    "MTE2",
+    "MTE3",
+    "FIXP"
+   ],
+   "provenance": "architecture-analysis"
+  },
+  "deltas_vs": [
+   {
+    "product": "ascend910b",
+    "changes": [
+     {
+      "field": "memory.capacity_gb",
+      "from": 64,
+      "to": 128,
+      "delta_pct": 100.0,
+      "note": "Two DaVinci V220 dies in one A3 package"
+     },
+     {
+      "field": "compute_units.aicore_count_max",
+      "from": 24,
+      "to": 48,
+      "delta_pct": 100.0,
+      "note": "40-48 AICores (80-96 AIVs) across two dies"
+     }
+    ]
+   },
+   {
+    "product": "ascend950",
+    "changes": [
+     {
+      "field": "memory.ub_kb_per_aiv",
+      "from": 256,
+      "to": 192,
+      "delta_pct": -25.0,
+      "note": "192 KB UB on A3 vs 256 KB on A5; 256 KB tiles overflow on 910C"
+     },
+     {
+      "field": "memory.l0c_kb_per_aic",
+      "from": 256,
+      "to": 128,
+      "delta_pct": -50.0,
+      "note": "128 KB L0C on A3 vs 256 KB on A5"
+     },
+     {
+      "field": "memory.bt_kb_per_aic",
+      "from": 4,
+      "to": 1,
+      "delta_pct": -75.0,
+      "note": "1 KB bias table on DAV_2201 vs 4 KB on DAV_3510"
+     },
+     {
+      "field": "compute_units.programming_model",
+      "from": "SIMT+SIMD",
+      "to": "SIMD-only",
+      "delta_pct": null,
+      "note": "arch22 has no SIMT warp/threadIdx execution path"
+     }
+    ]
+   }
+  ],
+  "unavailable": {
+   "peak_compute": "Sub-models Ascend910_9362..9392 differ in active core bin (40 to 48 AICores) and clock; measure dense MMAD throughput on the active SoC returned by acl.get_soc_name().",
+   "bus_width_bits": "Not exposed in CANN arch headers; use bandwidth_tb_s (~1.6 TB/s dual-die sum) or measure via aclrtEvent DMA sweep."
+  },
+  "usage_notes": [
+   "CANN compiles Ascend 910C (Ascend910_93xx) under BUILD_MODE=c220 / arch22 (same ISA family as 910B, NpuArch=2201).",
+   "Supports 4:2 structured sparsity (sparsity=1) and S32/U32 atomics; always size UB tiles against 192 KB (with 2-3x auto-multi-buffering) and L0C tiles against 128 KB."
+  ]
+ },
+ "provenance": {
+  "evidence_class": "architecture-analysis",
+  "sources": [
+   {
+    "title": "CANNBot target_ascend910c (Atlas A3 dual-die DaVinci V220) specification",
+    "kind": "internal-note",
+    "ref": "cannbot-knowledge/common/platforms/concepts/target_ascend910c"
+   },
+   {
+    "title": "MindSpore AKG hardware_aliases registry (d803 = Atlas A3 / ascend910_93xx)",
+    "kind": "vendor-doc",
+    "ref": "akg/akg_agents/op/skill/hardware_aliases"
+   }
+  ],
+  "last_verified": "2026-12-17"
+ }
+}

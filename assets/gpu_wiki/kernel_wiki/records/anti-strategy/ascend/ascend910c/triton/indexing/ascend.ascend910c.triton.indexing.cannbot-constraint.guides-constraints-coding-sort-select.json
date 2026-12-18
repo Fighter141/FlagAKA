@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-constraint.guides-constraints-coding-sort-select",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-constraints-coding-sort-select|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "ascend",
+   "cannbot-constraint",
+   "compute-indexing",
+   "compute-ordering",
+   "design",
+   "guides-constraints-coding-sort-select",
+   "implementation-masking",
+   "implementation-memory_management"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'Sort/Select 算子优化' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Sort/Select 算子优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend 不支持 break/continue/return 和 Python if 分支，必须用 tl.where + mask 实现条件逻辑。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (Sort/Select 算子优化) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "Triton Ascend 不支持 break/continue/return 和 Python if 分支，必须用 tl.where + mask 实现条件逻辑。 用**内存值**（如将 score 设为哨兵值）表示\"已选/已抑制\"状态，而非标量 flag 用 `tl.where` 做所有条件选择，不用 Python `if` 用 `mask=` 参数控制 `tl.load`/`tl.store` 的执行",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: Triton Ascend 不支持 break/continue/return 和 Python if 分支，必须用 tl.where + mask 实现条件逻辑。"
+  },
+  "observed": "适用于需要迭代选择元素的算子：NMS、TopK、ArgSort 等",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: Triton Ascend 不支持 break/continue/return 和 Python if 分支，必须用 tl.where + mask 实现条件逻辑。",
+  "implementation": {
+   "snippet": "```python\n# 模式：selection-sort 风格的迭代选择\nfor step in range(max_select):\n# 1. 线性扫描找最优候选\n    best_idx = -1\n    best_score = threshold\n    for i in range(n_elements):\n        score = tl.load(scores_ptr + i)\n        higher = (score > best_score) & active\n        best_idx = tl.where(higher, i, best_idx)\n        best_score = tl.where(higher, score, best_score)\n\n# 2. 检查是否找到有效候选\n    found = (best_idx != -1) & active\n\n# 3. 记录结果（仅当 found 时）\n    tl.store(output_ptr + count, best_idx.to(tl.int32), mask=found)\n    count = tl.where(found, count + 1, count)\n\n# 4. 标记已选（通过修改内存状态）\n    tl.store(scores_ptr + best_idx, sentinel_value, mask=found)\n\n# 5. 根据选中元素更新其他元素状态（算子特定逻辑）\n# ... 例如 NMS 中计算 IoU 并抑制重叠 box\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/coding_sort_select.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

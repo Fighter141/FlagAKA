@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.guides-operator-playbooks-math-compute-hyenafftsizepad",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|guides-operator-playbooks-math-compute-hyenafftsizepad|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "hyenafftsizepaddingrfft"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-reduction",
+   "guides-operator-playbooks-math-compute-hyenafftsizepad",
+   "implementation",
+   "implementation-masking",
+   "implementation-pipeline",
+   "precision",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HyenaFftSizePaddingRfft 算子（transformation-compute） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HyenaFftSizePaddingRfft 算子（transformation-compute） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: transformationcompute（自定义 FFT / RFFT 类）。"
+  },
+  "title": "HyenaFftSizePaddingRfft 算子（transformation-compute） 实现手册",
+  "summary": "算子类别: transformationcompute（自定义 FFT / RFFT 类）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 math_compute_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§3 HyenaFftSizePaddingRfft 算子（transformation-compute）",
+    "anchor": "3-hyenafftsizepaddingrfft-transformation",
+    "gist": "**算子类别**: `transformation-compute`（自定义 FFT / RFFT 类） **典型特征**: 实数输入序列 → 复数频谱输出；输出维度为 `seqlen + 1`；输入需 zero-pad 到 `fft_size = 2 * seqlen`；计算密集型；seqlen 可为 2 的幂或任意正整数 **性能基准**: 49 cases 全过，几何平均加速比 **2.4482x**（vs PyTorch），Phase 4 相对 Phase 3 基线（0.0079x）提升约 **310x**"
+   },
+   {
+    "heading": "L1.1 必须按 seqlen 是否为 2 的幂拆分 butterfly / Bluestein 双路径",
+    "anchor": "l1-1-seqlen-2-butterfly-bluestein",
+    "gist": "- **必须**为 2 的幂 `seqlen` 实现 Cooley-Tukey butterfly kernel（`fft_size = 2*seqlen` 也是 2 的幂）。 - **必须**为非 2 的幂 `seqlen` 实现 Bluestein (chirp-z) 卷积 kernel。 - **禁止**用单一 butterfly kernel 处理所有长度。 - **Why:** butterfly 要求 fft_size 为 2 的幂；非 2 的幂时直接 DFT 精度不达标（matched_ratio <"
+   },
+   {
+    "heading": "L1.2 必须将 grid 上限限制为实际 Vector Core 数",
+    "anchor": "l1-2-grid-vector-core",
+    "gist": "（见 §1 M5 / GC-1） - **禁止**无限制 launch grid（如 `grid = total_work`）。 - **必须**在 Host 侧用 `grid_size = min(total_work, num_cores)`，当前平台 `num_cores = 48`。"
+   },
+   {
+    "heading": "L1.3 butterfly / Bluestein 内部 FFT 必须使用临时 real/imag buffer",
+    "anchor": "l1-3-butterfly-bluestein-fft-real-imag-b",
+    "gist": "- **禁止**在输出 tensor 上直接做 in-place butterfly 运算。 - **必须**先将输入 zero-pad 到临时 `tmp_real` / `tmp_imag` buffer，完成 FFT 后再归一化写回输出。 - **Why:** Cooley-Tukey 是 in-place 算法，但输入长度（`seqlen`）和输出长度（`num_freq = seqlen + 1`）不同，且 RFFT 输出是复数。 - **How to apply:** Host 侧申请 `tmp_real"
+   },
+   {
+    "heading": "L1.4 输出必须除以 fft_size 做归一化",
+    "anchor": "l1-4-fft-size",
+    "gist": "（见 §1 M6） - **必须**在 butterfly、Bluestein 两种实现的最后一步都除以 `fft_size`。 - **Why:** 与 PyTorch `torch.fft.rfft` 的归一化约定一致，否则输出幅度不一致、精度失败。 - **How to apply:** butterfly 在最后 `tl.store` 前除；Bluestein 在 post kernel 中 `X[k] = w[k] * c[k] / N`。"
+   },
+   {
+    "heading": "L1.5 禁止在 kernel 内做动态 shape 的二维索引计算",
+    "anchor": "l1-5-kernel-shape",
+    "gist": "- **必须**将多维索引展平为 1D offset 传入 kernel。 - **Why:** Triton Ascend 对动态多维索引支持差，易产生 PyTorch fallback 或性能退化。 - **How to apply:** Host 侧计算 `x_base = seq_idx * seqlen`、`out_base = seq_idx * num_freq` 等线性偏移。"
+   },
+   {
+    "heading": "L1.6 Bluestein chirp 角度必须模归约",
+    "anchor": "l1-6-bluestein-chirp",
+    "gist": "（见 §1 M6） - **必须**在计算 chirp `w[n] = exp(-πi·n²/N)` 时对角度做模归约：`n2_mod = (n * n) % (2 * N)`，`angle = -π * n2_mod / N`。 - **禁止**直接 `angle = -π * n * n / N`（大 n 时 cos/sin 精度差，7+ case 精度失败）。 - **Why:** NPU 的 `tl.math.cos/sin` 输入范围有限，大角度精度退化；模归约后角度 ∈ [-π, π]，精度稳定。"
+   },
+   {
+    "heading": "L1.7 禁止 PyTorch 退化：Bluestein 缓存逻辑必须内联到 forward()",
+    "anchor": "l1-7-pytorch-bluestein-forward",
+    "gist": "（见 GC-4 相关） - **禁止**将 Bluestein chirp / twiddle 缓存逻辑封装成 `self._get_xxx()` 辅助方法。 - **必须**在 `forward()` 内用 `if cache_key in self._cache: ... else: ...` 内联。 - **Why:** AST 验证器（`validate_triton_impl.py`）会把 `self.xxx()` 调用误判为 PyTorch 退化（Type3）。 - **How to apply:**"
+   },
+   {
+    "heading": "L3.1 Cooley-Tukey j 循环向量化",
+    "anchor": "l3-1-cooley-tukey-j",
+    "gist": "**效果**: Phase 4 实测 4x 提升（0.086x → 0.35x）。twiddle 因子只在 j 变化时重算，k 循环内复用。 **可替代方向**: 合并 (k,j) 为 1D tile 可减少 k 循环迭代，但需用整数除法分解 k_idx/j_idx，在 NPU 上实测更慢（0.039x）。"
+   },
+   {
+    "heading": "L3.2 早期 butterfly 阶段用 split/join/reshape 实现连续访存（突破）",
+    "anchor": "l3-2-butterfly-split-join-reshape",
+    "gist": "**问题**: 传统 j-vectorized butterfly 在早期阶段 mask 利用率极低： - s=1 (half_m=1): 1/64 = 1.56% lanes 有效 - s=2 (half_m=2): 2/64 = 3.12% lanes 有效 **突破**: 利用早期 stage 的 twiddle factor 退化为常数（w=1, ±1, ±i），将「(k,j) 二维索引加载」改为「连续加载整块 + reshape + split 取出 u/v 列」： **效果**: 几何平均加速比 0.4"
+   },
+   {
+    "heading": "L3.3 out-of-place vectorized bit-reverse gather（突破）",
+    "anchor": "l3-3-out-of-place-vectorized-bit-reverse",
+    "gist": "**问题**: 禁止向量化 in-place bit-reversal（数据冒险），但标量循环极慢。 **突破**: 使用独立 src/dst 缓冲区，做 out-of-place 向量化 gather： **Why 安全**: dst[n] = src[rev[n]]，src 和 dst 是不同 buffer，无 in-place 冒险。 **代价**: 额外一次 buffer 分配 + 一次拷贝 pass，但相对于标量循环的收益（10x+）值得。"
+   }
+  ],
+  "key_facts": [
+   "**必须**为 2 的幂 `seqlen` 实现 Cooley-Tukey butterfly kernel（`fft_size = 2*seqlen` 也是 2 的幂）。",
+   "**必须**为非 2 的幂 `seqlen` 实现 Bluestein (chirp-z) 卷积 kernel。",
+   "**禁止**用单一 butterfly kernel 处理所有长度。",
+   "**Why:** butterfly 要求 fft_size 为 2 的幂；非 2 的幂时直接 DFT 精度不达标（matched_ratio < 0.9），Bluestein 是唯一可行路径。",
+   "**How to apply:** Host 侧 `is_power_of_two = (seqlen & (seqlen-1)) == 0` 分支。",
+   "**禁止**无限制 launch grid（如 `grid = total_work`）。",
+   "**必须**在 Host 侧用 `grid_size = min(total_work, num_cores)`，当前平台 `num_cores = 48`。",
+   "**禁止**在输出 tensor 上直接做 in-place butterfly 运算。"
+  ],
+  "implementation": {
+   "snippet": "```python\nfft_size = 2 * seqlen\nnum_freq = seqlen + 1\ntotal_seq = batch * channels\nnum_cores = 48\n\nis_power_of_two = (seqlen & (seqlen - 1)) == 0\nif is_power_of_two:\n    num_stages = fft_size.bit_length() - 1\n    allocate tmp_real, tmp_imag shape [batch, channels, fft_size]\n    grid = (min(total_seq, num_cores),)\n    launch hyena_fft_butterfly_kernel[grid](\n        x, real_out, imag_out, tmp_real, tmp_imag,\n        batch, channels, seqlen, fft_size, num_freq, num_stages,\n        BLOCK_SIZE_B=64\n    )\nelse:\n# Bluestein\n    m = 1 << (2 * fft_size - 1).bit_length()  # next_pow2(2N-1)\n# cache chirp_w, v_fft by (seqlen, device)\n    allocate tmp_real, tmp_imag shape [batch, channels, m]\n    launch prep_kernel, complex_butterfly_kernel (FFT), complex_mul_kernel,\n          complex_butterfly_kernel (IFFT), post_kernel\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/math_compute__hyenafftsizepaddingrfft.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

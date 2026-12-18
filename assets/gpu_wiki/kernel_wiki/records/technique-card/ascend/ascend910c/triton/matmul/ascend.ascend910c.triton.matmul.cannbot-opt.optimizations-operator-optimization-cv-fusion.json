@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-operator-optimization-cv-fusion",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-operator-optimization-cv-fusion|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "data_movement-layout_transform",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-cv-fusion",
+   "programming_model-execution_unit-cube",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Ascend CV 融合算子生成方法论 — CV 融合篇",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "CV 融合算子的本质是 Cube-Vector 异构核心间的数据流水线。"
+  },
+  "technique": "Ascend CV 融合算子生成方法论 — CV 融合篇",
+  "what": "CV 融合算子的本质是 Cube-Vector 异构核心间的数据流水线。 — 基于 Sparse Flash Attention (SFA) 等 CV 融合算子优化实践总结 适用范围：所有需要 Cube-Vector 异构核间数据流水线的 Triton-Ascend 算子 ---",
+  "when": "- **适用条件**：CV 融合类算子（存在 Cube-Vector 混合计算，如 FlashAttention、Matmul+Bias+GELU 等） - **命中条件**：中间结果通过 GM 回退 或 存在多 scope 交替（>2 个 scope 切换）或 存在多 step 但未启用 Batch 流水线。**本优化点含 3 个子文档，命中后可依次加载 `references-operators-cv-fusion card`（主流程）、`references/operators/cv-fusion-pingpon",
+  "caveats": [
+   "**适用条件**：CV 融合类算子（存在 Cube-Vector 混合计算，如 FlashAttention、Matmul+Bias+GELU 等）",
+   "**命中条件**：中间结果通过 GM 回退 或 存在多 scope 交替（>2 个 scope 切换）或 存在多 step 但未启用 Batch 流水线。**本优化点含 3 个子文档，命中后可依次加载 `references-operators-cv-fusion card`（主流程）、`references-operators-cv-fusion-pingpong card`（Batch 流水线）、`references-operators-cv-fusion-tiling card`（Tiling 重评估），不受「一次只能参考一个文档」限制。**",
+   "**Cube 生产者** → **Vector 消费者**：`al.fixpipe`（L0C → UB）",
+   "**Vector 生产者** → **Cube 消费者**：`al.copy`（UB → L1，需 NZ 格式转换）"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# Cube scope\nresult_full = tl.dot(a_full, tl.trans(b_load))  # [BLOCK_M, BLOCK_N] in L0C\nal.fixpipe(result_full, result_ub,\n           al.FixpipeDMAMode.NZ2ND,\n           al.FixpipeDualDstMode.ROW_SPLIT)\n\n# Vector scope\nresult_sub = bl.to_tensor(result_ub)  # 每个 sub-core 自动拿到 HALF_BLOCK_M 行\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/cv_fusion.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

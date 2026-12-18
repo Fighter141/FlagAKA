@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.guides-operator-playbooks-quantization-dynamicquant",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|guides-operator-playbooks-quantization-dynamicquant|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "dynamicquant"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "compute-quantization",
+   "guides-operator-playbooks-quantization-dynamicquant",
+   "implementation",
+   "implementation-masking",
+   "implementation-memory_management",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): DynamicQuant 算子（reduction + element-wise 复合） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): DynamicQuant 算子（reduction + element-wise 复合） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: reduction + elementwise 复合（perrow max_abs reduction + 量化）。"
+  },
+  "title": "DynamicQuant 算子（reduction + element-wise 复合） 实现手册",
+  "summary": "算子类别: reduction + elementwise 复合（perrow max_abs reduction + 量化）。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 quantization_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§2 DynamicQuant 算子（reduction + element-wise 复合）",
+    "anchor": "2-dynamicquant-reduction-element-wise",
+    "gist": "**算子类别**: `reduction` + `element-wise` 复合（per-row max_abs reduction + 量化） **典型特征**: 输入 x `[M, K]` 或 `[B, M, K]` (fp16/bf16) + 可选 smooth_scales `[K]`，输出 int8 quant + float32 scale `[M]`。算法要求两阶段：pass1 计算 per-row max_abs → scale，pass2 用 scale 量化 **性能基准**: 42/42 v"
+   },
+   {
+    "heading": "§2.0 破例归档说明",
+    "anchor": "2-0",
+    "gist": "本版本 geomean 0.3604x，远低于归档阈值 1.0x 和用户目标 0.6x。破例归档理由： 1. **架构限制典型案例**：Triton DSL 无法暴露 CCE 级 UB 软件管理，memory-bound 算子大 K 场景必然 2-pass HBM，与 torch 单遍融合 kernel 存在结构性带宽劣势。这是**已知不可优化**的场景。 2. **7 种失败优化方向**：记录已验证无效的优化策略，避免后续任务重复踩坑。 3. **量化类算子复用价值**：后续做 per-group quant /"
+   },
+   {
+    "heading": "L1.1 大 K (>8192) 场景必然 2-pass HBM，禁止期望超越 torch（架构限制）",
+    "anchor": "l1-1-k-8192-2-pass-hbm-torch",
+    "gist": "- **必须**认识到：DynamicQuant 在 K > 8192 时，整行无法放入 UB (192KB)，必须分块处理，导致 x 被从 HBM 读取两次（pass1 max_abs + pass2 quant）。 - **禁止**在 K > 8192 场景期望通过 tile 优化、循环重排等手段超越 torch。torch 的 CCE 底层算子是**单遍融合 kernel**——在 UB 中缓存分块数据，pass1 计算 max_abs 后直接在 UB 中完成 pass2 量化，全程只从 HBM 读取 x 一"
+   },
+   {
+    "heading": "L1.2 禁止用 L2 cache 命中作为 2-pass 优化手段（已验证无效，负面经验/失败方向）",
+    "anchor": "l1-2-l2-cache-2-pass",
+    "gist": "- **禁止**在单 kernel 内用两个循环（pass1 max_abs → pass2 quant）期望 L2 cache 保留 pass1 的数据供 pass2 复用。 - **Why:** 实测无改善（0.37x），L2 cache 在大 K 场景未有效保留数据。Ascend L2 cache 容量和替换策略不适合跨 pass 数据复用。 - **How to apply:** 2-pass 就是 2-pass HBM，不要试图用 L2 cache \"欺骗\" 成 single-pass。"
+   },
+   {
+    "heading": "L1.3 禁止用非对称 BLOCK_K 优化 2-pass（已验证无效，负面经验/失败方向）",
+    "anchor": "l1-3-block-k-2-pass",
+    "gist": "- **禁止**给 pass1 (max_abs) 用大 BLOCK_K (8192/16384)、pass2 (quant) 用小 BLOCK_K (4096)，期望减少 pass1 的中间量。 - **Why:** 实测无显著改善。瓶颈是 HBM 带宽而非中间量寄存器压力。 - **How to apply:** 两个 pass 用相同 BLOCK_K 即可。"
+   },
+   {
+    "heading": "L1.4 禁止用 bf16 max_abs 避免 fp32 膨胀（已验证无效，负面经验/失败方向）",
+    "anchor": "l1-4-bf16-max-abs-fp32",
+    "gist": "- **禁止**在 bf16 精度下计算 max_abs，期望避免 fp32 的 4x 内存膨胀。 - **Why:** 实测无改善。max_abs 的精度需求使 bf16 中间结果仍需转 fp32 累积，且膨胀发生在寄存器而非 HBM。 - **How to apply:** 直接用 fp32 累积 max_abs。"
+   },
+   {
+    "heading": "L1.5 禁止用 inv_scale 乘法替代除法（已验证反而回退，负面经验/失败方向）",
+    "anchor": "l1-5-inv-scale",
+    "gist": "- **禁止**用 `x * (1/scale)` 替代 `x / scale` 期望加速。 - **Why:** 实测反而回退。Ascend 的乘法和除法延迟相近，额外的 `1/scale` 计算和 inv_scale reshape 反而增加开销。 - **How to apply:** 直接用 `x / scale` 或在 kernel 内 `inv_scale = 1.0 / scale` 后 broadcast 乘法——两者性能相近，选可读性更好的。"
+   },
+   {
+    "heading": "L1.6 禁止在大 K 场景用 BLOCK_M > 1（UB 溢出）",
+    "anchor": "l1-6-k-block-m-1-ub",
+    "gist": "- **禁止**在 K > 4096 场景用 `BLOCK_M > 1` 的 2D tile，会导致 UB 容量溢出。 - **Why:** UB 容量 192KB，`BLOCK_M * BLOCK_K * sizeof(fp32)` 易超限。大 K 时必须 `BLOCK_M = 1` 或极小值。 - **How to apply:** `_choose_block_size`: `cols >= 512` 用 `(8, 512)`；否则 `block_m = max(1, min(32, 4096 // bloc"
+   },
+   {
+    "heading": "L1.7 Triton DSL 无法暴露 CCE 级优化（架构限制，禁止尝试）",
+    "anchor": "l1-7-triton-dsl-cce",
+    "gist": "- **禁止**尝试以下 CCE 级优化，Triton DSL 不支持： - 软件管理 UB 的分块缓存（在 UB 中保留 pass1 数据供 pass2 使用） - 跨核同步原语（atomic max + barrier 实现单遍跨块 reduction） - DMA 异步传输与计算的 overlap - **Why:** 这些是 torch CCE 单遍融合 kernel 的核心优化手段，Triton DSL 层面无法表达。 - **How to apply:** 遇到 memory-bound + 跨 pas"
+   },
+   {
+    "heading": "L1.8 小 K (≤4096) 必须用 single-pass fused kernel（可达 1.0x+）",
+    "anchor": "l1-8-k-4096-single-pass-fused-kernel-1-0",
+    "gist": "- **必须**在 K ≤ 4096 时用 single-pass fused kernel——整行一次性加载到 UB，单遍完成 max_abs + 量化。 - **Why:** 小 K 整行可放入 UB，避免 2-pass HBM，可达甚至超越 torch 性能（实测部分 case 1.192x）。 - **How to apply:** `_choose_block_size` 根据 cols 选择 BLOCK_N = pow2(cols)，整行单块处理。"
+   },
+   {
+    "heading": "L1.9 必须用 tl.cast overflow_mode='saturate' 替代手动 clamp",
+    "anchor": "l1-9-tl-cast-overflow-mode-saturate-clam",
+    "gist": "- **必须**用 `tl.cast(q, tl.int8, overflow_mode='saturate')` 把浮点量化结果转为 int8，禁止手动 `tl.maximum(tl.minimum(q, 127), -128)`。 - **Why:** `overflow_mode='saturate'` 是 Ascend 硬件原生支持的饱和转换，比手动 clamp 更快且精度一致。 - **How to apply:**"
+   }
+  ],
+  "key_facts": [
+   "**必须**认识到：DynamicQuant 在 K > 8192 时，整行无法放入 UB (192KB)，必须分块处理，导致 x 被从 HBM 读取两次（pass1 max_abs + pass2 quant）。",
+   "**禁止**在 K > 8192 场景期望通过 tile 优化、循环重排等手段超越 torch。torch 的 CCE 底层算子是**单遍融合 kernel**——在 UB 中缓存分块数据，pass1 计算 max_abs 后直接在 UB 中完成 pass2 量化，全程只从 HBM 读取 x 一次。",
+   "**Why:** 实测带宽：torch 818 GB/s (68% HBM 峰值)，triton 277 GB/s (23% HBM 峰值)。2x HBM 读取 = 2x 带宽劣势，这是架构层面的硬限制。",
+   "**How to apply:** 大 K 场景直接接受 0.2x~0.3x 加速比，不要浪费优化轮次。把精力放在小 K (≤4096) 场景的 single-pass 优化上。",
+   "**禁止**在单 kernel 内用两个循环（pass1 max_abs → pass2 quant）期望 L2 cache 保留 pass1 的数据供 pass2 复用。",
+   "**Why:** 实测无改善（0.37x），L2 cache 在大 K 场景未有效保留数据。Ascend L2 cache 容量和替换策略不适合跨 pass 数据复用。",
+   "**How to apply:** 2-pass 就是 2-pass HBM，不要试图用 L2 cache \"欺骗\" 成 single-pass。",
+   "**禁止**给 pass1 (max_abs) 用大 BLOCK_K (8192/16384)、pass2 (quant) 用小 BLOCK_K (4096)，期望减少 pass1 的中间量。"
+  ],
+  "implementation": {
+   "snippet": "```python\nq = tl.where(q >= 0, q + 0.5, q - 0.5)   # round to nearest\n  q = tl.cast(q, tl.int8, overflow_mode='saturate')   # saturate to [-128, 127]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/quantization__dynamicquant.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

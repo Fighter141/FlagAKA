@@ -1,0 +1,46 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-vector-reduction-ops",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.hir.vreduce",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220",
+    "arch35"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "%val, %idx = hivm.hir.vreduce <max_with_index>\n             ins(%src : tensor<23x77xf32>)\n             outs(%dst_val, %dst_idx : tensor<23x1xf32>, tensor<23x1xi32>)\n             unsigned_src = false tie_break_left = true reduce_dims = [1]\n             -> tensor<23x1xf32>, tensor<23x1xi32>"
+  ],
+  "semantics": "hivm.hir.vreduce 归约操作语义：11 种归约类型（sum/prod/max/min/带索引/any/all/位归约）、reduce_dims 属性、with_index 双输出、unsigned_src 与 tie_break_left、keepdims 式输出与各芯片降级差异。",
+  "constraints": [
+   "→ `hfusion.reduce` / `hfusion.reduce_with_index`。",
+   "**Reg-based 实现**（A5：Ascend310B / 950）：仅 max/min_with_index 在访存对齐非法（缺 StridedLayoutAttr）时降级。",
+   "**Mem-based 实现**（A2/A3：910B / 910_93）：sum/prod/max/min/xori 遇 i64 降级；max/min_with_index 遇 i64/i32/i16 恒降级、f16/f32/bf16 flatten rank>2 降级；any/all/ori/andi 从不降级。"
+  ]
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM 归约运算（hivm.hir.vreduce）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_reduction_ops"
+   }
+  ]
+ }
+}

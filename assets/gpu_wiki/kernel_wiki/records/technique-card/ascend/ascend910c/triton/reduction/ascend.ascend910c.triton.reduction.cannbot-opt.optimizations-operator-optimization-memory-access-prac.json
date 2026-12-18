@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-opt.optimizations-operator-optimization-memory-access-prac",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|optimizations-operator-optimization-memory-access-prac|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-elementwise-arithmetic",
+   "compute-reduction",
+   "data_movement-memory_access",
+   "implementation-masking",
+   "optimization",
+   "optimizations-operator-optimization-memory-access-prac",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton reduction kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 内存访问优化实践",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "对于 2D 张量，使用 tl.make_block_ptr 可简化索引并提升访存效率：。"
+  },
+  "technique": "内存访问优化实践",
+  "what": "对于 2D 张量，使用 tl.make_block_ptr 可简化索引并提升访存效率：。 — | 算子类型 | 推荐 BLOCK_SIZE | 说明 | | Element-wise | 1024–2048 | 平衡并行度与资源占用 | | Reduce | 256 / 128 | 归约需要更多寄存器 | | MatMul | M=128, K=256, N=256（或 128/128/32） | 满足 512B 行宽对齐 |",
+  "when": "- **不触发**：算子不含本卡所列代码特征时不适用。 - **失效**：切分策略或 kernel 结构变更后，本卡基于旧结构的结论需重新判定。",
+  "caveats": [
+   "**2D数据**: 优先使用 `tl.make_block_ptr` 配合 `boundary_check`，自动优化内存合并",
+   "**步幅设计**: 仔细设计stride参数，错误设置会严重影响性能",
+   "**数据布局**: 保持内存访问的连续性和局部性",
+   "**256B**：基础对齐单位"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 2D 块访问示例\nptr = tl.make_block_ptr(\n    base=a_ptr,\n    shape=(M, K),\n    strides=(K, 1),\n    offsets=(block_m * BLOCK_M, 0),\n    block_shape=(BLOCK_M, BLOCK_K),\n    order=(1, 0)\n)\na = tl.load(ptr, boundary_check=(0, 1), padding=\"zero\")\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/memory_access_practice.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,152 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ascend-ext-buffer-model",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ascend-ext-buffer-model|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ascend-ext-buffer-model",
+   "ascend",
+   "cannbot-doc",
+   "implementation-memory_management",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Buffer 编程模型（bl.alloc / to_buffer / to_tensor / subview）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Buffer 编程模型（bl.alloc / to_buffer / to_tensor / subview）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend Buffer 编程模型：显式控制 UB/L1/L0C/GM 地址空间的缓冲区分配、Tensor↔Buffer 零拷贝转换与子视图，是 fixpipe/copy 与 CV 协同的数据共享基础。"
+  },
+  "title": "Buffer 编程模型（bl.alloc / to_buffer / to_tensor / subview）",
+  "summary": "Triton-Ascend Buffer 编程模型：显式控制 UB/L1/L0C/GM 地址空间的缓冲区分配、Tensor↔Buffer 零拷贝转换与子视图，是 fixpipe/copy 与 CV 协同的数据共享基础。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Buffer 模型是标准 Tensor 模型之外的另一种数据抽象：Tensor 关注计算语义（值），Buffer 关注存储语义（物理内存区域），允许直接控制数据在 UB/L1/L0C 的分配与访问。它是 fixpipe、copy 等底层操作与 Cube-Vector 数据共享的基础。 导入：`import triton.extension.buffer.language as bl`"
+   },
+   {
+    "heading": "Buffer 与 Tensor 的区别",
+    "anchor": "buffer-tensor",
+    "gist": "| 维度 | Tensor | Buffer | | 抽象层次 | 计算语义（值） | 存储语义（内存区域） | | 地址空间 | 隐式（编译器管理） | 显式（UB/L1/L0C/GM） | | 数据排布 | 逻辑形状 | 物理排布（含步长） | | 可写性 | 默认可写 | `writable` 参数控制 | | 使用场景 | 标准计算操作 | fixpipe/copy/子视图等底层操作 | | 转换 | `bl.to_buffer(tensor)` | `bl.to_tensor(buffer)` |"
+   },
+   {
+    "heading": "地址空间（ascend_address_space）",
+    "anchor": "ascend-address-space",
+    "gist": "| 地址空间 | 说明 | 容量级别 | 访问速度 | | `ascend_address_space.UB` | Unified Buffer，Vector 核心工作存储 | 片上（~1MB） | 最快 | | `ascend_address_space.L1` | L1 缓存，Cube 核心缓存 | 片上（~1MB） | 快 | | `ascend_address_space.L0C` | L0C 缓冲区，Cube 输出 | Cube 输出 | 快 | | `ascend_address_space.GM` |"
+   },
+   {
+    "heading": "bl.alloc — 分配缓冲区",
+    "anchor": "bl-alloc",
+    "gist": "`is_mem_unique=True` 时编译器为每个核心分配独立物理内存（添加 `mem_unique` 标注），用于多核并行独立缓冲场景。"
+   },
+   {
+    "heading": "bl.to_buffer — Tensor 转 Buffer",
+    "anchor": "bl-to-buffer-tensor-buffer",
+    "gist": "`bind_buffer` 语义：tensor 数据绑定到指定 buffer，后续对 tensor 的写直接落入该 buffer，避免额外分配与拷贝。"
+   },
+   {
+    "heading": "bl.subview — 创建子视图",
+    "anchor": "bl-subview",
+    "gist": "**32 字节对齐约束（硬件限制，违反抛 TypeError）**： 1. 偏移值必须 32 字节对齐； 2. 所有步长必须为 1（要求连续内存访问模式）； 3. 最后一维第二行的起始偏移必须 32 字节对齐。"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **to_buffer/to_tensor 零拷贝**：两者仅是视图转换，不产生数据搬运；实际搬运发生在 `copy`、`fixpipe` 中。`to_tensor(target_shape=...)` 例外——形状不同会生成 `convert_layout`。 2. **何时用 Buffer**：需显式控制物理存储位置、使用 fixpipe/copy、Cube-Vector 间共享数据、精细控制布局与步长时。 3. **地址空间选择**：UB 是 Vector 工作存储（向量操作源/目的）；L1 是 Cub"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [core.py](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/triton/extension/buffer/language/core.py) - [semantic.py](https://gitcode.com/Ascend/triton-ascend/"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```python\n@builtin\ndef alloc(\n    etype: tl.dtype,                 # 元素类型（不支持 int1）\n    shape: List[tl.constexpr],       # 缓冲区形状\n    _address_space: address_space = None,  # UB/L1 等\n    is_mem_unique: bool = False,     # 是否核心独占（多核各持独立副本）\n    _builder=None,\n) -> buffer\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ascend_ext_buffer_model.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

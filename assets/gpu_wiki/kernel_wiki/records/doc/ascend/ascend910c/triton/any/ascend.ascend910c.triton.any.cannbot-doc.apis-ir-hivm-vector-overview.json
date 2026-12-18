@@ -1,0 +1,147 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-vector-overview",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-vector-overview|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-vector-overview",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 向量操作总览（PIPE_V、继承层次与操作分类）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 向量操作总览（PIPE_V、继承层次与操作分类）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "HIVM 向量操作族总览：HIVM_VectorOp 基类与 Elementwise N-ary 模板、PIPE_V 归属、OTF 广播/转置 traits、操作分类索引与 HFusion/linalg 降级关系。"
+  },
+  "title": "HIVM 向量操作总览（PIPE_V、继承层次与操作分类）",
+  "summary": "HIVM 向量操作族总览：HIVM_VectorOp 基类与 Elementwise N-ary 模板、PIPE_V 归属、OTF 广播/转置 traits、操作分类索引与 HFusion/linalg 降级关系。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "HIVM 向量操作是 Ascend NPU 向量计算单元（AIV）的核心 IR 抽象，全部归属 **PIPE_V**（`HIVM_VectorOp` 基类以 `OpPipeTrait<\"PIPE::PIPE_V\">` 静态指定），实现 `DestinationStyleOpInterface`，同时支持 tensor 与 memref 语义。Triton 的 `tl` 算子经编译流水线降级为这些操作。方言定位见 overview card。"
+   },
+   {
+    "heading": "通用操作数结构（Elementwise N-ary）",
+    "anchor": "elementwise-n-ary",
+    "gist": "| 参数 | 类型 | 说明 | | `$src` | Variadic<AnyShaped/AnyType> | N 个输入；支持向量-向量或向量-标量（取决于是否带 ImplByScalarOpInterface） | | `$dst` | Variadic<AnyShaped> | 输出（DestinationStyle） | | `$temp_buffer` | Optional<AnyMemRef> | 临时缓冲区（ExtraBufferOpInterface，见 [extra_buffer](../me"
+   },
+   {
+    "heading": "关键 Traits",
+    "anchor": "traits",
+    "gist": "| Trait | 作用 | | `ElementwiseNaryOpTrait<N>` | N 输入 1 输出、同 rank 的逐元约束 | | `CommutativeOpTrait` | 输入可交换（vadd/vmul/vmax/vmin/vor/vand） | | `OperElemTypeConstraints<[idx], [types]>` | 操作数元素类型白名单 | | `VectorOnlyTrait<i>` / `ScalarOnlyTrait<i>` | 指定操作数必须为向量/标量 | |"
+   },
+   {
+    "heading": "操作分类索引",
+    "anchor": "item",
+    "gist": "| 类别 | 操作 | 详解卡 | | 一元 | vexp/vabs/vln/vrelu/vrsqrt/vsqrt/vtanh/vsin/vcos/verf/vrec/vnot（+vcast 属转换类） | vector_unary_ops card | | 二元 | vadd/vsub/vmul/vdiv/vmax/vmin/vor/vand/vxor/vmod/vmodui/vpow/vmulext | [vector_binary_ops card](vector_bin"
+   },
+   {
+    "heading": "与 HFusion / linalg 的降级关系",
+    "anchor": "hfusion-linalg",
+    "gist": "- 标准算术（vadd/vsub/vmul/vdiv/vabs/vexp/vln 等）→ `linalg` 对应操作（linalg.add/exp 等）。 - 特殊语义操作 → HFusion：vrelu/vnot → `hfusion.elemwise_unary`；vcast → `hfusion.cast`；vcmp → `hfusion.compare`；vreduce → `hfusion.reduce[_with_index]`；varange → `hfusion.arange`；vinterleav"
+   },
+   {
+    "heading": "标量降级预警",
+    "anchor": "item",
+    "gist": "部分向量操作在硬件不支持的数据类型/操作组合下被降级为标量循环（`ImplByScalarOpInterface::shouldLowerToScalarLoops()`），性能损失 10x-100x 量级。最常见触发：i64 元素类型、SIMT VF 模式、整数大小比较、vmulext（恒降级）。降级条件全表与规避策略见 vector_scalar_lowering card；对应性能分析流程中的标量降级瓶颈条目见 [../ir_analysis_workfl"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMBase.td#L52-L58](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMBase.td#L52-L58) - [HIVMBase.td#L60-L68](https:"
+   }
+  ],
+  "key_facts": [
+   "标准算术（vadd/vsub/vmul/vdiv/vabs/vexp/vln 等）→ `linalg` 对应操作（linalg.add/exp 等）。",
+   "特殊语义操作 → HFusion：vrelu/vnot → `hfusion.elemwise_unary`；vcast → `hfusion.cast`；vcmp → `hfusion.compare`；vreduce → `hfusion.reduce[_with_index]`；varange → `hfusion.arange`；vinterleave/vdeinterleave → `hfusion.interleave/deinterleave`。"
+  ],
+  "implementation": {
+   "snippet": "```python\nHIVM_Op（前缀 hir.）\n  └── HIVM_StructuredOp（HIVMStructuredOpInterface / MemoryEffects / Flatten / LibraryFunction）\n        └── HIVM_VectorOp（PIPE_V, VectorCoreTypeTrait, AlwaysSpeculatable,\n                            SinglePipeOpTrait, DestinationStyleOpInterface）\n              ├── HIVM_ElementwiseNaryOp（AttrSizedOperandSegments, 同 rank,\n              │     UniformReassociationFlatten, CollapsibleConsecutiveTargetDims, TransposableOTF）\n              │     ├── HIVM_ElementwiseUnaryOp   （N=1）\n              │     ├── HIVM_ElementwiseBinaryOp  （N=2）\n              │     └── HIVM_ElementwiseTernaryOp （N=3）\n              └── 独立向量操作（vbrc / vreduce / vtranspose / varange / vgather ...）\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_overview.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

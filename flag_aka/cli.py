@@ -14,7 +14,7 @@ from flag_aka.extractors import ChipKnowledgeExtractor, DeliveryStandardsExtract
 from flag_aka.knowledge import LineageTraceMiner, LocalWikiGate, SkillDistiller
 from flag_aka.redlines import RedlineChecker
 from flag_aka.runtime_bridge import build_isolated_worker_env
-from flag_aka.vendors import list_target_vendors, resolve_vendor
+from flag_aka.vendors import list_target_vendors, resolve_vendor, resolve_vendor_arch
 from flag_aka.workspace import FlagGemsCampaignManager, FlagGemsSupervisor
 
 
@@ -30,6 +30,9 @@ def cmd_vendors(_args: argparse.Namespace) -> int:
                 "pytorch_device": spec.device_name,
                 "torch_extension": spec.torch_import,
                 "isolation_env_vars": {k: env_sample[k] for k in spec.visible_device_envs},
+                "default_arch": spec.default_arch,
+                "supported_archs": list(spec.supported_archs),
+                "products": list(spec.products),
                 "wiki_address": f"{spec.wiki_vendor}/{spec.default_arch}",
                 "flagos_op_profile": spec.flagos_op_profile,
             }
@@ -62,11 +65,11 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
 
 def cmd_query_wiki(args: argparse.Namespace) -> int:
-    spec = resolve_vendor(args.vendor)
+    _spec, target_arch, target_product = resolve_vendor_arch(args.vendor, args.arch)
     tools_dir = GPU_WIKI_DIR / "tools"
     if args.hardware:
         proc = subprocess.run(
-            [sys.executable, str(tools_dir / "query_hardware.py"), "--product", spec.products[0]],
+            [sys.executable, str(tools_dir / "query_hardware.py"), "--product", args.product or target_product],
             cwd=str(GPU_WIKI_DIR),
         )
         return proc.returncode
@@ -75,7 +78,7 @@ def cmd_query_wiki(args: argparse.Namespace) -> int:
         str(tools_dir / "query_wiki.py"),
         args.query,
         "--arch",
-        spec.default_arch,
+        target_arch,
         "--dsl",
         "triton",
         "--emit-json",
@@ -100,6 +103,7 @@ def cmd_init_campaign(args: argparse.Namespace) -> int:
     cdir = mgr.init_campaign(
         op_name=args.op,
         vendor=args.vendor,
+        arch=args.arch,
         op_category=args.category,
         num_lineages=args.lineages,
         campaign_id=args.campaign_id,
@@ -169,7 +173,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_extract.set_defaults(func=cmd_extract)
 
     p_qw = sub.add_parser("query-wiki", help="Query local domestic-chip GPU-Wiki (hardware or kernel store)")
-    p_qw.add_argument("--vendor", required=True, help="ascend | kunlunxin | cambricon | thead")
+    p_qw.add_argument("--vendor", required=True, help="ascend | ascend910c | ascend910b | ascend950 | kunlunxin | cambricon | thead")
+    p_qw.add_argument("--arch", default=None, help="Optional target architecture override (e.g. ascend910c, ascend910b, ascend950, zwm890p)")
+    p_qw.add_argument("--product", default=None, help="Optional product override for --hardware (e.g. ascend910c, ascend950dt)")
     p_qw.add_argument("--query", default="rms_norm", help="Search query for kernel_wiki")
     p_qw.add_argument("--hardware", action="store_true", help="Query exact hardware_wiki spec-sheet instead")
     p_qw.add_argument("--limit", type=int, default=4)
@@ -183,7 +189,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rl.set_defaults(func=cmd_check_redlines)
 
     p_init = sub.add_parser("init-campaign", help="Initialize a multi-lineage FlagGems vendor backend campaign")
-    p_init.add_argument("--vendor", required=True, help="ascend | kunlunxin | cambricon | thead")
+    p_init.add_argument("--vendor", required=True, help="ascend | ascend910c | kunlunxin | cambricon | thead")
+    p_init.add_argument("--arch", default=None, help="Optional architecture override (e.g. ascend910c, ascend910b, ascend950)")
     p_init.add_argument("--op", required=True, help="Operator name (e.g. rms_norm, softmax, silu)")
     p_init.add_argument("--category", default="norm", choices=["pointwise", "binary", "norm", "matmul"])
     p_init.add_argument("--lineages", type=int, default=2)

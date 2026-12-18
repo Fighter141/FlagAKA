@@ -1,0 +1,137 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.apis-ir-hivm-macro-mix-group-matmul",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|apis-ir-hivm-macro-mix-group-matmul|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-macro-mix-group-matmul",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-cube",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 宏操作 MixGroupMatmul（hivm.hir.mix_group_matmul）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 宏操作 MixGroupMatmul（hivm.hir.mix_group_matmul）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.mix_group_matmul 操作语义：MoE 场景分组矩阵乘，3D 专家权重 [num_experts,K,N] × 2D token 矩阵 [total_tokens,K]，由 tokens_per_expert 指定每个 expert 的 token 数，支持 Vector 后处理输入/输出与通信融合。"
+  },
+  "title": "HIVM 宏操作 MixGroupMatmul（hivm.hir.mix_group_matmul）",
+  "summary": "hivm.hir.mix_group_matmul 操作语义：MoE 场景分组矩阵乘，3D 专家权重 [num_experts,K,N] × 2D token 矩阵 [total_tokens,K]，由 tokens_per_expert 指定每个 expert 的 token 数，支持 Vector 后处理输入/输出与通信融合。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`hir.mix_group_matmul` 是面向 Mixture-of-Experts（MoE）的分组矩阵乘：不同 token 被路由到不同 expert（各自独立的权重矩阵），单个操作内完成所有 expert 的分组计算，编译器可整体优化数据搬运与同步。计算语义仍为 `C = descale × (A × B + bias)`，Pipeline 为 MTE2 + MTE3（GM→GM）。"
+   },
+   {
+    "heading": "关键操作数",
+    "anchor": "item",
+    "gist": "| 参数 | 类型 | 必选 | 说明 | | `$a` | AnyShaped | 是 | 权重矩阵，**3D** `[num_experts, K, N]`（每个 expert 一个权重） | | `$b` | AnyShaped | 是 | Token 矩阵，2D `[total_tokens, K]` | | `$tokens_per_expert` | AnyShaped | 是 | 1D `[num_experts]`，`[i]` = 第 i 个 expert 处理的 token 数，元素之和 = to"
+   },
+   {
+    "heading": "与 mix_matmul 的差异",
+    "anchor": "mix-matmul",
+    "gist": "| 特性 | mix_matmul | mix_group_matmul | | 权重矩阵 A | 2D `[M, K]` | 3D `[num_experts, K, N]` | | Token 矩阵 B | 2D `[K, N]` | 2D `[total_tokens, K]` | | tokens_per_expert | 不支持 | **必需**，1D `[num_experts]` | | post_vector_func_outs | 不支持 | 支持（后处理可产额外输出） |"
+   },
+   {
+    "heading": "IR 层约束",
+    "anchor": "ir",
+    "gist": "1. A 必须 3D；`tokens_per_expert` 必须 1D 且长度 = num_experts、元素和 = total_tokens。 2. Core Type 由 `HIVMInferCoreTypeInterface` 推断；`NoMaxRankTrait` 不限 rank。 3. 相比\"循环多次 mix_matmul\"，单操作分组计算避免循环展开带来的额外搬运与同步开销。 相关：macro_mix_matmul card、[macro_matmul card"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMMacroOps.td#L424-L535](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMMacroOps.td#L424-L535) - [ops.mlir](https"
+   }
+  ],
+  "key_facts": [],
+  "implementation": {
+   "snippet": "```mlir\nhivm.hir.mix_group_matmul\n   ins(%A_gm, %B_gm, %tokens_per_expert_gm:\n       memref<16x16x16xf16, # hivm.address_space<gm>>,\n       memref<16x16xf16, # hivm.address_space<gm>>,\n       memref<16xi64, # hivm.address_space<gm>>)\n   post_vector_func_ins(%pv_ins : memref<1024x1024xf16, # hivm.address_space<gm>>)\n   post_vector_func_outs(%pv_outs : memref<1024x1024xf16, # hivm.address_space<gm>>)\n   outs(%res_gm : memref<16x16xf16, # hivm.address_space<gm>>)\n   tiling_params = %tiling_gm : memref<16xf16, # hivm.address_space<gm>>\n   comm_params = %comm_gm : memref<16xi64, # hivm.address_space<gm>>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/macro_mix_group_matmul.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

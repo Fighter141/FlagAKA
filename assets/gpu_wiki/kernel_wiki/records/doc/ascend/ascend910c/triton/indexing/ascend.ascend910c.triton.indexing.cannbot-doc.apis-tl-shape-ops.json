@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.apis-tl-shape-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|apis-tl-shape-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-tl-shape-ops",
+   "ascend",
+   "cannbot-doc",
+   "compute-indexing",
+   "data_movement-layout_transform",
+   "lookup"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 张量形状操作 API（broadcast / reshape / trans / join / split 等）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 张量形状操作 API（broadcast / reshape / trans / join / split 等）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton-Ascend 形状操作 API 签名与约束：broadcast、cat、reshape、trans/permute、expand_dims、join/split、ravel、flip、interleave；can_reorder 语义与 NPU 性能影响。"
+  },
+  "title": "张量形状操作 API（broadcast / reshape / trans / join / split 等）",
+  "summary": "Triton-Ascend 形状操作 API 签名与约束：broadcast、cat、reshape、trans/permute、expand_dims、join/split、ravel、flip、interleave；can_reorder 语义与 NPU 性能影响。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "形状操作在 NPU 上行为与 GPU 基本一致；`trans`/`permute` 是元数据操作（不改步幅不搬数据），但后续访问模式影响性能。"
+   },
+   {
+    "heading": "API 签名与约束",
+    "anchor": "api",
+    "gist": "| API | 签名 | 关键约束 | | `tl.broadcast(input, other)` | → `(tensor, tensor)` | 双张量广播到兼容形状（右对齐，维度 1 可扩展） | | `tl.broadcast_to(input, *shape)` | → tensor | 广播到指定形状 | | `tl.cat(input, other, can_reorder=False)` | → tensor | **当前仅支持 `can_reorder=True`**，输入必须 1D；元素顺序可"
+   },
+   {
+    "heading": "can_reorder 语义（reshape / cat）",
+    "anchor": "can-reorder-reshape-cat",
+    "gist": "- `False`（默认）：保持元素逻辑顺序，编译器可能插入额外 UB 数据搬运 - `True`：允许重排元素优化数据布局，避免不必要的搬运；仅当后续操作不依赖元素顺序时安全（如 reshape 后立即归约，或元素将被原子写入不同位置）"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **trans/permute 是元数据操作**：不移动数据；但连续访问转置后张量 = 对原张量跨步访问，NPU 跨步访问效率低于连续访问。建议在矩阵乘前用 `trans` 调整布局让 Cube 获得连续输入。 2. **多维 cat 替代方案**：`cat` 仅支持 1D；多维拼接先 reshape 为 1D、cat、再 reshape 回去，或用 `join` 沿新维度连接。 3. **i64 限制**：`tl.permute`/`tl.trans` 不支持 int64（见支持矩阵）。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [core.py#L1240-L1271](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/triton/language/core.py#L1240-L1271) - [core.py#L1274-L1323](https://gitcode.com/Ascend"
+   }
+  ],
+  "key_facts": [
+   "`False`（默认）：保持元素逻辑顺序，编译器可能插入额外 UB 数据搬运",
+   "`True`：允许重排元素优化数据布局，避免不必要的搬运；仅当后续操作不依赖元素顺序时安全（如 reshape 后立即归约，或元素将被原子写入不同位置）"
+  ],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef join_split_kernel(a_ptr, b_ptr, out_a_ptr, out_b_ptr,\n                      N: tl.constexpr, BLOCK_SIZE: tl.constexpr):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n    mask = offsets < N\n    a = tl.load(a_ptr + offsets, mask=mask, other=0.0)\n    b = tl.load(b_ptr + offsets, mask=mask, other=0.0)\n    joined = tl.join(a, b)          # [BLOCK, 2]\n    processed = joined * 2.0\n    out_a, out_b = tl.split(processed)\n    tl.store(out_a_ptr + offsets, out_a, mask=mask)\n    tl.store(out_b_ptr + offsets, out_b, mask=mask)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/tl_shape_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,112 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.norm.akg-opt.example-softmax",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|norm|example-softmax|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "norm",
+   "operators": [
+    "norm"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "akg",
+   "ascend",
+   "example",
+   "example-softmax"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Softmax — Triton Ascend 实现示例",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Softmax 归约算子的完整 Triton Ascend 实现示例。展示三阶段归约模式（求 max → 求 sum(exp) → 归一化）、分块累加、标量累加器精度提升等技巧。当生成 reduce 类算子时可参考此示例的代码结构。"
+  },
+  "technique": "Softmax — Triton Ascend 实现示例",
+  "what": "Softmax 归约算子的完整 Triton Ascend 实现示例。展示三阶段归约模式（求 max → 求 sum(exp) → 归一化）、分块累加、标量累加器精度提升等技巧。当生成 reduce 类算子时可参考此示例的代码结构。",
+  "when": "Designing or optimizing Triton norm kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "Keep active UB live tensors within 192 KB per AIV on Atlas A2 / Atlas A3."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nimport torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef softmax_kernel(\n    X_ptr, Y_ptr,\n    B: tl.constexpr, N: tl.constexpr,\n    stride_xb: tl.constexpr, stride_xn: tl.constexpr,\n    stride_yb: tl.constexpr, stride_yn: tl.constexpr,\n    BLOCK_SIZE_N: tl.constexpr, CORE_NUM: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    for b in range(pid, B, CORE_NUM):\n# Phase 1: max\n        max_val = -float('inf')\n        for off in range(0, N, BLOCK_SIZE_N):\n            n_off = off + tl.arange(0, BLOCK_SIZE_N)\n            mask = n_off < N\n            x = tl.load(X_ptr + b * stride_xb + n_off * stride_xn,\n                        mask=mask, other=-float('inf'))\n            max_val = tl.maximum(max_val, tl.max(x, axis=0))\n\n# Phase 2: sum(exp(x - max))\n        sum_val = 0.0\n        for off in range(0, N, BLOCK_SIZE_N):\n            n_off = off + tl.arange(0, BLOCK_SIZE_N)\n            mask = n_off < N\n            x = tl.load(X_ptr + b * stride_xb + n_off * stride_xn,\n                        mask=mask, other=0.0)\n            exp_x = tl.math.exp(x - max_val)\n            sum_val += tl.sum(exp_x, axis=0).to(tl.float32)\n\n# Phase 3: normalize\n        for off in range(0, N, BLOCK_SIZE_N):\n            n_off = off + tl.arange(0, BLOCK_SIZE_N)\n            mask = n_off < N\n            x = tl.load(X_ptr + b * stride_xb + n_off * stride_xn,\n                        mask=mask, other=0.0)\n            result = tl.math.exp(x - max_val) / sum_val\n            tl.store(Y_ptr + b * stride_yb + n_off * stride_yn,\n                     result, mask=mask)\n\n\nclass ModelNew(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "akg/triton-ascend/triton-ascend-example-softmax",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

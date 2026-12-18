@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-opt.runbooks-performance-block-sparse-attention-grad-optim",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|runbooks-performance-block-sparse-attention-grad-optim|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "attention"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-optimization",
+   "implementation-masking",
+   "memory",
+   "optimization",
+   "precision",
+   "runbooks-performance-block-sparse-attention-grad-optim",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton attention kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): BlockSparseAttentionGrad 算子优化",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "BlockSparseAttentionGrad 的 Triton-Ascend 优化：在 device 侧转置块掩码并构建 kv 主序选择表，避免 strided gather；dk/dv 使用连续写回与 0 轴归约，tile 按 UB 和 L0C 容量独立选取"
+  },
+  "technique": "BlockSparseAttentionGrad 算子优化",
+  "what": "BlockSparseAttentionGrad 的 Triton-Ascend 优化：在 device 侧转置块掩码并构建 kv 主序选择表，避免 strided gather；dk/dv 使用连续写回与 0 轴归约，tile 按 UB 和 L0C 容量独立选取 — 类别约束见 attention_writing_classification card， 全局约束见 global_constraints card。",
+  "when": "- BNSD 布局、MHA、D=128，输入 dO、O 和 softmax 统计量，输出 dQ、dK、dV - 块掩码为 uint8，形状是 [B,N,ceilQ,ceilKV]。实测 bx 为 16、32、48、64、128，by 为 16、32、64、80、128，两方向可以不同 - 评测共 17 case，覆盖 causal、滑窗、bigbird、随机和稠密掩码，包含非整除边界",
+  "caveats": [
+   "BNSD 布局、MHA、D=128，输入 dO、O 和 softmax 统计量，输出 dQ、dK、dV",
+   "块掩码为 uint8，形状是 [B,N,ceilQ,ceilKV]。实测 bx 为 16、32、48、64、128，by 为 16、32、64、80、128，两方向可以不同",
+   "评测共 17 case，覆盖 causal、滑窗、bigbird、随机和稠密掩码，包含非整除边界",
+   "dk/dv 写回走连续布局。实测连续写为 5.97ms，gather-store 为 107.6ms，atomic_add 为 156.2ms"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# ❌ host 侧物化 token 级稠密 mask\ntoken_mask = block_mask.repeat_interleave(bx, 2).repeat_interleave(by, 3)\n\n# 本卡受限场景：比较矩阵配合一次 cube matmul 计算前缀位置\nU = (cc[:, None] < cc[None, :]).to(tl.float16)\npos = tl.dot(keep.to(tl.float16), U).to(tl.int32)\ntl.store(sel_ptr + row * PAD + pos, col_ids, mask=keep)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/runbooks/performance/block_sparse_attention_grad_optimization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

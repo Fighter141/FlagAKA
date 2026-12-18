@@ -1,0 +1,144 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-hivm-dma-indirect-access",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-hivm-dma-indirect-access|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-dma-indirect-access",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "data_movement-memory_access",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 间接访存（hivm.hir.indirect_load / hivm.hir.indirect_store）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 间接访存（hivm.hir.indirect_load / hivm.hir.indirect_store）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.indirect_load 与 hivm.hir.indirect_store 操作语义：SIMT 模板、PIPE_V 的按偏移张量间接访存，DestinationStyle 接口，支持 1D-5D 与 mask/other。"
+  },
+  "title": "HIVM 间接访存（hivm.hir.indirect_load / hivm.hir.indirect_store）",
+  "summary": "hivm.hir.indirect_load 与 hivm.hir.indirect_store 操作语义：SIMT 模板、PIPE_V 的按偏移张量间接访存，DestinationStyle 接口，支持 1D-5D 与 mask/other。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "按偏移张量对 GM 做间接加载/存储，使用 SIMT（Single Instruction Multiple Thread）模板执行——每个线程独立处理一个索引位置，因此归属 **PIPE_V**（Vector Pipeline）。实现 `DestinationStyleOpInterface`，语义结构化，支持 1D-5D（`StaticMaxRankTrait<5>`），由编译器在 lowering 阶段生成，无直接 Python API 对应。"
+   },
+   {
+    "heading": "hir.indirect_load",
+    "anchor": "hir-indirect-load",
+    "gist": "逐位置语义（各维度同理，1D 为例）： | 参数 | 必选 | 说明 | | `src`（AnyMemRef） | 是 | 源缓冲区，GM | | `offsets` | 是 | 偏移索引张量，指定加载位置 | | `dst` | 是 | 目标张量，决定输出形状与类型 | | `mask` / `other` | 否 | 掩码与回退值；other 元素类型与 dst 一致 |"
+   },
+   {
+    "heading": "hir.indirect_store",
+    "anchor": "hir-indirect-store",
+    "gist": "| 参数 | 必选 | 说明 | | `src` | 是 | 源数据张量（UB 中） | | `offsets` | 是 | 偏移索引张量，指定存储位置 | | `dst`（AnyMemRef） | 是 | 目标缓冲区，GM | | `mask` | 否 | 掩码 |"
+   },
+   {
+    "heading": "验证约束",
+    "anchor": "item",
+    "gist": "- 最大 rank 5；Pipeline 固定 `PIPE_V`；带 `LibraryFunctionOpInterface`（有库函数实现）。 - indirect_load：src/dst/other 元素类型一致；可变操作数段大小由 `AttrSizedOperandSegments` 控制。 - indirect_store：src 与 dst 元素类型一致。"
+   },
+   {
+    "heading": "与 gather/scatter 系列对比",
+    "anchor": "gather-scatter",
+    "gist": "| 特性 | indirect_load / indirect_store | gather_load / scatter_store | | Pipeline | PIPE_V（SIMT） | 无固定 | | 接口 | DestinationStyle | 非 DestinationStyle，ins/outs 分离 | | Rank | 1D-5D | 无限制 | | 库函数 | 有 | 无 | | cache/evict/boundaryCheck 属性 |"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMOps.td#L524-L592](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMOps.td#L524-L592) - [HIVMOps.td#L598-L660](htt"
+   }
+  ],
+  "key_facts": [
+   "最大 rank 5；Pipeline 固定 `PIPE_V`；带 `LibraryFunctionOpInterface`（有库函数实现）。",
+   "indirect_load：src/dst/other 元素类型一致；可变操作数段大小由 `AttrSizedOperandSegments` 控制。",
+   "indirect_store：src 与 dst 元素类型一致。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%result = hivm.hir.indirect_load ins(%src : memref<?xf32>, %offsets : tensor<16xi32>,\n                                     %mask : tensor<16xi1>, %other : tensor<16xf32>)\n                                 outs(%dst : tensor<16xf32>) -> tensor<16xf32>\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/dma_indirect_access.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,163 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.guides-tooling-mfu-flops-guide",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|guides-tooling-mfu-flops-guide|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "guides-tooling-mfu-flops-guide",
+   "optimization",
+   "performance-analysis"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 怎么写 flops.py（MFU 分子口径）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 怎么写 flops.py（MFU 分子口径）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "MFU 的分子完全由 flops.py 决定，写错了后面全错且不会报错。覆盖 flops/flops_parts 接口、逐段拆分与自检。"
+  },
+  "title": "怎么写 flops.py（MFU 分子口径）",
+  "summary": "MFU 的分子完全由 flops.py 决定，写错了后面全错且不会报错。覆盖 flops/flops_parts 接口、逐段拆分与自检。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "MFU 的分子完全由这个文件决定，写错了后面全错，而且**不会报错**——只会得到一个 看起来很合理的数字。这是整条链路上唯一没有校验的环节。"
+   },
+   {
+    "heading": "接口",
+    "anchor": "item",
+    "gist": "放在算子工作目录下，文件名必须是 `flops.py`： `case` 的结构就是用例 jsonl 的一行： tensor 项有 `shape`/`dtype`，标量项有 `value`。建议先转成 `{name: item}` 的字典再取。"
+   },
+   {
+    "heading": "口径（对齐官方 operator_mfu）",
+    "anchor": "operator-mfu",
+    "gist": "只统计**语义必需的核心 GEMM**，后处理一律不计： | 算子 | 公式 | | GEMM / MatMul | `2 × M × K × N`（batch 维连乘进去） | | Linear | `2 × prod(input.shape[:-1]) × in_features × out_features` | | Attention | `2 × score_elems × q_dim + 2 × score_elems × value_dim` | | Conv | `2 × Cout × Hout ×"
+   },
+   {
+    "heading": "怎么判断算子带不带 causal mask",
+    "anchor": "causal-mask",
+    "gist": "**只看 attr 名字会漏。** 实测扫描 103 个算子，causal 语义有 6 种不同编码： | attr 名 | 代表算子 | 备注 | | `causal` | 20_FlashAttentionV2、30_PagedAttention、31_MLA | `True/False` 或 `1/0` | | `is_causal` | 99/100_BlockSparseAttn、104/105_FlexAttention | 同上 | | **`sparse_mode`** | **7_SparseFla"
+   },
+   {
+    "heading": "1. 先读 torch 参考实现，不要看算子名字",
+    "anchor": "1-torch",
+    "gist": "算子名字经常只描述最显眼的那一段。实测踩过的例子：`20_FlashAttentionV2` 的 `Model.forward` 里除 attention 外还有 **4 个 `nn.Linear`**（q/k/v/out 投影）， 投影占理论 FLOPs 的 **94.7%**。只算 attention 会让分子小 18 倍，MFU 直接失去意义。 判断标准是**语义必需**：参考实现里为了产出这个算子的输出而必须做的 GEMM， 全都要计入，不管它在名字里有没有体现。"
+   },
+   {
+    "heading": "2. 分子与实现无关",
+    "anchor": "2",
+    "gist": "只算语义必需量，实现里的冗余一律**不计**： - 多趟 GEMM（如 online softmax 为了拿 m/l 把 QK dot 做两遍） - 块粒度 mask 导致对角块内算了又丢掉的元素 - head_dim / K 维 pad 到 BLOCK 的补零 - split-K / split-P 的重复累加 冗余会拉长耗时、把 MFU 拉低——**这正是我们想看到的**。把冗余算进分子等于把 实现的浪费伪装成有效算力，MFU 就退化成了 PMU 占空比。"
+   },
+   {
+    "heading": "3. 维度要泛化",
+    "anchor": "3",
+    "gist": "用例集里同一个算子的 shape 维数可能变。用 `prod(shape[:-2])` 之类的写法， 不要写死 `shape[0] * shape[1]`："
+   },
+   {
+    "heading": "模板",
+    "anchor": "item",
+    "gist": "**MatMul** **FlashAttention（q/k/v 形状直接可得）** **稀疏 / 变长（逐 token 累加）** 完整文件见 `examples/flops_sparse_flash_attention.py`（含 rope 拼接、三种 layout）。 **多段算子（带拆分钩子）** —— 见 `examples/flops_mha_block.py`，是实测用过的完整文件。"
+   },
+   {
+    "heading": "无 FLOPs 的段怎么处理",
+    "anchor": "flops",
+    "gist": "gather / combine / layout transpose 这类段不产生语义 FLOPs，但耗时必须计入总时间。 做法是在 `flops_parts` 里给它们一个 0 值条目，并在 `KERNEL_PARTS` 里映射过去： 这样 `mfu_decompose.py` 会单独列出这些段的耗时。实测靠这个发现某 case 的 gather 吃掉了 50.6% 的时间——不这么做只会看到一个笼统的低 MFU，定位不到是哪一段。"
+   },
+   {
+    "heading": "写完怎么验",
+    "anchor": "item",
+    "gist": "1. **手算一个 case 对拍。** 挑最大的那个 case 手工算一遍，和 `flops(case)` 比。 2. **量级自检。** `mfu_decompose.py` 会打出 actual TFLOPS。如果某个 case 的 actual TFLOPS **超过了芯片峰值**，分子一定写大了（或时间取错了）。 3. **拆分自检。** 提供了 `flops_parts` 时，`mfu_decompose.py` 会校验各段之和 与 `flops()` 的偏差，超过 1e-6 会打 `[warn]`。"
+   }
+  ],
+  "key_facts": [
+   "多趟 GEMM（如 online softmax 为了拿 m/l 把 QK dot 做两遍）",
+   "块粒度 mask 导致对角块内算了又丢掉的元素",
+   "head_dim / K 维 pad 到 BLOCK 的补零",
+   "split-K / split-P 的重复累加"
+  ],
+  "implementation": {
+   "snippet": "```python\ndef flops(case) -> float:\n    \"\"\"ops-profiling `--mfu` 要求的接口。case 是用例文件里的一行。\"\"\"\n\ndef flops_parts(case) -> dict:      # 可选，mfu_decompose.py 用\n    \"\"\"把理论 FLOPs 拆成若干段，各段之和必须等于 flops(case)。\"\"\"\n\nKERNEL_PARTS = {\"kernel_a\": \"段名1\", \"kernel_b\": \"段名2\"}   # 可选，同上\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/tooling/mfu_flops_guide.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

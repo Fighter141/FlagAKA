@@ -1,0 +1,145 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.examples-reduction-pattern",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|examples-reduction-pattern|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-reduction",
+   "examples-reduction-pattern",
+   "implementation",
+   "implementation-atomic",
+   "precision",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 归约操作模式集（行/列/全局归约与 NPU atomic 限制）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 归约操作模式集（行/列/全局归约与 NPU atomic 限制）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "教学示例集：行归约、大列分块累加、atomic 列归约、两阶段全局归约的完整 kernel，附 NPU 归约 dtype 支持矩阵与 atomic 限制。"
+  },
+  "title": "归约操作模式集（行/列/全局归约与 NPU atomic 限制）",
+  "summary": "教学示例集：行归约、大列分块累加、atomic 列归约、两阶段全局归约的完整 kernel，附 NPU 归约 dtype 支持矩阵与 atomic 限制。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "归约是 Softmax / LayerNorm / Flash Attention 的公共子模式。本卡按场景给出完整 kernel。"
+   },
+   {
+    "heading": "行归约（最常用）",
+    "anchor": "item",
+    "gist": "- 行最大值变体：`other=-float('inf')` + `tl.max(row, axis=0)`。 - **mask 的 other 取值必须匹配归约幺元**：sum 用 0.0，max 用 -inf，min 用 +inf，否则 padding 污染结果。"
+   },
+   {
+    "heading": "列归约（atomic 累加）",
+    "anchor": "atomic",
+    "gist": "**NPU 注意**：`atomic_add` 不支持\"多核 add + 保存中间结果\"的用法；需要中间结果时改普通 add + 自旋锁（见 layer_norm 反向）。列归约访存不连续、带宽利用率低，可考虑转置后走行归约。"
+   },
+   {
+    "heading": "NPU 归约 dtype 支持矩阵",
+    "anchor": "npu-dtype",
+    "gist": "| 归约操作 | int8 | int16 | int32 | int64 | fp16 | fp32 | bf16 | bool | | `tl.sum` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓* | | `tl.max` / `tl.min` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓* | | `tl.argmax` / `tl.argmin` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | × | | `tl.reduce` | ✓ | ✓ | ✓ |"
+   },
+   {
+    "heading": "NPU atomic 限制汇总",
+    "anchor": "npu-atomic",
+    "gist": "- `atomic_add`：不支持多核 add+保存中间结果。 - `atomic_or / atomic_xor / atomic_and / atomic_xchg / atomic_cas`：暂不支持在 loop 中使用。 - `sem` 只支持默认 `\"acq_rel\"`，`scope` 只支持默认 `\"gpu\"`。 - 精度：归约内部用 fp32 累加（fp16 直接 sum 有精度损失），写回时再转目标 dtype。"
+   }
+  ],
+  "key_facts": [
+   "行最大值变体：`other=-float('inf')` + `tl.max(row, axis=0)`。",
+   "**mask 的 other 取值必须匹配归约幺元**：sum 用 0.0，max 用 -inf，min 用 +inf，否则 padding 污染结果。",
+   "`atomic_add`：不支持多核 add+保存中间结果。",
+   "`atomic_or / atomic_xor / atomic_and / atomic_xchg / atomic_cas`：暂不支持在 loop 中使用。",
+   "`sem` 只支持默认 `\"acq_rel\"`，`scope` 只支持默认 `\"gpu\"`。",
+   "精度：归约内部用 fp32 累加（fp16 直接 sum 有精度损失），写回时再转目标 dtype。"
+  ],
+  "implementation": {
+   "snippet": "```python\nimport torch\nimport torch_npu\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef row_sum_kernel(input_ptr, output_ptr,\n                   n_rows, n_cols,\n                   BLOCK_SIZE: tl.constexpr):\n    row_idx = tl.program_id(0)\n    row_start = input_ptr + row_idx * n_cols\n    cols = tl.arange(0, BLOCK_SIZE)\n    mask = cols < n_cols\n    row = tl.load(row_start + cols, mask=mask, other=0.0).to(tl.float32)\n    row_sum = tl.sum(row, axis=0)\n    tl.store(output_ptr + row_idx, row_sum)\n\ndef row_sum(x):\n    n_rows, n_cols = x.shape\n    BLOCK_SIZE = triton.next_power_of_2(n_cols)\n    output = torch.empty(n_rows, dtype=x.dtype, device=x.device)\n    row_sum_kernel[(n_rows,)](x, output, n_rows, n_cols, BLOCK_SIZE=BLOCK_SIZE)\n    return output\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/examples/reduction_pattern.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

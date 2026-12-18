@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-constraint.guides-constraints-diffusion-embedding-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-constraints-diffusion-embedding-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexing"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "compilation",
+   "compute-composite",
+   "compute-elementwise-activation",
+   "design",
+   "guides-constraints-diffusion-embedding-constraints",
+   "precision",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'diffusion_embedding 类算子设计约束（扩散模型条件嵌入）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): diffusion_embedding 类算子设计约束（扩散模型条件嵌入）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "扩散模型条件嵌入类算子（timestep 正弦嵌入 + 小 MLP + 并行投影相加，batch 维极小）：判别特征 F1~F6、类别级通用经验 DE1~DE10（skinny-M 禁 tl.dot 走向量外积 / 段级深度融合 / 逐舍入点 dtype 契约 / 共享 K 多路 pass-merge / tile 整域 law / 两次 run 认证）与常见陷阱。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (diffusion_embedding 类算子设计约束（扩散模型条件嵌入）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "扩散模型条件嵌入类算子（timestep 正弦嵌入 + 小 MLP + 并行投影相加，batch 维极小）：判别特征 F1~F6、类别级通用经验 DE1~DE10（skinny-M 禁 tl.dot 走向量外积 / 段级深度融合 / 逐舍入点 dtype 契约 / 共享 K 多路 pass-merge / tile 整域 law / 两次 run 认证）与常见陷阱。 **触发条件**：GEMM 的 M ≤ 数百（batch 维决定）且本类别 shape 族 **默认** 用向量外积-累加替代 `tl.dot`：`acc += tl.sum(a[:, :, None] * w[None, :, :], axis=1)` **Why（实测，910B1）**：`tl.dot` 在该形态降级非 Cube 路径——fp32 路径 790µs–269ms、fp16 路径 13.5–67.9ms，比 torch 31–42µs 慢 **300–1600 倍**。TTIR 显示向量外积会被 pattern-match 成 `tt.dot(inputPrecision=tf32)`，该 lowering 在 skinny-M 性能塌陷。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 扩散模型条件嵌入类算子（timestep 正弦嵌入 + 小 MLP + 并行投影相加，batch 维极小）：判别特征 F1~F6、类别级通用经验 DE1~DE10（skinny-M 禁 tl.dot 走向量外积 / 段级深度融合 / 逐舍入点 dtype 契约 / 共享 K 多路 pass-merge / tile 整域 law / 两次 run 认证）与常见陷阱。"
+  },
+  "observed": "跨类别通用约束见 global_constraints card（`GC-1`~`GC-15`）； 与其他类别共用的 GEMM/变换约束继承 matrix_compute_constraints card / tensor_transform_constraints card，此处只写本类别特有条款。 **核心优化哲学**：batch 维极小的",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 扩散模型条件嵌入类算子（timestep 正弦嵌入 + 小 MLP + 并行投影相加，batch 维极小）：判别特征 F1~F6、类别级通用经验 DE1~DE10（skinny-M 禁 tl.dot 走向量外积 / 段级深度融合 / 逐舍入点 dtype 契约 / 共享 K 多路 pass-merge / tile 整域 law / 两次 run 认证）与常见陷阱。",
+  "implementation": {
+   "snippet": "```python\nacc_a = tl.zeros((...), tl.float32); acc_b = tl.zeros((...), tl.float32)\nfor k in range(0, K, BLOCK_K):\n    a_tile = tl.load(...).to(tl.float32); w_tile = tl.load(...).to(tl.float32)\n    acc_a += tl.sum(a_tile[:, :, None] * w_tile[None, :, :], axis=1)   # DE1 向量外积，非 tl.dot\n    acc_b += ...\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/diffusion_embedding_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

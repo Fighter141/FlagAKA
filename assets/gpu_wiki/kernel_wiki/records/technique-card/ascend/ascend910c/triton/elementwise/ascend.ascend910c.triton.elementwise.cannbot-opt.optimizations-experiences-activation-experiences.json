@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-opt.optimizations-experiences-activation-experiences",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|optimizations-experiences-activation-experiences|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "compute-elementwise-activation",
+   "compute-quantization",
+   "optimization",
+   "optimizations-experiences-activation-experiences",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton elementwise kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 激活函数优化经验聚合",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "从 14 条激活函数 YAML 经验中蒸馏的核心优化模式：SiLU/GELU/SwiGLU 向量化与激活+量化融合。"
+  },
+  "technique": "激活函数优化经验聚合",
+  "what": "从 14 条激活函数 YAML 经验中蒸馏的核心优化模式：SiLU/GELU/SwiGLU 向量化与激活+量化融合。 — 从 14 条激活函数 YAML 经验中蒸馏。激活函数天然适合向量化——逐元素独立，无跨元素依赖。",
+  "when": "Optimizing Triton elementwise kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend).",
+  "caveats": [
+   "**经验类型**：Compute Optimization",
+   "**适用条件**：Activation Operations；Element-wise Fused Operations；data_type: fp16, bf16；hardware: 910b2, 910b3, 91093, 91095；tensor_shape: nd；core_param: NUM_HEADS=>=BLK_HEADS; NUM_BATCHES=>=BLK_BATCHES; seq_len=>0；level: advanced",
+   "**operator_fusion**：Fuses the computation of the gating parameter 'g' (involving Softplus, Exp, and multiplication) and 'beta_output' (Sigmoid) into a single kernel. This significantly reduces global memory bandwidth pressure by reading inputs 'a', 'b', 'A_log', and 'dt_bias' only once and writing outputs 'g' and 'beta_output' in a single pass.",
+   "**numerical_stability**：Implements a numerically stable Softplus approximation using `tl.where`. It switches to a linear approximation (x) when `beta * x` exceeds a defined threshold, preventing overflow in the `tl.exp` operation which is a common issue with standard Softplus implementations on lower precision hardware."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/experiences/activation_experiences.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

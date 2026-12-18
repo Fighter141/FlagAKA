@@ -1,0 +1,114 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-patterns-diagonal-block-traversal",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-patterns-diagonal-block-traversal|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "optimization",
+   "optimizations-patterns-diagonal-block-traversal",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 对角块遍历",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "用对角线块遍历改变 program 执行顺序，在保持覆盖的前提下检验缓存复用。"
+  },
+  "technique": "对角块遍历",
+  "what": "用对角线块遍历改变 program 执行顺序，在保持覆盖的前提下检验缓存复用。 — This pattern changes which program owns each output tile within one existing launch. It may improve cache locality when neighboring programs repeatedly touch the same regions, but the cause and benefit are target-dependent; compare it with the existing travers",
+  "when": "A large tiled matrix-style kernel is tiled reasonably, but profiling shows poor cache locality: the programs running concurrently on the cores (a program batch) touch many distinct operand regions at once, so L2 reuse is lost. The grid spans many blocks along",
+  "caveats": [
+   "Traditional row-major or horizontal block assignment makes many cores touch the same left-matrix cache region at once.",
+   "The matrix already spans many blocks along both `M` and `N`, so traversal order is a plausible performance lever rather than a cosmetic rewrite.",
+   "The right-hand matrix is large enough that ordinary block traversal can churn L2 and lower reuse."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef matmul_kernel(\n    mat_a,\n    mat_b,\n    mat_c,\n    M,\n    N,\n    K,\n    num_cores: tl.constexpr,\n    BLOCK_M: tl.constexpr,\n    BLOCK_N: tl.constexpr,\n    BLOCK_K: tl.constexpr,\n    DIAGONAL_GROUP: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    num_blocks_m = triton.cdiv(M, BLOCK_M)\n    num_blocks_n = triton.cdiv(N, BLOCK_N)\n    num_blocks = num_blocks_m * num_blocks_n\n\n    use_diagonal = (\n        num_blocks_m >= DIAGONAL_GROUP\n        and num_blocks_n >= DIAGONAL_GROUP\n        and num_blocks_m % DIAGONAL_GROUP == 0\n        and num_blocks_n % DIAGONAL_GROUP == 0\n    )\n\n# Launch exactly num_cores programs, or use tl.num_programs(0) here.\n    for block_idx in range(pid, num_blocks, num_cores):\n        if use_diagonal:\n            group_blocks = DIAGONAL_GROUP * DIAGONAL_GROUP\n            groups_per_row = num_blocks_n // DIAGONAL_GROUP\n\n            group_idx = block_idx // group_blocks\n            local_idx = block_idx % group_blocks\n\n            group_m0 = (group_idx // groups_per_row) * DIAGONAL_GROUP\n            group_n0 = (group_idx % groups_per_row) * DIAGONAL_GROUP\n\n            local_m = local_idx % DIAGONAL_GROUP\n            diagonal_step = local_idx // DIAGONAL_GROUP\n            local_n = (local_m + diagonal_step) % DIAGONAL_GROUP\n\n            task_m_idx = group_m0 + local_m\n            task_n_idx = group_n0 + local_n\n        else:\n            task_m_idx = block_idx // num_blocks_n\n            task_n_idx = block_idx % num_blocks_n\n\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/diagonal_block_traversal.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

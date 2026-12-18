@@ -38,3 +38,7 @@ Unlike SIMT GPUs, Cambricon MLU organizes execution into **Clusters** and **IPU 
 - **Tuned operators in `tune_configs.yaml`**: `63` entries; observed `num_warps=[1, 4, 8]`, `num_stages=[1, 2, 3, 4, 5]`.
 - **Blacklisted operators (`op_black_list.yaml`)**: `['allclose', 'concat_and_cache_mla', 'copy_', 'cutlass_scaled_mm', 'geglu', 'grouped_topk', 'isclose', 'masked_scatter', 'masked_scatter_', 'nll_loss2d', 'reciprocal_', 'scaled_dot_product_attention', 'scatter_add_', 'swiglu', 'trace', 'upsample_bicubic2d_aa']`.
 - **Bundled helpers (`references/`)**: `mlu_bang_utils.py`, `reduce_utils.py`, `heuristics_config_utils.py`, `mlu590.yaml`.
+
+## Auto-Distilled Empirical Rules (Verified via Supervisor & Wiki Gate)
+
+- *(No empirical campaign records distilled yet.)*

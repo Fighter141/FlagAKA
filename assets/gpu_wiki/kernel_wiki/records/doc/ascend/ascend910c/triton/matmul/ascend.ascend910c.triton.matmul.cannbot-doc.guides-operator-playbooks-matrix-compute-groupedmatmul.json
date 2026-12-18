@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-doc.guides-operator-playbooks-matrix-compute-groupedmatmul",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|guides-operator-playbooks-matrix-compute-groupedmatmul|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "groupedmatmulswigluquant"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "compute-elementwise-activation",
+   "compute-quantization",
+   "guides-operator-playbooks-matrix-compute-groupedmatmul",
+   "implementation",
+   "implementation-memory_management",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): GroupedMatmulSwigluQuant 算子（grouped-matmul-swiglu-quant） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): GroupedMatmulSwigluQuant 算子（grouped-matmul-swiglu-quant） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: groupedmatmulswigluquant。"
+  },
+  "title": "GroupedMatmulSwigluQuant 算子（grouped-matmul-swiglu-quant） 实现手册",
+  "summary": "算子类别: groupedmatmulswigluquant。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 matrix_compute_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§3 GroupedMatmulSwigluQuant 算子（grouped-matmul-swiglu-quant）",
+    "anchor": "3-groupedmatmulswigluquant-grouped-matmu",
+    "gist": "**算子类别**: `grouped-matmul` + `quantization` **典型特征**: `x` int8 `[M,K]`，`weight` 为长度 E 的 tensor list（每 expert 独立 int8 `[K,N]` + fp32 `weight_scale[e]` `[N]`），fp32 per-row `x_scale` `[M]`，`group_list` `[E]` 变长行分组（前缀和定界，允许空 expert）；计算链 = int8 grouped GEMM（int32 a"
+   },
+   {
+    "heading": "L1.1 ★★★ 禁止 per-expert 循环 launch，必须 persistent 单 launch 跨 expert 全局编号 tile",
+    "anchor": "l1-1-per-expert-launch-persistent-launch",
+    "gist": "- **禁止** `for e in range(E): kernel[grid](...)` —— 每次迭代隐含同步与调度开销，speedup 随 E 单调恶化（初始实现 E=2 geo 1.104 → E=8 geo 0.472）。 - **必须** tile 跨 expert 全局连续编号，`grid = (min(cube_cores, total_tiles),)`，kernel 内 `for tile_idx in range(pid, num_tiles, NUM_CORES)`。 - **Why:*"
+   },
+   {
+    "heading": "L1.2 ★★★ 禁止逐 expert `.item()`，group_list 只做一次 D2H",
+    "anchor": "l1-2-expert-item-group-list-d2h",
+    "gist": "- **必须** host 侧一次 `gl_cpu = group_list.cpu().tolist()`，后续全部用 CPU list。 - **禁止** kernel 启动前逐个 `group_list[e].item()`（E 次设备→主机同步）。 - **Why:** 每次 `.item()` 是一次完整 D2H 同步，与 L1.1 叠加构成 host 调度瓶颈。"
+   },
+   {
+    "heading": "L1.3 ★★ 跨 kernel 元数据必须单次 H2D 打包为 int64 tensor",
+    "anchor": "l1-3-kernel-h2d-int64-tensor",
+    "gist": "- **必须** 把全部 per-expert 元数据（指针 delta / tile 边界 / 行边界）打包为单个 `torch.tensor(meta, dtype=torch.int64)` 一次上传，kernel 内按 constexpr 偏移切分。 - **推荐布局**: `[w_delta(E) | wsd_delta(E) | tile_lo(E+1) | row_lo(E) | row_hi(E)]`，空 expert 剔除后 `E_eff` 作为 constexpr 传入。 - ⚠️ `tile_"
+   },
+   {
+    "heading": "L1.4 指针差必须按元素单位换算",
+    "anchor": "l1-4",
+    "gist": "- **必须** host 侧 `(ptr_a - ptr_b) // element_size()` 后再入 meta（kernel 内指针算术以**元素**为单位）。 - **Why:** int8 weight 与 fp32 weight_scale 的 element_size 不同，字节差直接传会错位访存（精度灾难，不是性能问题）。"
+   },
+   {
+    "heading": "L1.5 BM×BN 不得跨 L0C 32768 元素档",
+    "anchor": "l1-5-bm-bn-l0c-32768",
+    "gist": "- **禁止** `BM×BN = 32768`（如 128×256）——L0C 档位硬失败（编译/运行错误），实证 BM≤64（BN=256 时）。 - **安全档**: 64×256 = 128×128 = 16384 元素（int32 acc 64KB）。 - **Why:** L0C 128KB 物理上限按 acc 元素数分档，16384×4B=64KB 安全，32768×4B=128KB 恰好顶满被拒。"
+   },
+   {
+    "heading": "L1.6 双缓冲 tile 必须核算 UB 192KB",
+    "anchor": "l1-6-tile-ub-192kb",
+    "gist": "- **必须** `2*(BM*BK + BK*BN) ≤ 192KB`（int8 输入按 1B/elt）。BLOCK_K=256、BM=64、BN=256 时 2*(16KB+64KB)=160KB 可行；BK=512 溢出。 - **Why:** 编译器自动双缓冲 A/B tile，超 UB 直接编译失败或静默拆小 tile。"
+   },
+   {
+    "heading": "L1.7 数值链冻结（bit 级对齐）",
+    "anchor": "l1-7-bit",
+    "gist": "- **必须**保持反量化链 op 顺序：`acc(i32).to(f32) × ws → fp16 → f32 × xs → fp16`（两次 fp16 舍入点）；sigmoid 手写 `g/(1.0+tl.exp(-g))` 在 f32（同 §3 L1.4）；sw → fp16 → f32；round-half-away-from-zero（`tl.where(q>=0, q+0.5, q-0.5)`，同 §3 L1.10 思路）；clamp 在 int32 阶段 `tl.maximum/tl.minimum`"
+   },
+   {
+    "heading": "L1.8 expert 定位段保持 constexpr 标量前缀扫描，禁止向量化",
+    "anchor": "l1-8-expert-constexpr",
+    "gist": "- **必须** `for i in range(E_C - 1): e += (tile_idx >= bound).to(tl.int32)`（E_C constexpr → 编译期展开，int32 比较）。 - **禁止** bounds 向量 load + `tl.sum` 聚合的向量化改写（实测 0.9059 显著劣化）。 - **Why:** E≤8 次标量 load 全部 L2 命中，向量化引入 gather + reduce 反而更慢。"
+   },
+   {
+    "heading": "L1.9 沿用早期约束（与终态方案兼容，不单独编号冲突）",
+    "anchor": "l1-9",
+    "gist": "- **int8 dot 原生 int32 累加**: `acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.int32)`；`for k: acc += tl.dot(a, b)`，禁止先 `.to(f16/f32)` 再 dot（同 §3.2 语义要点 2）。 - **gmm_dot 内只乘 `weight_scale`，不乘 `x_scale`**: `x_scale` 在反量化链后段（×xs）应用，与 `npu_grouped_matmul(scale=ws_list)`"
+   },
+   {
+    "heading": "L2.1 双 kernel 拆分（K1 Cube / K2 AIV）",
+    "anchor": "l2-1-kernel-k1-cube-k2-aiv",
+    "gist": "**语义要点（文中不展开代码，但写错任一条 verify 必挂）**： 1. **K1 行界 mask 用 `row_hi[e]` 而非全局 M** —— grouped 下 m_e 非 BLOCK_M 倍数时，用 M 会越过当前 expert 读到下一 expert 的行；`x` / `xs` 的 load 与 `y` 的 store 三处 mask 同源。 2. **K1 dot 必须原生 int8 操作数 + int32 acc** —— 禁止先 `.to(f16/f32)` 再 dot（改变累加语义且损失吞"
+   }
+  ],
+  "key_facts": [
+   "**禁止** `for e in range(E): kernel[grid](...)` —— 每次迭代隐含同步与调度开销，speedup 随 E 单调恶化（初始实现 E=2 geo 1.104 → E=8 geo 0.472）。",
+   "**必须** tile 跨 expert 全局连续编号，`grid = (min(cube_cores, total_tiles),)`，kernel 内 `for tile_idx in range(pid, num_tiles, NUM_CORES)`。",
+   "**Why:** E 次 launch 的调度/同步开销在多 case 几何平均下是最大单一损失源；persistent 化实测 0.7978→1.0965（+37.4%，本算子头号杠杆）。",
+   "**How to apply:** 见 L3.1。",
+   "**必须** host 侧一次 `gl_cpu = group_list.cpu().tolist()`，后续全部用 CPU list。",
+   "**禁止** kernel 启动前逐个 `group_list[e].item()`（E 次设备→主机同步）。",
+   "**Why:** 每次 `.item()` 是一次完整 D2H 同步，与 L1.1 叠加构成 host 调度瓶颈。",
+   "**必须** 把全部 per-expert 元数据（指针 delta / tile 边界 / 行边界）打包为单个 `torch.tensor(meta, dtype=torch.int64)` 一次上传，kernel 内按 constexpr 偏移切分。"
+  ],
+  "implementation": {
+   "snippet": "```python\n# E_C: tl.constexpr（剔空后的 expert 数）→ 编译期完全展开，int32 比较\nfor tile_idx in range(pid, num_tiles, NUM_CORES):\n    e = 0\n    for i in range(E_C - 1):\n        bound = tl.load(tile_lo_ptr + i + 1).to(tl.int32)\n        e += (tile_idx >= bound).to(tl.int32)\n    w_ptr = w_base_ptr + tl.load(w_delta_ptr + e)   # 元素单位 delta\n    lo_e = tl.load(tile_lo_ptr + e).to(tl.int32)\n    local_tile = tile_idx - lo_e\n    bm = local_tile // num_tiles_n\n    m_start = tl.load(row_lo_ptr + e).to(tl.int32) + bm * BLOCK_M\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/matrix_compute__groupedmatmulswigluquant.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

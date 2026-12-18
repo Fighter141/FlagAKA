@@ -1,0 +1,40 @@
+{
+ "schema": "hw-1.0",
+ "id": "ascend.ascend910c.instruction.hivm-custom-overview",
+ "type": "instruction",
+ "status": "current",
+ "identity": {
+  "vendor": "ascend",
+  "arch": "ascend910c",
+  "product": null,
+  "isa": "hivm",
+  "mnemonic": "hivm.custom-overview",
+  "sm_arch": null,
+  "availability": {
+   "sm_arch": [
+    "c220"
+   ],
+   "products": [
+    "ascend910b",
+    "ascend910c"
+   ]
+  }
+ },
+ "facts": {
+  "syntax": [
+   "hivm.custom-overview"
+  ],
+  "semantics": "HIVM Custom 扩展机制：hir.custom（单 Pipe）与 hir.custom_macro（跨 Pipe）两级粒度，name 属性标识操作，__builtin 前缀内置操作（__builtin_gather_load / __builtin_index_select），BuiltinInfo 结构与必需属性清单。",
+  "constraints": []
+ },
+ "provenance": {
+  "evidence_class": "vendor-published",
+  "sources": [
+   {
+    "title": "HIVM Custom 操作机制总览（Builtin 与自定义扩展）",
+    "kind": "vendor-doc",
+    "ref": "cannbot-knowledge/ops/triton/apis/ir/hivm/custom_overview"
+   }
+  ]
+ }
+}

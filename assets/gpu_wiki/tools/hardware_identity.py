@@ -57,7 +57,10 @@ HARDWARE_IDENTITIES = {
     "zwm890p": {"vendor": "ppu", "arch": "zwm890p", "recorded": True},
     "zw810e": {"vendor": "ppu", "arch": "zw810e", "recorded": True},
     "ascend910b": {"vendor": "ascend", "arch": "ascend910b", "recorded": True},
+    "ascend910c": {"vendor": "ascend", "arch": "ascend910c", "recorded": True},
     "ascend950": {"vendor": "ascend", "arch": "ascend950", "recorded": True},
+    "ascend950dt": {"vendor": "ascend", "arch": "ascend950", "recorded": True},
+    "ascend310p": {"vendor": "ascend", "arch": "ascend310p", "recorded": False},
     "p800": {"vendor": "kunlunxin", "arch": "xpu-p800", "recorded": True},
     "mlu590": {"vendor": "cambricon", "arch": "mlu590", "recorded": True},
 }
@@ -72,7 +75,7 @@ RECORDED_PRODUCTS = frozenset(
 # spelling still resolves. ``zw890`` addressed this chip before its
 # architecture token and product name were unified, and deployed campaign
 # configs still carry it.
-LEGACY_SPELLINGS = {"zw890": "zwm890p", "ascend910": "ascend910b", "910b": "ascend910b", "950": "ascend950", "590": "mlu590", "atlas800ta2": "ascend910b", "p800kunlunxin": "p800", "theadppu": "zw810e"}
+LEGACY_SPELLINGS = {"zw890": "zwm890p", "theadppu": "zw810e", "p800kunlunxin": "p800", "590": "mlu590", "ascend910": "ascend910b", "910b": "ascend910b", "ascend910b1": "ascend910b", "ascend910b2": "ascend910b", "ascend910b2c": "ascend910b", "ascend910b3": "ascend910b", "ascend910b4": "ascend910b", "atlasa2": "ascend910b", "atlas800ta2": "ascend910b", "910c": "ascend910c", "atlasa3": "ascend910c", "atlas800ta3": "ascend910c", "ascend9109392": "ascend910c", "ascend9109391": "ascend910c", "ascend9109382": "ascend910c", "ascend9109381": "ascend910c", "ascend9109372": "ascend910c", "ascend9109362": "ascend910c", "950": "ascend950", "950pr": "ascend950", "ascend950pr": "ascend950", "atlasa5": "ascend950", "950dt": "ascend950dt", "310p": "ascend310p", "ascend310p3": "ascend310p", "atlas300iduo": "ascend310p"}
 
 
 def _compact(value: str) -> str:

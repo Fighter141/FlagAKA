@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.moe.cannbot-constraint.guides-constraints-moe-dist-constraints",
+ "type": "anti-strategy",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|moe|guides-constraints-moe-dist-constraints|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "moe",
+   "operators": [
+    "moe"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "moe"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-constraint",
+   "data_movement-communication-collective_communication",
+   "guides-constraints-moe-dist-constraints",
+   "implementation",
+   "mixture_of_experts",
+   "parallelism"
+  ],
+  "triggers": [
+   "a Triton kernel on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend) risks the 'MoE host 编排分布式算子约束（M1）' trap"
+  ]
+ },
+ "payload": {
+  "goal": "Avoid a verified hardware/compiler trap on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): MoE host 编排分布式算子约束（M1）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "通信由 host 集合调用编排、本地计算按 expert 起 kernel 的 MoE/EP 算子的强制约束：拓扑来源、对称计数重建、容量证明、缓冲区生命周期、通信计算边界、执行顺序与逐 rank 精度判据。"
+  },
+  "attempted": "Violating Ascend Triton design constraint (MoE host 编排分布式算子约束（M1）) by applying unadapted GPU Triton code.",
+  "verdict": "api-limitation",
+  "lesson": "通信由 host 集合调用编排、本地计算按 expert 起 kernel 的 MoE/EP 算子的强制约束：拓扑来源、对称计数重建、容量证明、缓冲区生命周期、通信计算边界、执行顺序与逐 rank 精度判据。 进程组大小、EP 组大小、rank 映射、可用通信域**只从任务旁 `_dist.json` 读取**；没有该文件时按任务 `world_size` 显式声明，不得从 `torch.npu.device_count()` 或环境变量推断。 全局 rank = 节点偏移 + 本地 rank；设备号用本地 rank，不要用跨节点绝对 device id。 初始化 `init_process_group` 的 backend/超时与 `_dist.json.test.harness` 一致；`host` 形态才允许 host 侧集合调用。",
+  "established_fact": {
+   "condition": {
+    "toolchain": "triton-ascend-bishengir"
+   },
+   "mechanism": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 通信由 host 集合调用编排、本地计算按 expert 起 kernel 的 MoE/EP 算子的强制约束：拓扑来源、对称计数重建、容量证明、缓冲区生命周期、通信计算边界、执行顺序与逐 rank 精度判据。"
+  },
+  "observed": "适用：`category: moe_dist`，或 `_dist.json.delivery.mode = host_orchestrated` / `multi_kernel`。 同时必须满足 moe_grouped_gemm_constraints card 与 moe_routing_metadata_constraints card。 分类入口见 [moe_dist_w",
+  "root_cause": "On Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend), BiShengIR/HiVM compilation and DaVinci UB/Cube execution enforce this constraint: 通信由 host 集合调用编排、本地计算按 expert 起 kernel 的 MoE/EP 算子的强制约束：拓扑来源、对称计数重建、容量证明、缓冲区生命周期、通信计算边界、执行顺序与逐 rank 精度判据。",
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/constraints/moe_dist_constraints.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.52,
+   "tier": "cautionary",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.52,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

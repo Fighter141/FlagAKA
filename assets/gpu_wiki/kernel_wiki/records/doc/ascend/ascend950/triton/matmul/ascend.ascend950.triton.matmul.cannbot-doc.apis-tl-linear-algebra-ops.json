@@ -1,0 +1,148 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend950.triton.matmul.cannbot-doc.apis-tl-linear-algebra-ops",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend950|triton|matmul|apis-tl-linear-algebra-ops|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend950",
+   "architectures": [
+    "ascend910b",
+    "ascend950"
+   ],
+   "product": "ascend950",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend950",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-tl-linear-algebra-ops",
+   "ascend",
+   "cannbot-doc",
+   "compute-composite",
+   "data_movement-layout_transform",
+   "lookup",
+   "precision",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "consulting Triton matmul reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): 线性代数 API（tl.dot / tl.dot_scaled）与 Cube 管线"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend): 线性代数 API（tl.dot / tl.dot_scaled）与 Cube 管线",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "Triton-Ascend 矩阵乘 API：tl.dot、tl.dot_scaled 签名、NPU 精度模式映射（tf32→hf32）、dtype 约束、ND2NZ 布局转换与分块策略。"
+  },
+  "title": "线性代数 API（tl.dot / tl.dot_scaled）与 Cube 管线",
+  "summary": "Triton-Ascend 矩阵乘 API：tl.dot、tl.dot_scaled 签名、NPU 精度模式映射（tf32→hf32）、dtype 约束、ND2NZ 布局转换与分块策略。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "`tl.dot` 在 NPU 上映射为 Cube 单元（矩阵计算引擎，对应 GPU Tensor Core）的矩阵乘指令，累加精度固定 fp32/int32。"
+   },
+   {
+    "heading": "tl.dot",
+    "anchor": "tl-dot",
+    "gist": "| 参数 | 说明 | | `input` / `other` | 2D 或 3D（首维 batch）张量，dtype 必须相同；支持 int8/fp16/bf16/fp32；K 维须匹配 | | `acc` | 累加器，非 None 时结果累加到其上；**不支持 fp16 累加**（Cube 累加器固定 fp32/int32） | | `input_precision` | NPU 可选 `\"ieee\"`（默认）、`\"hf32\"`；GPU 另有 `\"tf32\"`/`\"tf32x3\"` | | `allow_tf3"
+   },
+   {
+    "heading": "tl.dot_scaled",
+    "anchor": "tl-dot-scaled",
+    "gist": "微缩放格式（microscaling）矩阵乘。 - `lhs_format` / `rhs_format`：`\"e4m3\"` / `\"e5m2\"` / `\"e2m3\"` / `\"e3m2\"` / `\"e2m1\"` / `\"bf16\"` / `\"fp16\"` - `lhs_scale` / `rhs_scale`：ue8m0 float8 缩放因子（表示为 int8 张量；GPU 为 uint8） - `out_dtype` 仅支持 float32；lhs/rhs 必须同 dtype - **平台限制**：910B"
+   },
+   {
+    "heading": "NPU 适配要点",
+    "anchor": "npu",
+    "gist": "1. **ND2NZ 转换开销**：Cube 要求 NZ 数据排布，Triton kernel 数据为 ND（行优先），编译器自动插入 ND2NZ（输入）与 NZ2ND（输出）转换，消耗额外 UB 与周期。优化方向：增大分块摊薄转换开销；增大 BLOCK_K 减少重复转换次数。 2. **分块策略**：权衡 UB 容量与 Cube 利用率。典型起点：fp16 用 BLOCK_M=128 / BLOCK_N=128 / BLOCK_K=32；fp32 需更多 UB 可用 64/64/64。 3. **out_dtyp"
+   },
+   {
+    "heading": "代码示例",
+    "anchor": "item",
+    "gist": "int8 量化矩阵乘：累加器 `tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.int32)`，`tl.dot(a, b, acc, out_dtype=tl.int32)`。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [core.py#L1518-L1558](https://gitcode.com/Ascend/triton-ascend/blob/c22984baa55e1506eadd7c72955d9bf669b1c959/python/triton/language/core.py#L1518-L1558) - [core.py#L1561-L1581](https://gitcode.com/Ascend"
+   }
+  ],
+  "key_facts": [
+   "`lhs_format` / `rhs_format`：`\"e4m3\"` / `\"e5m2\"` / `\"e2m3\"` / `\"e3m2\"` / `\"e2m1\"` / `\"bf16\"` / `\"fp16\"`",
+   "`lhs_scale` / `rhs_scale`：ue8m0 float8 缩放因子（表示为 int8 张量；GPU 为 uint8）",
+   "`out_dtype` 仅支持 float32；lhs/rhs 必须同 dtype",
+   "**平台限制**：910B 上 lhs/rhs 仅支持 bf16/fp16；910_95 额外支持 uint8/e5m2/e4m3"
+  ],
+  "implementation": {
+   "snippet": "```python\ntriton.language.dot(input, other, acc=None, input_precision=None, allow_tf32=None,\n                    max_num_imprecise_acc=None, out_dtype=float32) -> tensor\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/tl_linear_algebra_ops.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

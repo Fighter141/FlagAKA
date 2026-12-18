@@ -1,0 +1,120 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.matmul.cannbot-opt.optimizations-operator-optimization-host-tensor-concat",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|matmul|optimizations-operator-optimization-host-tensor-concat|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "matmul",
+   "operators": [
+    "matmul"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "gemm-projection"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-composite",
+   "data_movement-data_copy",
+   "implementation-masking",
+   "implementation-memory_management",
+   "optimization",
+   "optimizations-operator-optimization-host-tensor-concat",
+   "programming_model-execution_unit-cube"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton matmul kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Host 侧张量维度拼接优化（Host-Side Tensor Concat）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "scores  = tl.dot(a_nope, tl.trans(c_nope))     # cube dot #1, 维度 D。"
+  },
+  "technique": "Host 侧张量维度拼接优化（Host-Side Tensor Concat）",
+  "what": "scores  = tl.dot(a_nope, tl.trans(c_nope))     # cube dot #1, 维度 D。 — - **适用条件**：算子内存在复合点积 `a·c + b·d`（多次 `tl.dot` + 中间累加），各分段为同一对象连续维度 - **命中条件**：各分段独立存储、内存连续可 `concat`，且拼接后不溢出 UB",
+  "when": "- **适用条件**：算子内存在复合点积 `a·c + b·d`（多次 `tl.dot` + 中间累加），各分段为同一对象连续维度 - **命中条件**：各分段独立存储、内存连续可 `concat`，且拼接后不溢出 UB",
+  "caveats": [
+   "**适用条件**：算子内存在复合点积 `a·c + b·d`（多次 `tl.dot` + 中间累加），各分段为同一对象连续维度",
+   "**命中条件**：各分段独立存储、内存连续可 `concat`，且拼接后不溢出 UB",
+   "cube dot 调用数：复合内积的每个子项一次，N 段维度 = N 次 dot",
+   "中间 fp32 矩阵累加：`scores += 第二个dot` 需一次向量加法，阻塞 cube 流水"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\n# 问题代码：两个独立 dot + 中间累加\nscores  = tl.dot(a_nope, tl.trans(c_nope))     # cube dot #1, 维度 D\nscores += tl.dot(a_rope, tl.trans(c_rope))     # cube dot #2, 维度 D_ROPE\nscores = scores * scale_value\n\nacc  += tl.dot(grad, c_nope)                    # 又一次 nope dot\nacc2 += tl.dot(grad, c_rope)                    # 又一次 rope dot\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/host_tensor_concat.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

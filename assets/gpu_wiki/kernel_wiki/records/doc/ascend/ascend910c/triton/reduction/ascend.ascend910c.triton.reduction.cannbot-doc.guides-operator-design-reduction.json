@@ -1,0 +1,139 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.guides-operator-design-reduction",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|guides-operator-design-reduction|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-doc",
+   "compute-reduction",
+   "design",
+   "guides-operator-design-reduction",
+   "implementation-atomic",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 归约算子"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 归约算子",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Triton Ascend 归约算子（sum/max/min/logsumexp）的 Split-K 并行、fp32 累加与数值稳定性策略。"
+  },
+  "title": "归约算子",
+  "summary": "Triton Ascend 归约算子（sum/max/min/logsumexp）的 Split-K 并行、fp32 累加与数值稳定性策略。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "归约沿指定维度将多个元素合并为更少输出元素。在 910B 上核心挑战：数值精度（fp16 易溢出）、大 K 维度并行度（Split-K）、多遍开销（在线算法压缩为单遍）。"
+   },
+   {
+    "heading": "检测标准",
+    "anchor": "item",
+    "gist": "- Triton: `tl.sum`/`tl.max`/`tl.min`/`tl.reduce` - PyTorch（含 `dim=`）：`torch.sum(dim=)`/`torch.mean(dim=)`/`torch.max(dim=)`/`torch.logsumexp(dim=)` - Split-K 并行归约、cross-entropy（含 log-softmax）、cumsum（前缀扫描）"
+   },
+   {
+    "heading": "经验路由",
+    "anchor": "item",
+    "gist": "| 场景 | 经验 ID | 提升 | 核心技术 | | fp16 累加溢出 | exp_reduction_fp32_001 | 30% | fp32 累加器 | | logsumexp 稳定 | [exp_reduction_logsumexp_001](../../optimizations/experiences/reduction_exper"
+   },
+   {
+    "heading": "关键技术",
+    "anchor": "item",
+    "gist": "- **fp32 累加器**：归约 sum/mean/var 必须 fp32 累加，最终 cast 回目标 dtype - **log-sum-exp trick**：先减全局 max 再 exp，防止上溢 - **Split-K**：K≥4096 时按核划分，atomic_add 合并部分和 - **单遍联合归约**：argmax+max、log-softmax+CE 在单 pass 中完成"
+   }
+  ],
+  "key_facts": [
+   "Triton: `tl.sum`/`tl.max`/`tl.min`/`tl.reduce`",
+   "PyTorch（含 `dim=`）：`torch.sum(dim=)`/`torch.mean(dim=)`/`torch.max(dim=)`/`torch.logsumexp(dim=)`",
+   "Split-K 并行归约、cross-entropy（含 log-softmax）、cumsum（前缀扫描）",
+   "**fp32 累加器**：归约 sum/mean/var 必须 fp32 累加，最终 cast 回目标 dtype",
+   "**log-sum-exp trick**：先减全局 max 再 exp，防止上溢",
+   "**Split-K**：K≥4096 时按核划分，atomic_add 合并部分和",
+   "**单遍联合归约**：argmax+max、log-softmax+CE 在单 pass 中完成"
+  ],
+  "implementation": {
+   "format": "none"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_design/reduction.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,117 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-opt.optimizations-operator-optimization-preinitialized-out",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|optimizations-operator-optimization-preinitialized-out|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-quantization",
+   "data_movement-layout_transform",
+   "data_movement-memory_access",
+   "optimization",
+   "optimizations-operator-optimization-preinitialized-out",
+   "tiling"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton any kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): 输出预初始化优化（Output Preinitialization）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "若输出张量有大量位置需写入同一默认值（常为 0），不要在 kernel 内逐位置判断填充。"
+  },
+  "technique": "输出预初始化优化（Output Preinitialization）",
+  "what": "若输出张量有大量位置需写入同一默认值（常为 0），不要在 kernel 内逐位置判断填充。 — 若输出张量有大量位置需写入同一默认值（常为 0），不要在 kernel 内逐位置判断填充。 **在 host 侧把输出预初始化为该默认值，kernel 只遍历并写入有效位置。** - 迭代空间从 `O(output_size)` 降到 `O(valid_size)` - 消除 `if valid` / `tl.where` 分支与冗余写入 - 向量化更友好，避免 host 侧重复 padding 拷贝",
+  "when": "出现以下任一模式即考虑本优化： 1. kernel 内用 `if valid` 或 `tl.where(valid, val, default)` 区分默认位置与计算位置 2. kernel 扫描**输出侧全图**逐位置判断是否落在有效输入范围内 3. 稀疏写入：只写部分位置，其余需保持已知常数 4. 累加场景（`atomic_add`）但输出未先清零",
+  "caveats": [
+   "迭代空间从 `O(output_size)` 降到 `O(valid_size)`",
+   "消除 `if valid` / `tl.where` 分支与冗余写入",
+   "向量化更友好，避免 host 侧重复 padding 拷贝",
+   "默认值**可静态预初始化**：0、bias、`-inf`、`torch.full` 等常量。若依赖运行时数据则不适用。"
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nout = torch.empty(...)\ntotal = N * H_out * W_out\nfor idx in range(pid, total, tl.num_programs(0)):\n    n, h, w = decode(idx)\n    valid = (h < H_in) & (w < W_in)        # 每位置都要判断\n    val = tl.load(x_ptr + src_off) if valid else 0.0\n    tl.store(out_ptr + off, val)            # 无效位置也写入默认值\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/operator_optimization/preinitialized_output_optimization.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

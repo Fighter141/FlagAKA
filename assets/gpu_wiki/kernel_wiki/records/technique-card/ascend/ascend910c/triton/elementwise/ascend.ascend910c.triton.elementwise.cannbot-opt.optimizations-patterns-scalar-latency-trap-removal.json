@@ -1,0 +1,118 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.elementwise.cannbot-opt.optimizations-patterns-scalar-latency-trap-removal",
+ "type": "technique-card",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|elementwise|optimizations-patterns-scalar-latency-trap-removal|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c",
+    "ascend950"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "elementwise",
+   "operators": [
+    "elementwise"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mlp-activation"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "cannbot-optimization",
+   "compute-elementwise-arithmetic",
+   "optimization",
+   "optimizations-patterns-scalar-latency-trap-removal",
+   "programming_model"
+  ],
+  "triggers": [
+   "implementing or optimizing Triton elementwise kernels on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)"
+  ]
+ },
+ "payload": {
+  "goal": "Optimization technique for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend): 标量时延陷阱消除",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) / Ascend 950 (Atlas A5) (triton-ascend)",
+   "statement": "移除阻塞 Vector 硬件利用率的标量化构造：多余标量控制流、循环携带指针递推、取模寻址、窄 mask 与向量路径上的 int64 运算。"
+  },
+  "technique": "标量时延陷阱消除",
+  "what": "移除阻塞 Vector 硬件利用率的标量化构造：多余标量控制流、循环携带指针递推、取模寻址、窄 mask 与向量路径上的 int64 运算。 — Remove scalarizing constructs that block vector hardware utilization on Ascend NPU, including unnecessary scalar control flow, loop-carried pointer recurrences, modulo addressing, narrow masks, and int64 arithmetic on vector paths.",
+  "when": "Profiling shows high scalar/control overhead — a high `aiv_scalar_ratio`, or vector time that the arithmetic in the source cannot explain — and IR shows vector operations lowered as scalar loops. The hot path then contains scalarizing constructs such as: shape",
+  "caveats": [
+   "Degraded vector lowering usually shows up as a high `aiv_scalar_ratio`, or as vector time that cannot be explained by the arithmetic the source performs.",
+   "When a high `aiv_vec_ratio` coexists with idle Cube and MTE, inspect the instructions and addresses before routing to `mask-only-affine-addressing`. The same ratio can also come from ordinary elementwise or normalization work.",
+   "Vector operations fall back to scalar loops, or masked loads lower to conditional whole-tile `linalg.fill` plus `memref.copy`.",
+   "`tl.constexpr` changes specialization behavior and compile-cache cardinality."
+  ],
+  "success_rate_pct": null,
+  "typical_gain_pct": null,
+  "implementation": {
+   "snippet": "```python\nfor k in tl.range(0, K, BLOCK_K):\n    ptr += BLOCK_K                          # loop-carried address dependency\n    offs = (k + tl.arange(0, BLOCK)) % N    # modulo boundary guard\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/optimizations/patterns/scalar_latency_trap_removal.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.62,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.62,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

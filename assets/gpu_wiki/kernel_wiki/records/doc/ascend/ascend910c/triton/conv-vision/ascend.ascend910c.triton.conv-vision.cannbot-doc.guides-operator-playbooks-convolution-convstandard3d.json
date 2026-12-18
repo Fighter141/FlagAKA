@@ -1,0 +1,158 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.conv-vision.cannbot-doc.guides-operator-playbooks-convolution-convstandard3d",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|conv-vision|guides-operator-playbooks-convolution-convstandard3d|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "conv-vision",
+   "operators": [
+    "conv2d"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "conv-vision"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "ascend",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "data_movement-layout_transform",
+   "guides-operator-playbooks-convolution-convstandard3d",
+   "implementation",
+   "implementation-masking",
+   "programming_model-execution_unit-scalar"
+  ],
+  "triggers": [
+   "consulting Triton conv-vision reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): ConvStandard3d 算子（3D 标准 / grouped，源 benchmark 实际 `kernel_size=(k,k,1)`） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): ConvStandard3d 算子（3D 标准 / grouped，源 benchmark 实际 `kernel_size=(k,k,1)`） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别：convolution3dstandardgrouped\\t典型特征：(N, C, D, H, W) × weight C_out,\\ \\ C_in//groups, Kd, Kh, 1。"
+  },
+  "title": "ConvStandard3d 算子（3D 标准 / grouped，源 benchmark 实际 `kernel_size=(k,k,1)`） 实现手册",
+  "summary": "算子类别：convolution3dstandardgrouped\\t典型特征：(N, C, D, H, W) × weight C_out,\\ \\ C_in//groups, Kd, Kh, 1。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 convolution_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§5 ConvStandard3d 算子（3D 标准 / grouped，源 benchmark 实际 `kernel_size=(k,k,1)`）",
+    "anchor": "5-convstandard3d-3d-grouped-benchmark-ke",
+    "gist": "**算子类别**：`convolution-3d-standard-grouped`\t**典型特征**：`(N, C, D, H, W)` × weight `[C_out, C_in//groups, Kd, Kh, 1]`；源 benchmark 固定 W 维 kernel 为 1，因此等价于在 D-H 平面做 2D 卷积并对 W 切片独立计算。 **性能基准**：60/60 pass，geomean **1.1332x** vs torch（target 0.8x，**达标**）。主力提升来自 P3 改为 n"
+   },
+   {
+    "heading": "§5.1 Layer 1：特化约束",
+    "anchor": "5-1-layer-1",
+    "gist": "- **fan_in**（G1）：`fan_in = (C_in // groups) * Kd * Kh`（`Kw=1`，不显式乘）。 - **kernel_size 退化维显式处理**：任一维为 1 时坐标直接按 `ox*stride - pad` 计算，**禁止**写该维 `for k in range(1)` 循环。 - **batch 偏移必须用每 batch 平面体积**（⚠️致命）：`base = x_ptr + n * CDHW + ...`，其中 `CDHW = C*D*H*W`。**禁止**用"
+   },
+   {
+    "heading": "§5.2 Layer 2：路径选择优先级",
+    "anchor": "5-2-layer-2",
+    "gist": "1. `C_in_per_group==1 and C_out_per_group==1` → **scalar depthwise fallback**（4D block_ptr depthwise 在该 workload 上已证伪，必须回退）。 2. `Cout_pg < 16` 且 groups 足够大、`GROUPS_PER_M * Cin_pg ≤ 16` → **groups-batched M=16 path**。 3. `stride==1`、`C_in_per_group≤16`、`C_out_p"
+   },
+   {
+    "heading": "§5.3 Layer 3：关键技巧",
+    "anchor": "5-3-layer-3",
+    "gist": "- **T7 NC1DHW0 + 1×1 分解**（A1 算法级突破，主路径）：`Kd·Kh` 卷积拆为 `Kd·Kh` 个 shifted 1×1 dot，reduction 维降到 C0=16。x 打包 `[N, groups, C1_pg, D, H, W, C0]`；weight 打包 `[groups, Cout_pg, C1_pg, Kd, Kh, C0]`；padding 做进 x，kernel 内用 `boundary_check` 处理输出边界。 - **`c1_inner` 循环必须用 `tl."
+   },
+   {
+    "heading": "§5.4 性能基准与优化轨迹",
+    "anchor": "5-4",
+    "gist": "- **当前最佳（应复现方案）**：opt_iter_26，60/60 pass，geomean **1.1332x**（**达标** target 0.8x），平均实现延迟 0.0597 ms，框架延迟 0.0464 ms，vs Phase 3 基线 0.0531x = **21.34×**。 - **Phase 3 baseline**：im2col + 分组 GEMM，60/60 pass，geomean **0.0531x**。 - **关键里程碑**： - opt_iter_1：NC1DHW0 pack"
+   },
+   {
+    "heading": "opt_iter_26（2026-08-08，P3 改 no-permute + HW 展平 dot → 达标 1.1332x，当前最佳）",
+    "anchor": "opt-iter-26-2026-08-08-p3-no-permute-hw",
+    "gist": "- **任务**: `8_ConvStandard3d` 60-case 多 shape，架构 ascend910B1，target_speedup=0.8。 - **结果**: 60/60 verify pass，geomean **1.1332x** vs torch（**达标** `target_reached=true`），平均实现延迟 0.0597 ms，框架延迟 0.0464 ms，vs Phase 3 基线 0.0531x = 21.34×，vs opt_iter_19 0.6745x = +68%。"
+   }
+  ],
+  "key_facts": [
+   "**fan_in**（G1）：`fan_in = (C_in // groups) * Kd * Kh`（`Kw=1`，不显式乘）。",
+   "**kernel_size 退化维显式处理**：任一维为 1 时坐标直接按 `ox*stride - pad` 计算，**禁止**写该维 `for k in range(1)` 循环。",
+   "**batch 偏移必须用每 batch 平面体积**（⚠️致命）：`base = x_ptr + n * CDHW + ...`，其中 `CDHW = C*D*H*W`。**禁止**用 `n * NCDHW`（会跳到第 N 个 batch 之后，batch>1 时后续 batch 全零/越界）。",
+   "groups>1 按组处理（G12）：`g = co // C_out_per_group`，权重 shape `[C_out, C_in//groups, Kd, Kh, 1]`。",
+   "**forward() 禁止 torch/F 布局/计算接口**：padding、pack、permute、copy 切片赋值等必须封装进 `@triton.jit` kernel（G6）。",
+   "**T7 NC1DHW0 + 1×1 分解**（A1 算法级突破，主路径）：`Kd·Kh` 卷积拆为 `Kd·Kh` 个 shifted 1×1 dot，reduction 维降到 C0=16。x 打包 `[N, groups, C1_pg, D, H, W, C0]`；weight 打包 `[groups, Cout_pg, C1_pg, Kd, Kh, C0]`；padding 做进 x，kernel 内用 `boundary_check` 处理输出边界。",
+   "**`c1_inner` 循环必须用 `tl.static_range`**（普通 `range` 导致结果错误）。",
+   "**weight c1_inner stride = `Kd*Kh*C0`**（**非** `C1_pg*Kd*Kh*C0`；C1_pg=1 会掩盖 bug，C1_pg>1 全失败）。"
+  ],
+  "implementation": {
+   "snippet": "```python\nif False and Cin_pg == 1 and Cout_pg == 1:        # P1 disabled (depthwise 并入 P2)\n      _launch_depthwise(...)\n  elif Cout_pg < 16 and (16 // Cout_pg) * Cin_pg <= 16 and groups != 4 and stride == 1:\n      _launch_mgrouped(...)                         # P2\n  elif stride == 1 and Cin_pg <= 16 and Cout_pg <= 64 and K <= 5 and Hout >= 2:\n      _launch_hwflat(...)                           # P3 = no-permute + HW-flat dot\n  elif stride == 1:\n      _launch_nopermute(...)                        # P4\n  else:\n      _launch_nc1dhw0(...)                          # P5\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/convolution__convstandard3d.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

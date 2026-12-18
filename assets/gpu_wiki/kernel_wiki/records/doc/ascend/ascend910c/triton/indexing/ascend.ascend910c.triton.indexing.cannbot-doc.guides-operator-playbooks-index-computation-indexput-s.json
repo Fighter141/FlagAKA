@@ -1,0 +1,183 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.indexing.cannbot-doc.guides-operator-playbooks-index-computation-indexput-s",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|indexing|guides-operator-playbooks-index-computation-indexput-s|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "indexing",
+   "operators": [
+    "indexput_scatter"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "mask-index"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "alignment",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "compute-indexing",
+   "guides-operator-playbooks-index-computation-indexput-s",
+   "implementation",
+   "implementation-atomic",
+   "implementation-masking"
+  ],
+  "triggers": [
+   "consulting Triton indexing reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): IndexPut / Scatter 算子（index-write） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): IndexPut / Scatter 算子（index-write） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "算子类别: indexwrite（按索引向输出写入或原子累加。"
+  },
+  "title": "IndexPut / Scatter 算子（index-write） 实现手册",
+  "summary": "算子类别: indexwrite（按索引向输出写入或原子累加。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 index_computation_constraints card， 全局约束见 global_constraints card。"
+   },
+   {
+    "heading": "§3 IndexPut / Scatter 算子（index-write）",
+    "anchor": "3-indexput-scatter-index-write",
+    "gist": "**算子类别**: `index-write`（按索引向输出写入或原子累加；`index_put_` / `scatter` / `scatter_add` 等） **典型特征**: 输出张量形状固定，写入位置由索引映射；存在写冲突、原子操作粒度、坐标解码开销 **性能基准**: Level1 索引计算类算子旧版本均能达到 ≥0.6x 几何平均加速比 vs torch"
+   },
+   {
+    "heading": "§3.0 首次生成必读：为什么必须把主要框架写对",
+    "anchor": "3-0",
+    "gist": "IndexPut / Scatter 是**并行策略和原子粒度强相关**的算子：连续宽度 `E/D` 较大时必须用向量 `tl.atomic_add`，`ndim ≤ 4` 时必须编译期维度特化，重复索引时需要冲突处理。**首次生成如果把框架写偏（例如用标量 atomic 内层循环、通用 ND kernel 运行时解码、未处理 accumulate=False 的重复索引），后续迭代很难把性能救回来**——典型加速比会跌至 0.05x~0.15x。"
+   },
+   {
+    "heading": "L1.1 连续宽度 `E/D ≥ 64` 时必须使用向量 `tl.atomic_add`",
+    "anchor": "l1-1-e-d-64-tl-atomic-add",
+    "gist": "- **必须**在连续输出段 `E ≥ 64/128` 时使用向量 `tl.atomic_add(ptr + arange(0, BLOCK_E), vals, mask=...)`。 - **禁止**先对索引/值做向量 `tl.load` 得到 `idx_tile`/`val_tile`，再用 `tl.get_element(..., [j])` 拆成标量，然后对每个元素单独调用 `tl.atomic_add(output_ptr + idx * E + e, val)`。 - **Why:** 向量 atomi"
+   },
+   {
+    "heading": "L1.2 根据 `E/D` 宽度选择并行轴",
+    "anchor": "l1-2-e-d",
+    "gist": "- **必须**根据 shape 选择并行轴： - `E/D` 较宽（≥128/256）：**index-并行 + E 维向量 atomic_add**。 - `E/D` 较小或冲突密集：**E-并行 + 向量 atomic_add**，每个 core 串行扫描 indices。 - 索引基本唯一且 `accumulate=False`：可走 **输出位置并行 + 向量 store**。 - **Why:** 并行轴若不与连续访问对齐，会引入标量原子竞争和离散写入。"
+   },
+   {
+    "heading": "L1.3 `ndim ≤ 4` 必须编译期维度特化",
+    "anchor": "l1-3-ndim-4",
+    "gist": "- **必须**在 host 侧 `dim` 归一化并 `tl.constexpr` 特化。 - **禁止**在 kernel 内运行时从 global buffer 读取 shape/stride 并做 `%`/`//` 解码。 - **Why:** 运行时坐标解码引入标量开销，且无法合并访存。 - **How to apply:** 见 §3.3 L3.2 `scatter_add_nd_kernel`。"
+   },
+   {
+    "heading": "L1.4 `accumulate=False` 且存在重复索引时必须实现 last-write-wins",
+    "anchor": "l1-4-accumulate-false-last-write-wins",
+    "gist": "- **必须**在 `accumulate=False` 且存在重复索引时，实现 last-write-wins（单 block 串行或两阶段）。 - **Why:** 缺少写冲突处理会导致结果不稳定。"
+   },
+   {
+    "heading": "L1.5 边界检查与 padding 清零必须外置",
+    "anchor": "l1-5-padding",
+    "gist": "- **必须**覆盖 `index < 0`、`index >= dim_size` 等边界检查，越界写加 mask。 - **必须**将 `padding_idx` 等排除位置清零作为独立轻量 kernel，不在热 scatter 循环内分支。 - **Why:** 热循环内分支破坏向量化；越界写触发 ACL 错误。"
+   },
+   {
+    "heading": "L2.1 Host 侧分派决策树",
+    "anchor": "l2-1-host",
+    "gist": "1. Host 侧 `dim` 归一化并 `tl.constexpr` 特化。 2. 若 `accumulate=True` 且输出连续宽度 `E` 很大（`≥ 128/256`）： - 索引重复概率低或冲突可接受：走 **index-并行 + E 维向量 atomic_add**。 - 冲突不可接受：走 **E-并行 + 串行扫描 indices + E 维向量 atomic_add**。 3. 若 `accumulate=True` 但 `E` 较小或通用 ND：走 **E-并行 + 标量 atomic**。"
+   },
+   {
+    "heading": "L3.1 `index_put_1d_kernel`（1D Output-Position-Parallel IndexPut）",
+    "anchor": "l3-1-index-put-1d-kernel-1d-output-posit",
+    "gist": "适用条件：索引写入 1D 输出，`accumulate` 开启时冲突可控或索引基本唯一。"
+   },
+   {
+    "heading": "L3.2 `scatter_add_nd_kernel`（ND Scatter-Add with Coordinate Decomposition）",
+    "anchor": "l3-2-scatter-add-nd-kernel-nd-scatter-ad",
+    "gist": "适用条件：通用 ND scatter_add，`ndim` 在编译期确定。 注意：此为通用 fallback。`ndim ≤ 4` 时，应改用 `DIM=0/1/2/3` 的特化版本，避免运行时循环解码。"
+   },
+   {
+    "heading": "§3.4 IndexPut / Scatter 性能基准",
+    "anchor": "3-4-indexput-scatter",
+    "gist": "| 维度 | cases | 加速比区间 | 备注 | | 参考 Level1 索引计算类算子 | 19_IndexPut / 21_Scatter | ≥0.6x | 旧版本几何平均加速比 vs torch；新版本若丢失向量 atomic/维度特化普遍跌至 0.05x~0.4x | **关键结论**: 1. 连续宽度 `E/D ≥ 64` 时必须使用向量 `tl.atomic_add`。 2. `ndim ≤ 4` 时必须编译期维度特化。 3. `accumulate=False` 且存在重复索引时必须实现 la"
+   }
+  ],
+  "key_facts": [
+   "**必须**在连续输出段 `E ≥ 64/128` 时使用向量 `tl.atomic_add(ptr + arange(0, BLOCK_E), vals, mask=...)`。",
+   "**禁止**先对索引/值做向量 `tl.load` 得到 `idx_tile`/`val_tile`，再用 `tl.get_element(..., [j])` 拆成标量，然后对每个元素单独调用 `tl.atomic_add(output_ptr + idx * E + e, val)`。",
+   "**Why:** 向量 atomic 一次覆盖多个连续元素，原子数下降 1~2 个数量级；拆成标量会破坏 SIMD 并爆炸原子数，典型加速比跌至 0.05x~0.15x。",
+   "**How to apply:** 见 §3.3 L3.1 `index_put_1d_kernel`。",
+   "**必须**根据 shape 选择并行轴：",
+   "`E/D` 较宽（≥128/256）：**index-并行 + E 维向量 atomic_add**。",
+   "`E/D` 较小或冲突密集：**E-并行 + 向量 atomic_add**，每个 core 串行扫描 indices。",
+   "索引基本唯一且 `accumulate=False`：可走 **输出位置并行 + 向量 store**。"
+  ],
+  "implementation": {
+   "snippet": "```python\n@triton.jit\ndef index_put_1d_kernel(\n    index_ptr, values_ptr, out_ptr,\n    M, N,\n    accumulate: tl.constexpr,\n    BLOCK_M: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    pos_start = pid * BLOCK_M\n    pos_end = (pid + 1) * BLOCK_M\n    offs = tl.arange(0, BLOCK_M)\n    mask = offs < M\n\n# 每个 program 负责一段连续输出位置\n    for idx_pos in range(0, M, BLOCK_M):\n        target_idx = tl.load(index_ptr + idx_pos + offs, mask=mask).to(tl.int32)\n        val = tl.load(values_ptr + idx_pos + offs, mask=mask)\n        in_range = (target_idx >= pos_start) & (target_idx < pos_end) & mask\n        if accumulate:\n            tl.atomic_add(out_ptr + target_idx, val, mask=in_range)\n        else:\n            tl.store(out_ptr + target_idx, val, mask=in_range)\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/index_computation__indexput_scatter.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

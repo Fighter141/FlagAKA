@@ -1,0 +1,172 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.attention.cannbot-doc.guides-operator-playbooks-spatial-attention-emsa",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|attention|guides-operator-playbooks-spatial-attention-emsa|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "attention",
+   "operators": [
+    "emsa"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "attention"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "ascend",
+   "attention",
+   "cannbot-doc",
+   "compute-neighborhood-convolution",
+   "compute-normalization",
+   "guides-operator-playbooks-spatial-attention-emsa",
+   "implementation",
+   "precision"
+  ],
+  "triggers": [
+   "consulting Triton attention reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): EMSA 算子（PVT 系空间缩减注意力） 实现手册"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): EMSA 算子（PVT 系空间缩减注意力） 实现手册",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "典型特征: K/V 生产链含空间缩减下采样（ratio>1 depthwise conv 或 AvgPool2d）＋LayerNorm，scores 链含跨 head 1×1 transform conv（apply_transform 门控），softmax 后接 instance_norm（affine=False，逐 (b,h) 平面全平面归约），输入 queries[B,Lq,D]（Lq=H·W）、d_k≠d_v。"
+  },
+  "title": "EMSA 算子（PVT 系空间缩减注意力） 实现手册",
+  "summary": "典型特征: K/V 生产链含空间缩减下采样（ratio>1 depthwise conv 或 AvgPool2d）＋LayerNorm，scores 链含跨 head 1×1 transform conv（apply_transform 门控），softmax 后接 instance_norm（affine=False，逐 (b,h) 平面全平面归约），输入 queries[B,Lq,D]（Lq=H·W）、d_k≠d_v。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "类别约束见 ../spatial_attention_constraints card， 全局约束见 ../global_constraints card。"
+   },
+   {
+    "heading": "§2 EMSA 算子（spatial_attention）",
+    "anchor": "2-emsa-spatial-attention",
+    "gist": "**算子类别**: `spatial_attention`　**典型特征**: K/V 生产链含空间缩减下采样（ratio>1 depthwise conv）＋LayerNorm，scores 链含跨 head 1×1 transform conv，softmax 后接 instance_norm（逐 (b,h) 平面全平面归约，affine=False）。 **性能基准**: 50/50 精度通过，几何平均加速比 **2.0973x**（target 2.0 达标；910B2C 20 AI cores / CAN"
+   },
+   {
+    "heading": "§2.1 Layer 1 设计约束（算子专属）",
+    "anchor": "2-1-layer-1",
+    "gist": "本算子逐条适用 ../spatial_attention_constraints card Layer 1 的 L1.1~L1.8，precheck 必须整节原文摘录。算子级要点： - **L1.1 ★★★ 必须 fp32 全链路**：golden `.float()` ⇒ `input_precision=\"ieee\"` 全程 + 禁中间降精度，唯一舍入点在最终输出 store。 - **L1.2 ★★★ 必须 de"
+   },
+   {
+    "heading": "§2.2 Layer 2 算法骨架（四阶段：空间缩减 → 投影 → attention 主链 → 输出投影）",
+    "anchor": "2-2-layer-2-attention",
+    "gist": "阶段职责与任务分解是**参考方向**——子类不同（`sa-sr` 无 transform 段、`sa-t` 无缩减段）、shape 不同，最优 kernel 数在 4~8 之间浮动。照抄**阶段职责与合并判据**才有意义；kernel 命名与数量是具体 算子的终态产物，重新设计（四层隔离：Layer 2 只给骨架方向，输出必须是全新草图）。"
+   },
+   {
+    "heading": "§2.3 S 矩阵流量模型（transform 路径的目标函数）",
+    "anchor": "2-3-s-transform",
+    "gist": "S = `[B,H,Lq,Lk]` fp32。基线（逐算子分离实现）**8 遍全量流量**，终态 **5 遍**： | 削减 | 手段 | 省几遍 | | softmax 两遍法（存未归一 e + 行统计 Z/q²） | 统计并入 pass2，免第三遍读 | −2 | | 平面统计数学分解（§2.6） | mean≡1/Lk 免统计遍、sumsq 由行统计组装 | （含上行） | | IN 归一并入 PV 读取（`p=e·rstd/Z − mean·rstd`） | 免独立归一 kernel 的读写 | −1 |"
+   },
+   {
+    "heading": "§2.4 阶段合并判据（Phase 2 草图期逐条回答）",
+    "anchor": "2-4-phase-2",
+    "gist": "| 判据 | 融合 | 分离 | | **QK 与 transform conv** | S ≤ **500K**（全局 B·H·Lq·Lk，判别卡 Q5）：融合单 kernel（QK 与 conv 同体），3D 累加器 `acc[BQ,BLK,HP] += s[:,:,None]·wcol`，h 循环每迭代 1 dot | S > 500K：h 循环重复 load q/kt + `[16,dk]×[dk,32]` 小 dot，大 T case 实测退化 30-40% | | **缩减 conv + LN** |"
+   },
+   {
+    "heading": "§2.5 双路径分派（判别卡 Q3 的落点）",
+    "anchor": "2-5-q3",
+    "gist": "`transform=False` → flash 单 kernel（S 永不物化，Lk 缩减收益直接体现）； `transform=True` → 物化链（S 物化一次，流量按 §2.3 账本优化）。 **分派在 host forward 做条件 launch，不在 kernel 内 constexpr 分支**（4 段 + attention 合并进 同一 `@triton.jit` 是 mha 卡 §2 明令禁止的形态）。"
+   },
+   {
+    "heading": "§2.6 Layer 3 关键技巧（可参考不可照抄）",
+    "anchor": "2-6-layer-3",
+    "gist": "- **★★★ 平面统计数学分解**（instance_norm 两遍扫描终态，S 8→5 遍的核心）： `mean(p) ≡ Σ_i(Σ_j p_ij)/(Lq·Lk) = 1/Lk`（每行和为 1，免统计遍）；`Σp² = Σ_i q2_i/Z_i²`（行局部量 组装）。归一挪到 PV 读取时一次完成 `p = e·(rstd/Z_row) − mean·rstd`（两系数先在 stats 归约 kernel 算成行向量）。实测单轮 +2.5% 几何平均，大 S case 受益最大。 - **★★ conv 权"
+   },
+   {
+    "heading": "§2.7 性能基准 / 优化记录表（50-case 几何平均判定，七轮实测轨迹）",
+    "anchor": "2-7-50-case",
+    "gist": "| # | 方向 | 实测增益 | 适用条件 | | 1 | ★★★ 投影 shape 分档 tile（微 tile → 128×128×128）+ attention 面积预算 4096→8192 + softmax 多行/program | 1.1088 → **1.5302**（+38%，单轮最大） | 总是 | | 2 | ★★★ 缩减 conv 权重预转置（该 kernel 8.5×）+ softmax/stats 融合 | → 1.8073（+18%） | ratio>1 | | 3 | ★★ soft"
+   },
+   {
+    "heading": "§2.8 陷阱 / 证伪方向",
+    "anchor": "2-8",
+    "gist": "| 现象 | 根因 | 处理 | | verify 900s 超时、0 用例启动 | tile 唯一组合编译爆炸 | 判别卡 S2/L1.5 档位化 | | `PlanMemory Failed` / UB 溢出 17.2Mb | 邻域循环持大 tile 静态物化 K² 份 | L1.3 | | LN kernel UB 溢出 231KB | TOK×BLOCK_D 超 4K | L1.4 反比档 | | 输出大面积/全部 NaN（0/50） | pad 行 `0×inf` 统计污染 | L1.7 `tl.wher"
+   }
+  ],
+  "key_facts": [
+   "**L1.1 ★★★ 必须 fp32 全链路**：golden `.float()` ⇒ `input_precision=\"ieee\"` 全程 + 禁中间降精度，唯一舍入点在最终输出 store。",
+   "**L1.2 ★★★ 必须 depthwise conv 权重 host 预转置 `[K*K,D]`**（该 kernel 8.5×，本算子头号杠杆之一；AvgPool 型下采样无权重，本条跳过）。",
+   "**L1.3 ★ 禁止 邻域循环持大 tile** / **L1.4 ★ TOK×BLOCK_D≤4K** / **L1.5 ★ tile 档位化**（生死线）。",
+   "**L1.6 ★ 必须 3D tile head 维最后 `[BQ,BLK,HP]`** / **L1.7 ★ pad 行统计 `tl.where` 防 NaN** / **L1.8 全局常量 `tl.constexpr`**。",
+   "**★★★ 平面统计数学分解**（instance_norm 两遍扫描终态，S 8→5 遍的核心）：",
+   "**★★ conv 权重预转置 8.5×**：完整 kernel 1345us → 157us（L1.2；load-only 对照 138us 证明瓶颈是",
+   "**★ 转置 GEMM 免散射**：需要 `[B,H·dk,Lk]` 转置布局（KV 循环读侧连续）时直接算 `Wk @ xᵀ`",
+   "**★ softmax 两遍法**：pass1 行 max → pass2 `e=exp(s−m)` **不除 Z 直接 store**，同时累行统计"
+  ],
+  "implementation": {
+   "snippet": "```python\n阶段 A（ratio>1）空间缩减   queries[b,Lq,D] --depthwise conv＋LN--> reduced[b,Lk,D]\n    · Lk = ho·wo 由 H×W 网格几何推导（K=ratio+1、pad=ratio//2），逐字复刻参考（判别卡 §0.2 Q2）\n    · conv 任务 = (out_token × d_block)：邻域一次 [K_PAD, DBLK] 2D gather，\n      权重 host 预转置 [K²,D] 行主序（L1.2），向量 FMA 无 dot（depthwise 无 Cube 需求）\n    · 邻域循环禁止持大 tile（L1.3）；LN 与 conv 默认分离两个 kernel——LN 需整行 D 归约，\n      TOK×BLOCK_D 预算（L1.4）与 conv 的 DBLK 档位互相牵制（§3.3 判据）\n\n阶段 B          投影          Q/K/V = src @ W{q,k,v}，src = ratio>1 ? reduced : keys/values\n    · 投影权重全部 host 预转置 [in,out]（FA 卡 L1.12）；tile 按 shape 分档\n      （大 128×128×128 / 中 64×128×128 / 微 16~32，判别卡 S2 档位化）\n    · K 投影产出转置布局 [B,H·dk,Lk]：直接算转置 GEMM Wk@xᵀ（权重保持原始 [out,in] 免转置），\n      读侧连续、免散射 store（§2.6 转置 GEMM）\n    · d_k≠d_v ⇒ QK/PV 两套 head_dim 档独立分（判别卡 §0.2 Q4）\n\n阶段 C          attention 主链   host 条件 launch 分派（禁 kernel 内 constexpr 分支，§2.5）\n    · 面积预算管两处 tile：S tile（BQ·BLK）与累加器 tile（BQ·BLOCK_D）都 ≤8192，预算内 BQ 优先放大\n    · transform=False → flash 单 kernel：online softmax＋PV（FA 卡骨架），dot 链=2，S 永不物化；\n      Lk ≤ BLK 一块装下时按 constexpr 特化单趟精确 softmax（免 online rescale——ratio 缩减后 Lk 普遍小）\n    · transform=True → S 物化一次（IN 是 softmax 值的全平面 (b,h) 归约，结构上无法 online 融合）：\n      ① QK·scale 与跨 head 1×1 conv：小 S 融合单 kernel（3D 累加器 acc[BQ,BLK,HP] += s[:,:,None]·wcol，\n        h 循环每迭代 1 dot；HP 取 head 的 2 幂档 16/32，权重 host pad 补零）；大 S 分离两个 kernel\n      ② softmax 两遍法：pass1 行 max；pass2 存未归一 e ＋ 行统计 Z_i=Σe、q2_i=Σe²（pad 行 tl.where，L1.7）\n      ③ IN 平面统计：两级确定性归约（部分和 [B·H·n_it,2] → 归约 kernel → [B·H,2]；禁 fp32 atomic 累加）；\n        mean ≡ 1/Lk 恒等免统计遍；sumsq = Σ_i q2_i/Z_i²（§2.6 平面统计）\n      ④ PV：读取时归一 p = e·(rstd/Z_row) − mean·rstd，dot(p,V)（归一遍消失）\n\n阶段 D          输出投影      O @ Wo ＋ bo → cast orig dtype（全链路唯一舍入点，L1.1）\n\nhost\n    · ⚠️ 权重经 forward 传参（非 __init__ 持有）⇒ 首次用时预转置＋按 (data_ptr,shape,dtype)\n      跨调用缓存（第二次起零开销，缓存超限整清防泄漏）；小权重（如 conv 的 D×K²）现转开销 µs 级\n    · apply_transform and num_heads>1 决定阶段 C 分派；S workspace 仅物化路径分配\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/guides/operator_playbooks/spatial_attention__emsa.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

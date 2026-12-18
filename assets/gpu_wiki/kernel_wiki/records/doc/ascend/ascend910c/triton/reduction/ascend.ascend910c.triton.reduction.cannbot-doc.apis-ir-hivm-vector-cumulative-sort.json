@@ -1,0 +1,149 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.reduction.cannbot-doc.apis-ir-hivm-vector-cumulative-sort",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|reduction|apis-ir-hivm-vector-cumulative-sort|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "reduction",
+   "operators": [
+    "reduction"
+   ],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "norm"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-hivm-vector-cumulative-sort",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-vector"
+  ],
+  "triggers": [
+   "consulting Triton reduction reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 累积与排序（hivm.hir.vcumsum / vcumprod / vsort）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): HIVM 累积与排序（hivm.hir.vcumsum / vcumprod / vsort）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "hivm.hir.vcumsum/vcumprod 前缀和积与 vsort 排序语义：cum_dims 严格升序约束、reverse 方向、vsort 仅尾轴且双输出（值+I32 索引）、与 vreduce 的保形差异。"
+  },
+  "title": "HIVM 累积与排序（hivm.hir.vcumsum / vcumprod / vsort）",
+  "summary": "hivm.hir.vcumsum/vcumprod 前缀和积与 vsort 排序语义：cum_dims 严格升序约束、reverse 方向、vsort 仅尾轴且双输出（值+I32 索引）、与 vreduce 的保形差异。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "对应 Triton 的 `tl.cumsum / tl.cumprod / tl.sort`。本族操作**保形**（输出形状同输入），与压缩维度的 vector_reduction_ops card（vreduce）互补。"
+   },
+   {
+    "heading": "vcumsum / vcumprod（前缀和 / 前缀积）",
+    "anchor": "vcumsum-vcumprod",
+    "gist": "| 项 | vcumsum | vcumprod | | 类型 | I1, I8, I16, I32, I64, F16, F32, BF16 | 同左 | | 最大 rank | 2 | **1** | | 降级 | linalg.generic + arith.addi/addf | linalg.generic + arith.muli/mulf | 公共属性： - `cum_dims`（ConfinedAttr DenseArrayStrictlySorted）：累积维度，**严格升序、无重复**。 - `"
+   },
+   {
+    "heading": "vsort（排序）",
+    "anchor": "vsort",
+    "gist": "- 类型：F16, F32, I32, I64；rank ≤ 1。 - **双输出**：排序后的值张量 + I32 索引张量（helper：getDstValue/getDstIndex/getSignedSortAxis）。 - `descending`（BoolAttr，默认 false）。 - `sort_axis`（默认 -1）：**仅支持尾轴**（硬件约束），其他轴需先 vtranspose（vector_data_movement card）。 - 需要"
+   },
+   {
+    "heading": "与 vreduce 的区分",
+    "anchor": "vreduce",
+    "gist": "| | vcumsum / vcumprod | vreduce <sum/prod> | | 输出形状 | 与输入相同（保形） | 归约维 size 置 1（压缩） | | 语义 | 每个位置的前缀累积 | 整维归约为单值 |"
+   },
+   {
+    "heading": "降级预警",
+    "anchor": "item",
+    "gist": "cum_dims 单维且（元素类型 i64 或该维是展平后最后一维）时 vcumsum/vcumprod 标量降级；规避：避免在尾轴做 i64 累积。详见 vector_scalar_lowering card。 相关：vector_reduction_ops card、vector_data_movement card、[vector_scalar_loweri"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [HIVMVectorOps.td#L1719-L1772](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/HIVM/IR/HIVMVectorOps.td#L1719-L1772) - [HIVMVecto"
+   }
+  ],
+  "key_facts": [
+   "`cum_dims`（ConfinedAttr DenseArrayStrictlySorted）：累积维度，**严格升序、无重复**。",
+   "`reverse`（BoolAttr，必选）。",
+   "类型：F16, F32, I32, I64；rank ≤ 1。",
+   "**双输出**：排序后的值张量 + I32 索引张量（helper：getDstValue/getDstIndex/getSignedSortAxis）。",
+   "`descending`（BoolAttr，默认 false）。",
+   "`sort_axis`（默认 -1）：**仅支持尾轴**（硬件约束），其他轴需先 vtranspose（vector_data_movement card）。",
+   "需要 Extra Buffer（extra_buffer）。"
+  ],
+  "implementation": {
+   "snippet": "```python\n正向（reverse=false）: dst[i] = Σ src[0 .. i]     （cumprod 为 Π）\n反向（reverse=true）:  dst[i] = Σ src[i .. end]\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/hivm/vector_cumulative_sort.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}

@@ -1,0 +1,143 @@
+{
+ "schema": "clean-1.3",
+ "id": "ascend.ascend910c.triton.any.cannbot-doc.apis-ir-other-dialects-symbol-dialect",
+ "type": "doc",
+ "level": "cross-operator",
+ "status": "active",
+ "episode_key": "ascend910c|triton|any|apis-ir-other-dialects-symbol-dialect|cross-operator",
+ "retrieval": {
+  "scope": {
+   "vendor": "ascend",
+   "arch": "ascend910c",
+   "architectures": [
+    "ascend910b",
+    "ascend910c"
+   ],
+   "product": "ascend910c",
+   "dsl": "triton",
+   "operator_family": "any",
+   "operators": [],
+   "shape_signature": {}
+  },
+  "generality": {
+   "arch": "ascend910c",
+   "language": "triton",
+   "workload_family": "any"
+  },
+  "signals": {
+   "metrics": {},
+   "shape_regime": {
+    "predicate": "*",
+    "var_axes": []
+   },
+   "symptoms": []
+  },
+  "technique_tags": [
+   "apis-ir-other-dialects-symbol-dialect",
+   "ascend",
+   "cannbot-doc",
+   "compilation",
+   "lookup",
+   "programming_model-execution_unit-scalar",
+   "tiling"
+  ],
+  "triggers": [
+   "consulting Triton any reference or playbook on Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Symbol 方言（symbol.symbolic_int / bind_symbolic_shape）"
+  ]
+ },
+ "payload": {
+  "goal": "Reference guide for Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend): Symbol 方言（symbol.symbolic_int / bind_symbolic_shape）",
+  "problem": {
+   "target": "Huawei Ascend 910B (Atlas A2) / Ascend 910C (Atlas A3) (triton-ascend)",
+   "statement": "Symbol 方言处理动态形状表示：symbol.symbolic_int 定义带范围约束的符号化整数（index），symbol.bind_symbolic_shape 用仿射映射把形状表达式绑定到张量，配套 symbol-propagate / symbol-erase / symbol-to-encoding 等 Pass 支持编译期动态形状推理。"
+  },
+  "title": "Symbol 方言（symbol.symbolic_int / bind_symbolic_shape）",
+  "summary": "Symbol 方言处理动态形状表示：symbol.symbolic_int 定义带范围约束的符号化整数（index），symbol.bind_symbolic_shape 用仿射映射把形状表达式绑定到张量，配套 symbol-propagate / symbol-erase / symbol-to-encoding 等 Pass 支持编译期动态形状推理。",
+  "sections": [
+   {
+    "heading": "Overview",
+    "anchor": "overview",
+    "gist": "Symbol 方言（方言名 `symbol`，C++ 命名空间 `::mlir::symbol`）处理动态形状表示：通过符号化整数和仿射映射描述张量动态维度之间的关系，使编译器能在编译期推理动态形状（范围约束、维度间算术关系），为 Tiling 和标量边界推导提供依据。"
+   },
+   {
+    "heading": "symbol.symbolic_int",
+    "anchor": "symbol-symbolic-int",
+    "gist": "表示一个带范围约束的符号化整数，返回 `index` 类型（`Pure`）。可通过仿射映射表达与其他符号的约束关系。 | 操作数/结果 | 类型 | 说明 | | `symbol_name` | `FlatSymbolRefAttr` | 符号名称 | | `min_val` / `max_val` | `I64Attr` | 取值范围（含端点） | | `int_symbols` | `Variadic<Index>` | 引用的其他符号整数 | | `int_expressions` | `OptionalAt"
+   },
+   {
+    "heading": "symbol.bind_symbolic_shape",
+    "anchor": "symbol-bind-symbolic-shape",
+    "gist": "把形状表达式绑定到张量，用仿射映射描述动态维度与符号的关系。仿射映射的每个结果对应张量的一个维度，局部符号与 `shape_symbols` 一一对应：`dim[i] = affine_map(shape_symbols...)[i]`。 | 操作数 | 类型 | 说明 | | `operand` | `AnyShaped` | 目标张量 | | `shape_symbols` | `Variadic<Index>` | 形状符号（与仿射映射局部符号 1:1） | | `shape_expressions` | `"
+   },
+   {
+    "heading": "变换 Pass",
+    "anchor": "pass",
+    "gist": "| Pass | 构造函数 | 功能 | | `symbol-propagate` | `createPropagateSymbolPass()` | 传播符号信息 | | `symbol-erase` | `createEraseSymbolPass()` | 擦除符号信息 | | `symbol-to-encoding` | `createSymbolToEncodingPass()` | bind_symbolic_shape → tensor encoding | | `encoding-to-symbol"
+   },
+   {
+    "heading": "与其他方言的交互",
+    "anchor": "item",
+    "gist": "- **HFusion**：`hfusion-fold-symbolic-dim` / `hfusion-unfold-symbolic-dim` 在 Symbol 与 HFusion 之间转换（HFusion 方言见 overview）。 - **Tensor Encoding**：`symbol-to-encoding` / `encoding-to-symbol` 在 Symbol 操作与 tensor encoding 属性两种动态形状表示间互转。"
+   },
+   {
+    "heading": "参考",
+    "anchor": "item",
+    "gist": "官方源码参考（链接已锁定 2026-08-17 上游 HEAD；行号锚点继承自源文档，上游演进后可能漂移）： - [SymbolOps.td](https://gitcode.com/Ascend/AscendNPU-IR/tree/d2a6661365ef65ca738cb66299449b2740c857eb/bishengir/include/bishengir/Dialect/Symbol/IR/SymbolOps.td) - [Passes.h](https://gitcode.com/Ascend/As"
+   }
+  ],
+  "key_facts": [
+   "**HFusion**：`hfusion-fold-symbolic-dim` / `hfusion-unfold-symbolic-dim` 在 Symbol 与 HFusion 之间转换（HFusion 方言见 overview）。",
+   "**Tensor Encoding**：`symbol-to-encoding` / `encoding-to-symbol` 在 Symbol 操作与 tensor encoding 属性两种动态形状表示间互转。"
+  ],
+  "implementation": {
+   "snippet": "```mlir\n%0 = symbol.symbolic_int @s0 {min_val = 5, max_val = 10} : index\n%1 = symbol.symbolic_int @s1 {min_val = 2, max_val = 20} : index\n// 带仿射映射：result = s0 * s1\n%2 = symbol.symbolic_int @s2 [%0, %1],\n  affine_map<()[s1, s2] -> (s1 * s2)> {min_val = 2, max_val = 20} : index\n```",
+   "format": "source (verbatim)"
+  }
+ },
+ "evidence": {
+  "summary": {
+   "confidence": "documented"
+  },
+  "raw": {
+   "page_path": "cannbot-knowledge/ops/triton/apis/ir/other_dialects/symbol_dialect.md",
+   "seed": "flag-aka offline domestic chip knowledge extractor"
+  }
+ },
+ "worth": {
+  "rank": {
+   "score": 0.58,
+   "tier": "provisional",
+   "formula": "clamp(prior + 0.35*signed_feedback*confidence + usage_bonus) * recency_decay(half_life=90d)",
+   "components": {
+    "prior": 0.58,
+    "base_rate": -1.0,
+    "feedback_signed": 0.0,
+    "feedback_confidence": 0.0,
+    "feedback_adjust": 0.0,
+    "usage_bonus": 0.0,
+    "recency": 1.0
+   },
+   "computed_at": "2026-12-18T00:00:00",
+   "builder_version": "1.2"
+  },
+  "gain": {
+   "basis": "qualitative",
+   "kind": "none",
+   "pct": null,
+   "metrics": []
+  },
+  "track": {
+   "counters": {
+    "query_count": 0,
+    "served_count": 0,
+    "applied_count": 0,
+    "verified_effective": 0,
+    "verified_ineffective": 0,
+    "fallback_served": 0,
+    "first_seen_ts": null,
+    "last_used_ts": null
+   },
+   "prior": {}
+  }
+ }
+}
